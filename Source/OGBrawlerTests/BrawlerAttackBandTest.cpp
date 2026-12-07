@@ -61,7 +61,7 @@ namespace brawlerAttackBandTests
     brawlerHitDetection::TargetCapsule shippedCapsule()
     {
         const auto& movement = brawlerStaticData().m_movementStaticData;
-        return brawlerHitDetection::TargetCapsule{ movement.capsuleRadius, movement.capsuleHalfHeight };
+        return brawlerMovement::targetCapsuleOf(movement);
     }
 
     float pivotOffset()
