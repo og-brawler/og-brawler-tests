@@ -235,10 +235,17 @@ static RadialTickResult radialTick(float hitHeight, float halfThickness)
 }
 
 // ===========================================================================
-// MACHINE RIG — one dAttackMachineSimulation::integrate tick from Idle with the
+// MACHINE RIG — one dAttackMachineSimulation::integrate3 tick from Idle with the
 // left attack held, which is the shortest path into the anonymous-namespace
 // setRadialSimulationInitialConditions() where the :167 site lives. The site's
 // only observable is the rotation axis it writes into the radial InitialConditions.
+//
+// [og-brawler-feature-separation task A1] This rig drove the legacy `integrate` until A1 deleted it
+// (with `integrate2`). It drives `integrate3` now, on a flat ground sample and with no inbound hit,
+// the same `brawlerGround::GroundSample{}` the legacy path passed. The stick is at rest, so
+// `dAttackDirection::classify` picks the forward swing (4) where the legacy path picked 0 for a left
+// press; the aim angle and the rotation axis it writes are bit-identical to the legacy path's for the
+// three aims below (measured by A1), and the sequence id is read by no assertion here.
 // ===========================================================================
 
 static dAttackRadialSimulation::InitialConditions machineTick(const glm::vec3& aim)
@@ -248,25 +255,40 @@ static dAttackRadialSimulation::InitialConditions machineTick(const glm::vec3& a
     pi.attackLeft   = true;
 
     MockPhysicsAdapter physics{ 2 };
-    const std::vector<DAttackRadialSequence> sequences;   // never indexed on this path
+    // integrate3 reads the chosen sequence's duration for the end tick, so the table must hold
+    // ids 0..4. Each entry is the radial rig's one-segment sequence; only its duration is read.
+    std::vector<DAttackRadialSequence> sequences;
+    for (unsigned int i = 0; i < 5u; ++i)
+    {
+        sequences.emplace_back(
+            std::vector<DAttackRadialSequencePoint>{
+                { 0.0f, 0.0f, DAttackRadialSequenceState::Damaging },
+                { 0.2f, 7.0f, DAttackRadialSequenceState::Idle } },
+            0.1f,
+            DAttackRadialSequence::turnAxis());
+    }
     const brawlerProjectileSimulation::StaticData projectileStaticData(1.f, 1.f, 1.f, 1.f, 1.f);
 
     // [movement-sim task 84] The utils gained a currentTick, because integrate3 writes an
-    // ABSOLUTE end tick on every radial edge. This rig drives the LEGACY `integrate`, which has no
-    // write site and never reads the tick, so any value serves; 0 is the value the whole-brawler
-    // rigs in this suite start from.
+    // ABSOLUTE end tick on every radial edge. No assertion here reads that end tick, so any value
+    // serves; 0 is the value the whole-brawler rigs in this suite start from.
     dAttackMachineSimulation::IntegrationUtils<MockPhysicsAdapter>
         utils{ kDt, 0u, sequences, physics, projectileStaticData };
     dAttackMachineSimulation::AllInput<MockPhysicsAdapter> allInput{ pi, utils };
 
-    const dAttackRadialSimulation::State attackState{};
-    dAttackRadialSimulation::InitialConditions ic{};
-    dAttackMachineSimulation::State machineState{};       // Idle by default
+    SimulationComposite<dAttackMachineSimulation::State, dAttackRadialSimulation::State,
+        dAttackRadialSimulation::InitialConditions, brawlerProjectileSimulation::InitialConditions>
+        composite(dAttackMachineSimulation::State{},     // Idle by default
+            dAttackRadialSimulation::State{}, dAttackRadialSimulation::InitialConditions{},
+            brawlerProjectileSimulation::InitialConditions{});
+    auto deps = makeDependencies<dAttackMachineSimulation::Dependencies>(composite);
+    const simulatableBrawler::CharacterBindings bindings{ BodyId{ 1u } };
+    const brawlerInboundHit::DerivedState inboundHit{};
 
-    dAttackMachineSimulation::integrate(kDt, allInput, attackState, ic, machineState);
+    dAttackMachineSimulation::integrate3(kDt, allInput, deps, bindings, inboundHit, brawlerGround::GroundSample{});
 
-    REQUIRE(machineState.m_currentState == DAttackState::Attacking);
-    return ic;
+    REQUIRE(composite.get<dAttackMachineSimulation::State>().m_currentState == DAttackState::Attacking);
+    return composite.get<dAttackRadialSimulation::InitialConditions>();
 }
 
 } // namespace dattackabstests
