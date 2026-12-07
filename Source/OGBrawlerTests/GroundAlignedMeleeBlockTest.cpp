@@ -25,6 +25,7 @@
 #include "OGBrawler/Attacks/Radial/DAttackCircle.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSequence.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
+#include "OGBrawler/Guard/HoldGuard.h"
 #include "OGBrawler/SimCharacterId.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 #include "OGSimulation/SimulationFrame.h"

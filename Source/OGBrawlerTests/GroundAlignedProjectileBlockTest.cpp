@@ -3,6 +3,7 @@
 
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileHitDetection.h"
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
+#include "OGBrawler/Guard/HoldGuard.h"
 
 #include <algorithm>
 #include <array>
