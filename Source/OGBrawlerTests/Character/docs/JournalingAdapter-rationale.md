@@ -1,0 +1,62 @@
+<!-- SPDX-License-Identifier: BUSL-1.1 -->
+# JournalingAdapter — rationale
+
+Sources: `JournalingAdapter.h` (the decorator and the journal) and `JournalingScene.h` (the golden scene that runs on it). Neither
+file has a guards document: nothing in them needs a `⛔` tag. They are the instrument of the call journal of the
+og-brawler-feature-separation initiative (task A0b; design rev 3, §8 item 9), used by `CallJournalTest.cpp` and
+`RespawnAttachmentTest.cpp`.
+
+**Transitional.** The journal pins the order of adapter calls, including calls that commute (the projectile's `integrate`
+reads no body, so its writes and the radial's could swap with no effect on the simulation). As a permanent oracle it would
+forbid legitimate reorders, so task G2 deletes it, with `CallJournalTest.cpp` and `CallJournal.inl`. `RespawnAttachmentTest.cpp`
+observes through the same decorator; G2 must keep a recording adapter for it or move it to another observer.
+
+## 1. The decorator
+
+`callJournal::JournalingPhysicsAdapter` wraps a model of og-simulation's `PhysicsBodyAdapter` concept, and
+`callJournal::JournalingQueryAdapter` a model of `SpatialQueryAdapter`. Each forwards every call of its concept to the real
+adapter and first appends one entry to a `callJournal::Journal`. `callJournal::JournalingAdapter` holds one journal and both
+decorators, so the physics and query calls land in one ordered list.
+
+An entry is `{tick, op, body, args}`:
+
+- **tick:** set by the scene before each step (`Journal::beginTick`). Calls made while the scene is built carry tick 0; the
+  golden scenes make none, because registration goes through the real adapters (the factory, `registerShape`,
+  `registerVolume`), which are not concept calls.
+- **op:** one value of `callJournal::Op` per concept function, plus `setBodyPose`.
+- **body:** the `BodyId` of a physics call; the `QueryVolumeId` of `sweep` and `setVolumeParentTransform`; the `ShapeId` of
+  `enableShape` and `disableShape`. `overlap` names a list of volumes, so its body is `kNoBody` and the volume ids are its
+  arguments.
+- **args:** 32-bit words, bit-exact. A float is stored by its bits (`std::bit_cast`), never as formatted text; a matrix column
+  by column; a quaternion as x, y, z, w; the volume ids of `overlap` as integers.
+
+Return values are not recorded. The journal pins which calls are made, in which order, with which arguments; what a read
+returns feeds the arguments of the writes that follow it, and the State oracles (the goldens, the byte oracle) see the rest.
+
+`setBodyPose` is declared only when the wrapped adapter models `PhysicsBodyPoseWriter`. The executor's restore push picks its
+branch with `if constexpr (PhysicsBodyPoseWriter<...>)`, so the decorator has to model exactly what the Jolt adapter models;
+`JournalingScene.h` asserts both concepts at compile time. The golden scenes never restore, so no `setBodyPose` entry occurs in
+them.
+
+The hit detector holds the physics reader by const reference and reads through `getBodyTransform`, a const function. The
+decorators therefore hold the journal by pointer, so a const call can still append.
+
+`describe` prints an entry for a failure message: floats as `%.9g` and their bits, ids as integers.
+
+## 2. The scene
+
+`callJournal::Scene` is `goldenTraceScene::Scene` with the executor and the hit detector instantiated on the decorator types
+instead of the Jolt adapters (`GoldenTraceScene.h:91-93` is where the golden scene names them). That is where the decorator has
+to go: every physics and query call of a step passes through one of the two, the sub-simulations' calls through the executor,
+the executor's own `captureBodyState` calls, and the detector's reads and overlaps. Construction, registration, teleports and
+the step are copied from the golden scene, in the same order. What it leaves out makes no adapter call: the nudge and the
+gravity scale (the journal runs the unnudged scene at scale 1), and the detection log and the recorder, which read State only.
+
+`CallJournal.JournalingSceneStepsAsTheGoldenScene` checks that the copy is faithful: it runs `goldenTraceScene::Scene` and then
+`callJournal::Scene` on both golden scenarios and compares each character's State, written with
+`writeCompositeToSyncedBuffer`, on every tick. The two are equal on every tick of both scenarios, so the decorator is
+transparent and the journal describes the goldens' own runs.
+
+`callJournal::FlatScenario` copies the flat golden's scenario type, which `BrawlerJoltGoldenTraceTest.cpp` keeps in an
+anonymous namespace; every value is read from `GoldenTraceScenario.h`, so the copy cannot drift. The slope scenario is used
+directly. Both test files compile the Jolt cases only where the target links og-simulation-jolt, as the golden tests do.

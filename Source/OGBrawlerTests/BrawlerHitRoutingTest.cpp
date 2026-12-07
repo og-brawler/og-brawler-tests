@@ -1010,6 +1010,26 @@ TEST_CASE("HitRouting.ProjectileHitStunsInPlace", "[SimulatableBrawler][HitRouti
     }
 }
 
+TEST_CASE("HitRouting.KnockbackDwellIsTheLockoutWhenItOutlastsTheTravel", "[SimulatableBrawler][HitRouting]")
+{
+    using namespace hitRoutingTests;
+
+    FRoutingRig rig;
+    rig.staticData.m_projectileHitReaction = HitReactionSpec{ HitReactionKind::Knockback, 12.f, 0.5f };
+    REQUIRE(0.5f > 12.f / rig.launchDecel());
+    rig.setPosition(0u, glm::vec3(0.f));
+    rig.setPosition(1u, glm::vec3(0.f, 0.f, -3.f));
+    rig.raiseProjectileHit(0u, 1u, glm::vec3(1.f, 0.f, -0.f));
+    rig.route(13u);
+
+    const brawlerInboundHit::DerivedState& slice = rig.inbound(1u);
+    INFO("dwell=" << slice.flinchDuration << " lockout=0.5 travel=" << (12.f / rig.launchDecel()));
+    REQUIRE(slice.wasHitThisTick);
+    REQUIRE(slice.reactionKind == HitReactionKind::Knockback);
+    REQUIRE(slice.knockbackSpeed == Catch::Approx(12.f).margin(1e-6f));
+    REQUIRE(slice.flinchDuration == 0.5f);
+}
+
 
 // ---------------------------------------------------------------------------
 // [og-netcode-v2-field-defects task 17] BRANCHES 3 AND 4 ROUTE THIS PASS'S PROJECTILE OUTCOME, ON
