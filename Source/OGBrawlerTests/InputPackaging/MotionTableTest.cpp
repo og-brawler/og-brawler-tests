@@ -82,11 +82,11 @@ TEST_CASE("InputSequence.MotionTable.GameMotionsIsTodaysTableElementForElement",
 {
     using namespace motionTableTest;
 
-    REQUIRE(kGameMotions.size() == kTodaysTable.size());
+    REQUIRE(brawlerAttack::gameMotions().size() == kTodaysTable.size());
     for (std::size_t index = 0; index < kTodaysTable.size(); ++index)
     {
         INFO("motion " << index);
-        CHECK(describe(kGameMotions[index]) == describe(kTodaysTable[index]));
+        CHECK(describe(brawlerAttack::gameMotions()[index]) == describe(kTodaysTable[index]));
     }
 }
 

@@ -134,7 +134,7 @@ inline simulatableBrawler::PlayerInput scriptedInputAt(std::span<const ScriptRow
     simulatableBrawler::PlayerInput input = unmatchedInputAt(script, characterId, tick);
     const simulatableBrawler::ContinuousInputFields fields{ input.aimDirection, input.moveStick, input.moveDirectionWorld };
     input.triggeredActionId = simulatableBrawler::resolveTriggeredActionId(ScriptHistory(script, characterId, tick), tick, fields,
-        input.attackLeft, input.attackRight, kMotionDeadzone, kGameMotions);
+        input.attackLeft, input.attackRight, kMotionDeadzone, brawlerAttack::gameMotions());
     return input;
 }
 

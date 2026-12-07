@@ -604,8 +604,8 @@ TEST_CASE("DAttack.AttackTransitions.StickMatchesStepIsTheMatchersPerFrameTest",
 {
     using namespace attackTransitionTests;
 
-    REQUIRE(kGameMotions.size() == 3u);
-    const inputSequence::MotionCommand& backShortcut = kGameMotions[2];
+    REQUIRE(brawlerAttack::gameMotions().size() == 3u);
+    const inputSequence::MotionCommand& backShortcut = brawlerAttack::gameMotions()[2];
     REQUIRE(backShortcut.steps.size() == 1u);
     CHECK(backShortcut.steps[0].targetAngle == inputSequence::angle::Back);
     CHECK(backShortcut.steps[0].angleTolerance == inputSequence::pi / 8.f);

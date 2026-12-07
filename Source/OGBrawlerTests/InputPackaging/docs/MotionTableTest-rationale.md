@@ -6,15 +6,15 @@ of the og-brawler-feature-separation initiative, for A15 and A16.
 
 ## 1. What it proves
 
-A15 moves the three Hadouken motions out of the `kGameMotions` initialiser in `GameMotions.h` into named constants in
-`ProjectileMotions.h`, and `kGameMotions` lists them by name. A16 replaces `kGameMotions` with a function that returns the
+A15 moves the three Hadouken motions out of the motion table's initialiser in `GameMotions.h` into named constants in
+`ProjectileMotions.h`, and the table lists them by name. A16 replaces the table with a function that returns the
 projectile's motions. Both are meant to leave the motion table the matcher reads exactly as it was: the same motions, in
 the same order, with the same values. The order is part of the table: `inputSequence::matchSequence` keeps the first of
 two matching motions with the same step count, because a later one replaces it only with more steps. Today all three
 motions carry the same action id, so the order does not change what fires; the test pins it anyway, so that neither step
 reorders the table unseen.
 
-`InputSequence.MotionTable.GameMotionsIsTodaysTableElementForElement` compares `kGameMotions` with a copy of the table as
+`InputSequence.MotionTable.GameMotionsIsTodaysTableElementForElement` compares `brawlerAttack::gameMotions()` with a copy of the table as
 it was before A15, written literally in the test as `kTodaysTable`. For each motion it compares:
 
 | Field | Compared as |

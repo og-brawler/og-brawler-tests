@@ -87,7 +87,7 @@ passes: a slot lives 53 ticks, so at the 45-tick period two shots are in flight 
 | `DAttack.AttackTransitions.HeldFromIdleFires` | `Idle`, no matcher action, back + attack 2 held: fires on that tick, end tick = tick + period | failed: sequence 4 |
 | `DAttack.AttackTransitions.BackConeIsTheMatchersCone` | 15° off dead-back (inside the matcher's π/8, outside the classifier's 10° backpedal cone, both asserted) fires; 30° off gives the classified swing; both sides | failed: the 15° rows gave the classified side swing |
 | `DAttack.AttackTransitions.StickMatchesStepAtTheBoundaries` | `inputSequence::stickMatchesStep` 0.1° inside and outside the tolerance on both sides, below and above the deadzone, the zero stick, an aim with a vertical component, a stick with a vertical component, an aim with no horizontal part | passed (it tests the new predicate only) |
-| `DAttack.AttackTransitions.StickMatchesStepIsTheMatchersPerFrameTest` | motion 3 of `kGameMotions` is exactly `kBackShortcutStep` (Back, π/8, 8); for every whole degree around a tilted aim, a one-entry `inputSequence::matchSequence` on motion 3 matches exactly when the predicate does, and the sweep has both outcomes | passed |
+| `DAttack.AttackTransitions.StickMatchesStepIsTheMatchersPerFrameTest` | motion 3 of `brawlerAttack::gameMotions()` is exactly `kBackShortcutStep` (Back, π/8, 8); for every whole degree around a tilted aim, a one-entry `inputSequence::matchSequence` on motion 3 matches exactly when the predicate does, and the sweep has both outcomes | passed |
 
 The last two pass on both sides of the change by construction: they pin the predicate and its
 agreement with the matcher, so that the two cannot drift apart later.

@@ -24,7 +24,7 @@ The rig is the flat scene's: `goldenTraceScenario::arenaStatics`, `goldenTraceSc
 
 A row sets `aimDirection`, `moveDirectionWorld`, the buttons and `kInputFlagHoldGuard`; `moveStick` is `(1, 0)`
 when the row moves and zero otherwise. `scriptedInputAt` then fills `triggeredActionId` the way the game does: it
-calls `simulatableBrawler::resolveTriggeredActionId` with `kGameMotions` over the script's own earlier ticks
+calls `simulatableBrawler::resolveTriggeredActionId` with `brawlerAttack::gameMotions()` over the script's own earlier ticks
 (`ScriptHistory`, the matcher's history window plus one) and the deadzone `kMotionDeadzone` (0.15, a test value).
 No row names an action id. So a motion-input Hadouken is the game's quarter arc and button edge, and a scene that
 must have no Hadouken input can assert that the matcher never fired (`actionIdTicks == 0`).
