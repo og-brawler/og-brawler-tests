@@ -47,7 +47,7 @@ convention, so extracting its rig into a shared header would have meant converti
 ## 3. Pin 1 — a guard block ends the swing, and the target is not hit later in it
 
 **The measured rule.** When a swing is blocked on the reduction over tick T, the block is routed to
-the attacker's own inbound slice (`BrawlerHitRoutingSystem.h`, branch 5). On `integrate(T+1)` the
+the attacker's own inbound slice (`RadialHitEmit.h`, branch 5). On `integrate(T+1)` the
 machine goes `Attacking -> GuardFlinch` and sets the radial's `activeAttackSequence` to Invalid
 (`DAttackMachineSimulation.h`, case `Attacking`). The radial integrates after the machine
 (`SimulatableBrawler.h` sub-simulation order), so it deactivates on that same tick. Only `Attacking`
