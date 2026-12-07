@@ -240,8 +240,8 @@ TEST_CASE("GroundAlignedHitRouting.StunWritesAZeroDirection", "[DAttack]")
     }
     {
         Rig rig;
-        rig.staticData.m_hitReactions[dAttackDirection::kForwardSequenceId].directionSource = HitDirectionSource::AuthoredInSwingFrame;
-        rig.staticData.m_hitReactions[dAttackDirection::kForwardSequenceId].authoredDirection = glm::normalize(simFrame::kForward + simFrame::kUp);
+        rig.staticData.m_radial.m_hitReactions[dAttackDirection::kForwardSequenceId].directionSource = HitDirectionSource::AuthoredInSwingFrame;
+        rig.staticData.m_radial.m_hitReactions[dAttackDirection::kForwardSequenceId].authoredDirection = glm::normalize(simFrame::kForward + simFrame::kUp);
         rig.setPositions(glm::vec3(0.f), glm::vec3(1.f, 0.f, -1.f));
         rig.raiseMelee(dAttackDirection::kForwardSequenceId, glm::vec3(0.6f, 0.f, -1.7f));
         const brawlerInboundHit::DerivedState& slice = rig.route();
@@ -274,8 +274,8 @@ TEST_CASE("GroundAlignedHitRouting.ProjectileOnFlinchKnockbackWritesTheSpawnDire
             Rig rig;
             if (authoredOnTheProjectileRow)
             {
-                rig.staticData.m_projectileHitOnFlinchReaction.directionSource = HitDirectionSource::AuthoredInSwingFrame;
-                rig.staticData.m_projectileHitOnFlinchReaction.authoredDirection = glm::normalize(simFrame::kForward + simFrame::kUp);
+                rig.staticData.m_projectile.m_projectileHitOnFlinchReaction.directionSource = HitDirectionSource::AuthoredInSwingFrame;
+                rig.staticData.m_projectile.m_projectileHitOnFlinchReaction.authoredDirection = glm::normalize(simFrame::kForward + simFrame::kUp);
             }
             rig.setPositions(glm::vec3(0.f), glm::vec3(1.f, 0.f, -1.f));
             rig.raiseProjectile(spawnDir, true);
@@ -313,7 +313,7 @@ TEST_CASE("GroundAlignedHitRouting.AuthoredRowRotatesIntoTheAttackersGroundFrame
         REQUIRE(maxAbsDifference(icUp, n) <= 1.e-6f);
 
         Rig rig;
-        rig.staticData.m_hitReactions[0] = authoredForwardUpRow();
+        rig.staticData.m_radial.m_hitReactions[0] = authoredForwardUpRow();
         rig.setPositions(attacker, target);
         rig.setAim(ic.angle, ic.axis);
         rig.raiseMelee(0u, tangent);
@@ -359,7 +359,7 @@ TEST_CASE("GroundAlignedHitRouting.DirectionXYIsTodaysOnEveryFallbackPath", "[DA
         {
             Rig rig;
             if (authored)
-                rig.staticData.m_hitReactions[1] = authoredForwardUpRow();
+                rig.staticData.m_radial.m_hitReactions[1] = authoredForwardUpRow();
             rig.setPositions(k.attacker, k.target);
             rig.setAim(k.angle, k.axis);
             rig.raiseMelee(1u, k.tangent);

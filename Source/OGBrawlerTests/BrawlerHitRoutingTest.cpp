@@ -990,7 +990,7 @@ TEST_CASE("HitRouting.ProjectileHitStunsInPlace", "[SimulatableBrawler][HitRouti
     //    today; this arm is what keeps it from rotting unseen until somebody turns it on.
     {
         FRoutingRig rig;
-        rig.staticData.m_projectileHitReaction =
+        rig.staticData.m_projectile.m_projectileHitReaction =
             HitReactionSpec{ HitReactionKind::Knockback, 12.f, 0.f };
         rig.setPosition(0u, glm::vec3(0.f));
         rig.setPosition(1u, glm::vec3(0.f, 0.f, -3.f));   // +X apart...
@@ -1015,7 +1015,7 @@ TEST_CASE("HitRouting.KnockbackDwellIsTheLockoutWhenItOutlastsTheTravel", "[Simu
     using namespace hitRoutingTests;
 
     FRoutingRig rig;
-    rig.staticData.m_projectileHitReaction = HitReactionSpec{ HitReactionKind::Knockback, 12.f, 0.5f };
+    rig.staticData.m_projectile.m_projectileHitReaction = HitReactionSpec{ HitReactionKind::Knockback, 12.f, 0.5f };
     REQUIRE(0.5f > 12.f / rig.launchDecel());
     rig.setPosition(0u, glm::vec3(0.f));
     rig.setPosition(1u, glm::vec3(0.f, 0.f, -3.f));
