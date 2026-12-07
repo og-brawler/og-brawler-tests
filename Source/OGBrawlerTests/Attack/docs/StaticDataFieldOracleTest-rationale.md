@@ -49,8 +49,10 @@ the two lists have the same length, and one `CHECK` per field.
 
 A field added to one of the leaf types would be missed silently, so the test pins the size of each type whose members it
 lists: `DAttackCircle` (24 bytes), `DAttackRadialSequencePoint` (12), `HitReactionSpec` (28), the projectile's static
-data (28), the movement's (96) and the ring-out's (104). A new member changes the size and the build fails with a message
-asking for its row. `DAttackRadialSequence` holds three vectors, whose size depends on the standard library, so it is not
+data (28), the movement's (96) and the ring-out's (104). A member that grows the type changes the size, and the build
+fails with a message asking for its row. A member that fits into padding does not: `HitReactionSpec` has 6 bytes of
+padding, the movement's static data 2 and `DAttackCircle` 3, so a new `bool` or `uint8_t` there keeps the size and is
+not listed. `DAttackRadialSequence` holds three vectors, whose size depends on the standard library, so it is not
 pinned that way; its members are listed by name in the test.
 
 The circle's and the sequence's members are private. The test reads them through pointers to members named in explicit
