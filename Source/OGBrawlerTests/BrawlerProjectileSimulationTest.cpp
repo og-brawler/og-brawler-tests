@@ -497,7 +497,7 @@ TEST_CASE("BrawlerProjectile.HitOnParentBodyIgnored", "[BrawlerProjectile]")
 // Geometry: projectile spawnDir = +X (travelling +X). Incoming direction into the
 // guard = -spawnDir = -X. Guard forward axis (first column of its body transform) is
 // set to -X, so the guard faces the projectile. angle(guardForward, incoming) =
-// angle(-X, -X) = 0 <= guardMiddleSectionHalfAngle (default 0.25 rad) → block
+// angle(-X, -X) = 0 <= the guard's middle arc (brawlerGuard::arcsOf().middle, 0.25 rad) → block
 // (perfectly centred guard alignment is well inside the narrow middle section).
 // ---------------------------------------------------------------------------
 TEST_CASE("BrawlerProjectile.BlockOnGuardFront", "[BrawlerProjectile]")
@@ -505,7 +505,7 @@ TEST_CASE("BrawlerProjectile.BlockOnGuardFront", "[BrawlerProjectile]")
     using namespace projectiletests;
     using namespace brawlerProjectileSimulation;
 
-    auto sd = makeStaticData(5.f, 3.f);   // guardMiddleSectionHalfAngle defaults to 0.25 rad
+    auto sd = makeStaticData(5.f, 3.f);   // the guard's middle arc, brawlerGuard::arcsOf().middle, is 0.25 rad
 
     const uint32_t spawnTick   = 100u;
     const uint32_t currentTick = spawnTick + 6u;
@@ -557,7 +557,7 @@ TEST_CASE("BrawlerProjectile.BlockOnGuardFront", "[BrawlerProjectile]")
 // didn't cover this angle, so it routes to derivedState.hits, not blocks.
 //
 // Geometry: projectile spawnDir = +X. Incoming = -X. Guard forward axis = +X (guard
-// facing away). angle(+X, -X) = pi > guardMiddleSectionHalfAngle (0.25 rad) — and also
+// facing away). angle(+X, -X) = pi > the guard's middle arc (0.25 rad) — and also
 // outside the outer pi/2 cone — → damage hit.
 // ---------------------------------------------------------------------------
 TEST_CASE("BrawlerProjectile.DamageOnGuardBack", "[BrawlerProjectile]")
@@ -626,7 +626,7 @@ TEST_CASE("BrawlerProjectile.DamageOnGuardSide", "[BrawlerProjectile]")
     using namespace projectiletests;
     using namespace brawlerProjectileSimulation;
 
-    auto sd = makeStaticData(5.f, 3.f);   // guardMiddleSectionHalfAngle defaults to 0.25 rad
+    auto sd = makeStaticData(5.f, 3.f);   // the guard's middle arc, brawlerGuard::arcsOf().middle, is 0.25 rad
 
     const uint32_t spawnTick   = 100u;
     const uint32_t currentTick = spawnTick + 6u;
@@ -672,8 +672,8 @@ TEST_CASE("BrawlerProjectile.DamageOnGuardSide", "[BrawlerProjectile]")
 // character root.
 //
 // Geometry: projectile spawned at (-500,0,50) travelling +X; target character
-// (guard body) at origin; innerCircleRadius = 100. The launch ray crosses the
-// circle first at x = -100 (the near side). Expect blocks[0].position.x ≈ -100,
+// (guard body) at origin; the guard's ring, brawlerGuard::ringRadiusOf(), is 0.9 m. The launch
+// ray crosses the ring first at x = -0.9 (the near side). Expect blocks[0].position.x ≈ -0.9,
 // definitively NOT the body centre (x ≈ 0).
 // ---------------------------------------------------------------------------
 TEST_CASE("BrawlerProjectile.BlockIndicatorAtInnerCircle", "[BrawlerProjectile]")
@@ -681,8 +681,7 @@ TEST_CASE("BrawlerProjectile.BlockIndicatorAtInnerCircle", "[BrawlerProjectile]"
     using namespace projectiletests;
     using namespace brawlerProjectileSimulation;
 
-    auto sd = makeStaticData(5.f, 3.f);   // guardMiddleSectionHalfAngle defaults to 0.25 rad
-    sd.innerCircleRadius = 1.f;
+    auto sd = makeStaticData(5.f, 3.f);   // the guard's middle arc, brawlerGuard::arcsOf().middle, is 0.25 rad
 
     const uint32_t spawnTick   = 100u;
     const uint32_t currentTick = spawnTick + 6u;
@@ -714,8 +713,8 @@ TEST_CASE("BrawlerProjectile.BlockIndicatorAtInnerCircle", "[BrawlerProjectile]"
     callIntegrate(ic, state, derived, physics, query, sd, currentTick);
 
     REQUIRE(derived.blocks.size() == 1u);
-    // Entry point on the inner circle facing the shooter: x = -100, NOT the body centre 0.
-    REQUIRE(simFrame::forwardRight(derived.blocks[0].position).x == Catch::Approx(-1.f));
+    // Entry point on the guard's ring facing the shooter: x = -0.9, NOT the body centre 0.
+    REQUIRE(simFrame::forwardRight(derived.blocks[0].position).x == Catch::Approx(-0.9f));
     REQUIRE(simFrame::forwardRight(derived.blocks[0].position).x != Catch::Approx(0.f));
     REQUIRE(derived.blocks[0].rootBodyId == BodyId{ 7 });
     REQUIRE(derived.hits.empty());
@@ -787,7 +786,6 @@ TEST_CASE("BrawlerProjectile.BlockIndicatorPersistsForPersistTicks", "[BrawlerPr
 
     auto sd = makeStaticData(5.f, 100.f);
     sd.indicatorPersistTicks = 5u;
-    sd.innerCircleRadius = 1.f;
 
     const uint32_t hitTick = 100u;
 

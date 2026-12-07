@@ -233,7 +233,7 @@ TEST_CASE("GroundAlignedProjectileBlock.ConjugationIdentityOnTheThirtyDegreePlan
     std::uniform_real_distribution<float> unit(-1.f, 1.f);
     std::uniform_real_distribution<float> heading(-glm::pi<float>(), glm::pi<float>());
     std::bernoulli_distribution nearFacing(0.5);
-    const float halfAngle = projectileStaticData().guardMiddleSectionHalfAngle;
+    const float halfAngle = brawlerGuard::arcsOf().middle;
     const glm::mat4 tilt = slopeTilt();
     const float margin = 1.e-4f;
 
@@ -311,8 +311,8 @@ TEST_CASE("GroundAlignedProjectileBlock.ConjugationIdentityOnTheThirtyDegreePlan
 TEST_CASE("GroundAlignedProjectileBlock.AFlatGroundShotIntoAGuardOnTheSlopeHeadOnIsBlocked", "[BrawlerProjectile]")
 {
     using brawlerProjectileSimulation::SlotOutcome;
-    const float halfAngle = projectileStaticData().guardMiddleSectionHalfAngle;
-    const float r = projectileStaticData().innerCircleRadius;
+    const float halfAngle = brawlerGuard::arcsOf().middle;
+    const float r = 0.9f;
     const glm::vec3 guardRoot(0.f);
     const glm::mat4 guard = guardPose(glm::pi<float>(), true, guardRoot);
     const glm::vec3 guardUp = surfaceFrame::surfaceUpOf(guard);
@@ -350,7 +350,7 @@ TEST_CASE("GroundAlignedProjectileBlock.AFlatGroundShotIntoAGuardOnTheSlopeHeadO
 TEST_CASE("GroundAlignedProjectileBlock.SlopeMarkerLiesOnTheInnerCircleInTheGuardPlane", "[BrawlerProjectile]")
 {
     using brawlerProjectileSimulation::SlotOutcome;
-    const float r = projectileStaticData().innerCircleRadius;
+    const float r = 0.9f;
     const float heightOffset = 0.5f;
     const glm::mat4 tilt = slopeTilt();
     const glm::vec3 n = kThirtyDegreeNormal;
@@ -409,8 +409,8 @@ TEST_CASE("GroundAlignedProjectileBlock.SlopeMarkerLiesOnTheInnerCircleInTheGuar
 TEST_CASE("GroundAlignedProjectileBlock.FlatGuardBlocksInItsPlaneAndKeepsTodaysMarkerBits", "[BrawlerProjectile]")
 {
     using brawlerProjectileSimulation::SlotOutcome;
-    const float r = projectileStaticData().innerCircleRadius;
-    const float halfAngle = projectileStaticData().guardMiddleSectionHalfAngle;
+    const float r = 0.9f;
+    const float halfAngle = brawlerGuard::arcsOf().middle;
     const glm::vec3 roots[2] = { glm::vec3(0.f), glm::vec3(2.7f, 0.31f, -1.9f) };
     const float pitches[5] = { 0.f, 0.2f, -0.15f, 0.3f, -0.3f };
 
@@ -478,8 +478,8 @@ TEST_CASE("GroundAlignedProjectileBlock.FlatGuardBlocksInItsPlaneAndKeepsTodaysM
 TEST_CASE("GroundAlignedProjectileBlock.AShotPitchedAlongTheSlopeIntoAFacingFlatGuardIsBlocked", "[BrawlerProjectile]")
 {
     using brawlerProjectileSimulation::SlotOutcome;
-    const float halfAngle = projectileStaticData().guardMiddleSectionHalfAngle;
-    const float r = projectileStaticData().innerCircleRadius;
+    const float halfAngle = brawlerGuard::arcsOf().middle;
+    const float r = 0.9f;
     const glm::vec3 guardRoot(1.2f, 0.f, -0.7f);
     const float pitch = glm::radians(30.f);
 
@@ -578,7 +578,7 @@ TEST_CASE("GroundAlignedProjectileBlock.AShotAlongAFlatGuardsUpIsAHitNotANaN", "
 
         const glm::vec3 spawnPos = guardRoot + simFrame::withHeight(glm::vec3(0.f), 0.5f) - spawnDir * 2.f;
         const Outcome out = run(Shot{ spawnPos, spawnDir, guard, guardRoot, true });
-        const bool predicate = brawlerHitDetection::projectileGuardBlocks(guard, spawnDir, glm::pi<float>());
+        const bool predicate = brawlerGuard::hold::projectileGuardBlocks(guard, spawnDir, glm::pi<float>());
         std::printf("[GroundAlignedProjectileBlock.alongGuardUp] sign=%+.0f outcome=%d hasBlock=%d predicateAtHalfAnglePi=%d\n",
                     sign, static_cast<int>(out.outcome), out.hasBlock ? 1 : 0, predicate ? 1 : 0);
         CHECK(out.outcome == SlotOutcome::Hit);

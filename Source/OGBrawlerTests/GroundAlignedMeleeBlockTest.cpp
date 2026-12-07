@@ -25,7 +25,7 @@
 #include "OGBrawler/Attacks/Radial/DAttackCircle.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSequence.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
-#include "OGBrawler/Guard/HoldGuard.h"
+#include "OGBrawler/Guard/GuardSeam.h"
 #include "OGBrawler/SimCharacterId.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 #include "OGSimulation/SimulationFrame.h"
@@ -34,6 +34,14 @@
 
 namespace groundAlignedMeleeBlockTests
 {
+    bool wouldGuardBlock(unsigned int sequence, const glm::vec3& attackerRoot, const glm::mat4& guardTransform,
+                         const glm::vec3& guardOverlapPosition)
+    {
+        const brawlerGuard::GuardPose pose{ guardTransform, surfaceFrame::surfaceUpOf(guardTransform) };
+        const brawlerGuard::Swing swing{ attackerRoot, guardOverlapPosition, dAttackRadialSimulation::swingLaneOf(sequence) };
+        return brawlerGuard::respond(pose, swing) == brawlerGuard::GuardOutcome::Blocked;
+    }
+
     constexpr float kDt = 1.f / 60.f;
     constexpr std::uint32_t kWeaponBody = 30u;
     constexpr std::uint32_t kTargetRoot = 31u;
@@ -231,7 +239,7 @@ namespace groundAlignedMeleeBlockTests
             if (slope)
                 guard = slopeTilt() * guard;
             guard[3] = glm::vec4(objectPosition, 1.f);
-            if (dAttackRadialSimulation::wouldGuardBlock(sequence, root, guard, objectPosition))
+            if (wouldGuardBlock(sequence, root, guard, objectPosition))
             {
                 guardOut = guard;
                 return true;
@@ -319,14 +327,14 @@ TEST_CASE("GroundAlignedMeleeBlock.ConjugationIdentityOnTheThirtyDegreePlane", "
             continue;
         ++accepted;
 
-        const bool flat = dAttackRadialSimulation::wouldGuardBlock(sequence, attackerRoot, guard, overlap);
+        const bool flat = wouldGuardBlock(sequence, attackerRoot, guard, overlap);
         if (flat != today.blocks)
             ++flatVersusToday;
 
         const glm::mat4 slopeGuard = tilt * guard;
         if (surfaceFrame::isFlat(surfaceFrame::surfaceUpOf(slopeGuard)))
             ++slopeBranchMissed;
-        const bool onSlope = dAttackRadialSimulation::wouldGuardBlock(
+        const bool onSlope = wouldGuardBlock(
             sequence, rotatePoint(tilt, attackerRoot), slopeGuard, rotatePoint(tilt, overlap));
         if (onSlope != flat)
             ++mismatches;
@@ -364,17 +372,17 @@ TEST_CASE("GroundAlignedMeleeBlock.OverheadFromStraightDownSlopeBlocksAGuardFaci
     std::printf("[GroundAlignedMeleeBlock.overhead] todaysTd=%.7f rad (%.4f deg) todaysBlocks=%d slopeBlocks=%d "
                 "forwardDotDownSlope=%.7f\n",
                 today.td, glm::degrees(today.td), today.blocks ? 1 : 0,
-                dAttackRadialSimulation::wouldGuardBlock(4u, attackerRoot, guard, overlap) ? 1 : 0,
+                wouldGuardBlock(4u, attackerRoot, guard, overlap) ? 1 : 0,
                 glm::dot(simFrame::forwardColumn(guard), downSlope));
     CHECK(glm::dot(simFrame::forwardColumn(guard), downSlope) > 0.99999f);
     CHECK(std::abs(today.td - glm::radians(30.f)) < 1.e-4f);
     CHECK_FALSE(today.blocks);
-    CHECK(dAttackRadialSimulation::wouldGuardBlock(4u, attackerRoot, guard, overlap));
+    CHECK(wouldGuardBlock(4u, attackerRoot, guard, overlap));
     for (unsigned int sequence = 0; sequence < 4; ++sequence)
-        CHECK_FALSE(dAttackRadialSimulation::wouldGuardBlock(sequence, attackerRoot, guard, overlap));
+        CHECK_FALSE(wouldGuardBlock(sequence, attackerRoot, guard, overlap));
 
     const glm::vec3 straightAbove = overlap + kThirtyDegreeNormal * 2.f;
-    CHECK_FALSE(dAttackRadialSimulation::wouldGuardBlock(4u, straightAbove, guard, overlap));
+    CHECK_FALSE(wouldGuardBlock(4u, straightAbove, guard, overlap));
 }
 
 TEST_CASE("GroundAlignedMeleeBlock.SlopeMarkerLiesInTheSwingPlaneOnTheInnerCircle", "[DAttack]")
@@ -493,8 +501,8 @@ TEST_CASE("GroundAlignedMeleeBlock.AGuardTiltedInsideTheFlatToleranceBlocksInIts
 
     const Todays heightFlattenInFront = todaysWouldGuardBlock(4u, aboveInFront, leansForward, overlap);
     const Todays heightFlattenBehind = todaysWouldGuardBlock(4u, aboveBehind, leansBack, overlap);
-    const bool planeInFront = dAttackRadialSimulation::wouldGuardBlock(4u, aboveInFront, leansForward, overlap);
-    const bool planeBehind = dAttackRadialSimulation::wouldGuardBlock(4u, aboveBehind, leansBack, overlap);
+    const bool planeInFront = wouldGuardBlock(4u, aboveInFront, leansForward, overlap);
+    const bool planeBehind = wouldGuardBlock(4u, aboveBehind, leansBack, overlap);
     std::printf("[GroundAlignedMeleeBlock.nearFlat] heightFlatten inFront=%d (td=%.7g) behind=%d (td=%.7g) | plane inFront=%d behind=%d\n",
                 heightFlattenInFront.blocks ? 1 : 0, heightFlattenInFront.td, heightFlattenBehind.blocks ? 1 : 0,
                 heightFlattenBehind.td, planeInFront ? 1 : 0, planeBehind ? 1 : 0);
