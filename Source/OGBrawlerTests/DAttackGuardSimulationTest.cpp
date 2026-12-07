@@ -24,7 +24,6 @@
 
 #include "catch_amalgamated.hpp"
 #include "OGBrawler/DAttackMachineSimulation.h"
-#include "OGBrawler/DAttackCircle.h"
 #include "OGSimulation/SimulationComposite.h"
 #include "OGSimulation/SimulationDependencies.h"
 #include "OGSimulation/SimulationSerialization.h"
@@ -167,8 +166,7 @@ static TickResult tick(const glm::vec3& aim,
 {
     using namespace dAttackGuardSimulation;
 
-    DAttackCircle circle{ 8u, 0.5f, 1.f, 0.1f, false, 1.f };
-    StaticData    staticData{ circle };
+    StaticData    staticData{};
     DerivedState  derived{};
 
     dAttackMachineSimulation::State machine{};

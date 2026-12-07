@@ -18,7 +18,6 @@
 #include "glm/vec3.hpp"
 
 #include "OGBrawler/BrawlerGroundFrame.h"
-#include "OGBrawler/DAttackCircle.h"
 #include "OGBrawler/DAttackMachineSimulation.h"
 #include "OGSimulation/PhysicsBodyAdapter.h"
 #include "OGSimulation/PhysicsBodyState.h"
@@ -91,8 +90,7 @@ namespace guardGroundFrameTests
     {
         using namespace dAttackGuardSimulation;
 
-        DAttackCircle circle{8u, 0.5f, 1.f, 0.1f, false, 1.f};
-        StaticData staticData{circle};
+        StaticData staticData{};
         DerivedState derived{};
 
         dAttackMachineSimulation::State machine{};
