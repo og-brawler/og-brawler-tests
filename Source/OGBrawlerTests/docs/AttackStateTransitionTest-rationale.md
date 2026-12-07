@@ -60,7 +60,7 @@ which is still in the old comment convention.
     another end tick. A chain into the same id (3 → 3) is still a new start, because the chain
     rewrites the end tick.
   * `queuedSequences()`: every queued sequence seen, consecutive repeats folded.
-  * `trace()`: one token per tick, `tick:State/active`, with `qN` for a queue, `H` for the projectile
+  * `trace()`: one token per tick, `tick:State/active`, with `q<N>` for a queue, `H` for the projectile
     sentinel and `*` for a spawn. Every case prints it on failure.
   * `run(n, left, right)` holds the buttons for `n` ticks; `fireAndSettle` fires one projectile from
     dead-back and runs to two ticks past its `Idle`.

@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
-<!-- lint-external-ref: FRotator -- the engine's own rotator type; owned by the host engine, not by this repository, and must not resolve here -->
+<!-- lint-external-ref: glm::eulerAngles -- third-party glm function (glm/gtc/quaternion.hpp), vendored under og-simulation's glm/, which the lint does not index; named in the history section only -->
 # DAttackCameraIsoSeedTest — rationale
 
 Source: `DAttackCameraIsoSeedTest.cpp`. This file has no guards document: nothing in it carries a

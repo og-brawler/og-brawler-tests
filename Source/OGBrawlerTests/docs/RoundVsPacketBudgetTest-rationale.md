@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
+<!-- lint-external-ref: UNetConnection::GetMaxSingleBunchSizeBits -- Unreal Engine method (Engine/Classes/Engine/NetConnection.h), outside every scan root; named in the provenance section only -->
 # RoundVsPacketBudgetTest — rationale
 
 Source: `RoundVsPacketBudgetTest.cpp`. This file has no guards document: nothing in it carries a `⛔` tag.
