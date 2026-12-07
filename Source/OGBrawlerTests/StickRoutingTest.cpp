@@ -6,7 +6,7 @@
 #include "OGBrawler/DAttackMachineSimulationRuntimeTweakables.h"
 #include "OGBrawler/InputMapping/StickRouting.h"
 #include "OGBrawler/DAttackCamera.h"
-#include "OGBrawler/DAttackDirectionClassifier.h"
+#include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"
 #include "OGBrawler/InputSequence/GameMotions.h"
 #include "OGBrawler/InputSequence/InputSequence.h"
 #include "OGSimulation/SimulationFrame.h"

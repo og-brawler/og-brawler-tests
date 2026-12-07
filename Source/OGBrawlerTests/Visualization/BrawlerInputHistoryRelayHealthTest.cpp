@@ -32,7 +32,7 @@
 #include "OGBrawler/BrawlerInputHistoryVisualizationBars.h"
 #include "OGBrawler/BrawlerInputHistoryVisualizationLanes.h"
 #include "OGBrawler/BrawlerInputHistoryVisualizationPoll.h"
-#include "OGBrawler/DAttackMachineSimulation.h"
+#include "OGBrawler/Attack/DAttackMachineSimulation.h"
 #include "OGSimulation/SimulationInputResolution.h"
 #include "OGSimulation/SlotStateProvenance.h"
 

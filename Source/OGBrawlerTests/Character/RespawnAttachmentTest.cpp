@@ -8,10 +8,10 @@
 #include "JournalingAdapter.h"
 #include "JournalingScene.h"
 
-#include "OGBrawler/BrawlerMovementSimulation.h"
+#include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGBrawler/BrawlerRingoutSimulation.h"
-#include "OGBrawler/DAttackGuardSimulation.h"
-#include "OGBrawler/DAttackRadialSimulation.h"
+#include "OGBrawler/Guard/DAttackGuardSimulation.h"
+#include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
 
 #include <bit>
 #include <cstdint>

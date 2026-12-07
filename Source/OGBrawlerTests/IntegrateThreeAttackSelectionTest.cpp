@@ -4,13 +4,13 @@
 #include "catch_amalgamated.hpp"
 #include "OGBrawler/SimulatableBrawler.h"
 #include "BrawlerTestInputs.h"
-#include "OGBrawler/DAttackMachineSimulation.h"
+#include "OGBrawler/Attack/DAttackMachineSimulation.h"
 // [Task 36] InvalidAttackSequenceId / kHadoukenSequenceSentinel relocated here; this TU
 // references both constants directly (transitively visible, but made explicit).
-#include "OGBrawler/DAttackSequenceId.h"
+#include "OGBrawler/Attack/DAttackSequenceId.h"
 // [Task 35] CharacterBindings relocated here; the fake-bindings construction sites below
 // (brace-init via setCharacterBindings) construct it directly.
-#include "OGBrawler/BrawlerMovementSimulation.h"
+#include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGSimulation/PhysicsBodyAdapter.h"
 #include "OGSimulation/SpatialQueryAdapter.h"
 #include "OGSimulation/PhysicsBodyState.h"

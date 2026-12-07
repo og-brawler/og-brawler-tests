@@ -3,11 +3,11 @@
 
 #include "catch_amalgamated.hpp"
 
-#include "OGBrawler/DAttackRadialSimulation.h"
-#include "OGBrawler/BrawlerHitDetectionSystem.h"
-#include "OGBrawler/DAttackCircle.h"
-#include "OGBrawler/DAttackRadialSequence.h"
-#include "OGBrawler/DAttackSequenceId.h"
+#include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
+#include "OGBrawler/Attack/BrawlerHitDetectionSystem.h"
+#include "OGBrawler/Attacks/Radial/DAttackCircle.h"
+#include "OGBrawler/Attacks/Radial/DAttackRadialSequence.h"
+#include "OGBrawler/Attack/DAttackSequenceId.h"
 #include "OGBrawler/CollisionCategoryConstants.h"
 #include "OGSimulation/SimulationComposite.h"
 #include "OGSimulation/SimulationDependencies.h"

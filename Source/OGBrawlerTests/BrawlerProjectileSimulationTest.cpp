@@ -2,8 +2,8 @@
 #if WITH_LOW_LEVEL_TESTS
 
 #include "catch_amalgamated.hpp"
-#include "OGBrawler/BrawlerProjectileSimulation.h"
-#include "OGBrawler/BrawlerProjectileHitDetection.h"
+#include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
+#include "OGBrawler/Attacks/Projectile/BrawlerProjectileHitDetection.h"
 #include "OGSimulation/SimulationComposite.h"
 #include "OGSimulation/SimulationDependencies.h"
 #include "OGSimulation/SimulationSerialization.h"

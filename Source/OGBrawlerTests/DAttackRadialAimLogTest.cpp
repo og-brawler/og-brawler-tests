@@ -3,10 +3,10 @@
 
 #include "catch_amalgamated.hpp"
 
-#include "OGBrawler/DAttackRadialSimulation.h"
-#include "OGBrawler/DAttackCircle.h"
-#include "OGBrawler/DAttackRadialSequence.h"
-#include "OGBrawler/DAttackSequenceId.h"
+#include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
+#include "OGBrawler/Attacks/Radial/DAttackCircle.h"
+#include "OGBrawler/Attacks/Radial/DAttackRadialSequence.h"
+#include "OGBrawler/Attack/DAttackSequenceId.h"
 #include "OGBrawler/OGBrawlerLog.h"
 #include "OGSimulation/SimulationLog.h"
 #include "OGSimulation/SimulationComposite.h"

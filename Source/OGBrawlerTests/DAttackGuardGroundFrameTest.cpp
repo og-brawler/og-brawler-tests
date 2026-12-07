@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 #if WITH_LOW_LEVEL_TESTS
 
-#include "OGBrawler/DAttackGuardSimulation.h"
+#include "OGBrawler/Guard/DAttackGuardSimulation.h"
 
 #include <algorithm>
 #include <cmath>
@@ -18,7 +18,7 @@
 #include "glm/vec3.hpp"
 
 #include "OGBrawler/BrawlerGroundFrame.h"
-#include "OGBrawler/DAttackMachineSimulation.h"
+#include "OGBrawler/Attack/DAttackMachineSimulation.h"
 #include "OGSimulation/PhysicsBodyAdapter.h"
 #include "OGSimulation/PhysicsBodyState.h"
 #include "OGSimulation/QueryGeometry.h"

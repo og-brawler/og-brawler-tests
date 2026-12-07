@@ -80,10 +80,10 @@
 
 #include "catch_amalgamated.hpp"
 
-#include "OGBrawler/BrawlerMovementSimulation.h"
-#include "OGBrawler/DAttackMachineSimulation.h"
-#include "OGBrawler/BrawlerInboundHit.h"
-#include "OGBrawler/HitReaction.h"
+#include "OGBrawler/Movement/BrawlerMovementSimulation.h"
+#include "OGBrawler/Attack/DAttackMachineSimulation.h"
+#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitReaction.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 #include "OGSimulation/PhysicsBodyState.h"
 #include "OGSimulation/QueryGeometry.h"

@@ -12,11 +12,11 @@
 
 #include "catch_amalgamated.hpp"
 #include "OGBrawler/BrawlerRingoutSimulation.h"
-#include "OGBrawler/BrawlerMovementSimulation.h"
+#include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGSimulation/SimulationComposite.h"
 #include "OGSimulation/SimulationDependencies.h"
 #include "OGSimulation/SimulationSerialization.h"
-#include "OGBrawler/DAttackMachineSimulation.h"
+#include "OGBrawler/Attack/DAttackMachineSimulation.h"
 // [ringout task 7] THE FULL COMPOSITE AND THE REAL WIRE CODEC. Everything above this line
 // drives `brawlerRingout::integrate` through a LOCAL four-type composite; the resim cases
 // cannot, because the property under test is what a CORRECTION does to the whole

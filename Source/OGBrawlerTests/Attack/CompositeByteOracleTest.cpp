@@ -11,9 +11,9 @@
 #include "../GoldenTrace/GoldenTraceSlopeScenario.h"
 #endif
 
-#include "OGBrawler/DAttackDirectionClassifier.h"
-#include "OGBrawler/DAttackMachineSimulation.h"
-#include "OGBrawler/DAttackSequenceId.h"
+#include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"
+#include "OGBrawler/Attack/DAttackMachineSimulation.h"
+#include "OGBrawler/Attack/DAttackSequenceId.h"
 #include "OGBrawler/InputSequence/InputSequence.h"
 #include "OGBrawler/SimulatableBrawler.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"

@@ -16,7 +16,7 @@
 
 #include "OGSimulation/OGAssert.h"
 #include "OGSimulation/StaticGeometry.h"
-#include "OGBrawler/BrawlerMovementSimulation.h"
+#include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGBrawler/InputSequence/InputSequence.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 

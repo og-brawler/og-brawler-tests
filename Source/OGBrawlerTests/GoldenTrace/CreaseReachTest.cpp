@@ -9,12 +9,12 @@
 #include "../GroundAlignedMachineRig.h"
 
 #include "OGBrawler/BrawlerGroundFrame.h"
-#include "OGBrawler/BrawlerHitDetectionSystem.h"
-#include "OGBrawler/BrawlerMovementSimulation.h"
-#include "OGBrawler/DAttackDirectionClassifier.h"
-#include "OGBrawler/DAttackMachineSimulation.h"
-#include "OGBrawler/DAttackRadialSequence.h"
-#include "OGBrawler/DAttackRadialSimulation.h"
+#include "OGBrawler/Attack/BrawlerHitDetectionSystem.h"
+#include "OGBrawler/Movement/BrawlerMovementSimulation.h"
+#include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"
+#include "OGBrawler/Attack/DAttackMachineSimulation.h"
+#include "OGBrawler/Attacks/Radial/DAttackRadialSequence.h"
+#include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 
 #include "glm/geometric.hpp"

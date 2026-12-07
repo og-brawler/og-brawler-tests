@@ -9,7 +9,7 @@
 #include "GoldenTraceSlopeScenario.h"
 #include "QuarterCylinderPlatform.inl"
 
-#include "OGBrawler/BrawlerMovementSimulation.h"
+#include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 
 #include "glm/geometric.hpp"

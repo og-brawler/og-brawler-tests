@@ -22,8 +22,8 @@
 #include "OGSimulation/StaticGeometry.h"
 #include "OGSimulation/SystemsExecutor.h"
 
-#include "OGBrawler/BrawlerHitDetectionSystem.h"
-#include "OGBrawler/BrawlerHitRoutingSystem.h"
+#include "OGBrawler/Attack/BrawlerHitDetectionSystem.h"
+#include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
 #include "OGBrawler/BrawlerRingoutRespawnSystem.h"
 #include "OGBrawler/BrawlerRingoutScoreSystem.h"
 #include "OGBrawler/BrawlerRingoutSimulation.h"

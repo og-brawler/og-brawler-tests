@@ -25,15 +25,15 @@
 // DAttackRadialSimulation.h before DAttackMachineSimulation.h costs nothing and changes
 // nothing: the machine header includes the radial header itself, above its own `abs`
 // site, so the machine site's overload set is the same either way.)
-#include "OGBrawler/DAttackRadialSimulation.h"
-#include "OGBrawler/DAttackMachineSimulation.h"
+#include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
+#include "OGBrawler/Attack/DAttackMachineSimulation.h"
 // [og-netcode-v2-field-defects task 9] THE RADIAL'S abs SITE MOVED HERE, with the rest of hit
 // detection, into brawlerHitDetection::detectRadialHits. This header includes
 // SimulatableBrawler.h and therefore every sim header, so for THAT site this TU no longer
 // measures a minimal include set -- the ordering argument above now holds for the machine
 // header only. It costs nothing: the site is `glm::abs`, which cannot bind an integer
 // overload in any include set, and the radial case below still pins the behaviour.
-#include "OGBrawler/BrawlerHitDetectionSystem.h"
+#include "OGBrawler/Attack/BrawlerHitDetectionSystem.h"
 
 // [og-attackstatetransition-cleanup task 8] The three DAttackCamera cases (formerly numbered 2, 3 and
 // 4, DAttackAbs.Camera*) RETIRED with the PID camera they pinned: `dAttackCameraBehaviour::integrate`
@@ -42,10 +42,10 @@
 // yaw and sub-1-degree steps, which a truncating integer overload would zero.
 
 #include "catch_amalgamated.hpp"
-#include "OGBrawler/DAttackCircle.h"
-#include "OGBrawler/DAttackRadialSequence.h"
-#include "OGBrawler/DAttackSequenceId.h"
-#include "OGBrawler/BrawlerProjectileSimulation.h"
+#include "OGBrawler/Attacks/Radial/DAttackCircle.h"
+#include "OGBrawler/Attacks/Radial/DAttackRadialSequence.h"
+#include "OGBrawler/Attack/DAttackSequenceId.h"
+#include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
 #include "OGBrawler/CollisionCategoryConstants.h"
 #include "OGSimulation/SimulationComposite.h"
 #include "OGSimulation/SimulationDependencies.h"

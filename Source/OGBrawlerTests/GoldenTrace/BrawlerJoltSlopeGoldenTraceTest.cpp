@@ -14,13 +14,13 @@
 #include "OGSimulation/SimulationFrame.h"
 #include "OGSimulationJolt/JoltSpatialQueryAdapter.h"
 #include "OGBrawler/BrawlerGroundFrame.h"
-#include "OGBrawler/BrawlerInboundHit.h"
-#include "OGBrawler/BrawlerMovementSimulation.h"
-#include "OGBrawler/BrawlerProjectileSimulation.h"
-#include "OGBrawler/DAttackMachineSimulation.h"
-#include "OGBrawler/DAttackRadialSimulation.h"
-#include "OGBrawler/DAttackSequenceId.h"
-#include "OGBrawler/HitReaction.h"
+#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Movement/BrawlerMovementSimulation.h"
+#include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
+#include "OGBrawler/Attack/DAttackMachineSimulation.h"
+#include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
+#include "OGBrawler/Attack/DAttackSequenceId.h"
+#include "OGBrawler/Attack/HitReaction.h"
 
 #include <algorithm>
 #include <array>

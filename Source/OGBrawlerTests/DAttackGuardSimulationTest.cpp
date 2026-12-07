@@ -20,10 +20,10 @@
 // header first is still the right shape — it is the leanest set this TU can choose, and a
 // later include can only ADD overloads — but it does not measure a bare `::abs(int)` world,
 // and nothing downstream may be written as if it did.
-#include "OGBrawler/DAttackGuardSimulation.h"
+#include "OGBrawler/Guard/DAttackGuardSimulation.h"
 
 #include "catch_amalgamated.hpp"
-#include "OGBrawler/DAttackMachineSimulation.h"
+#include "OGBrawler/Attack/DAttackMachineSimulation.h"
 #include "OGSimulation/SimulationComposite.h"
 #include "OGSimulation/SimulationDependencies.h"
 #include "OGSimulation/SimulationSerialization.h"

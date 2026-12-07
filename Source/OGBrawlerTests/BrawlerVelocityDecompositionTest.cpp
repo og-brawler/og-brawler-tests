@@ -10,8 +10,8 @@
 
 #include "catch_amalgamated.hpp"
 
-#include "OGBrawler/BrawlerMovementSimulation.h"
-#include "OGBrawler/DAttackDirectionClassifier.h"
+#include "OGBrawler/Movement/BrawlerMovementSimulation.h"
+#include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 #include "OGSimulation/CompilerControl.h"
 #include "OGSimulation/SimulationFrame.h"

@@ -11,8 +11,8 @@
 // have passed throughout.
 
 #include "catch_amalgamated.hpp"
-#include "OGBrawler/DAttackDirectionClassifier.h"
-#include "OGBrawler/DAttackSequenceId.h"
+#include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"
+#include "OGBrawler/Attack/DAttackSequenceId.h"
 #include "OGSimulation/SimulationFrame.h"
 
 #include <glm/gtc/matrix_transform.hpp>

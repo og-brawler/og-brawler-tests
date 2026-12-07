@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: BUSL-1.1
 #if WITH_LOW_LEVEL_TESTS
 
-#include "OGBrawler/BrawlerHitRoutingSystem.h"
-#include "OGBrawler/BrawlerInboundHit.h"
-#include "OGBrawler/HitReaction.h"
+#include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
+#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitReaction.h"
 
 #include <bit>
 #include <cmath>
@@ -20,7 +20,7 @@
 #include "glm/vec3.hpp"
 #include "glm/vec4.hpp"
 
-#include "OGBrawler/DAttackDirectionClassifier.h"
+#include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"
 #include "OGBrawler/SimulatableBrawler.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 #include "OGSimulation/SimulationFrame.h"

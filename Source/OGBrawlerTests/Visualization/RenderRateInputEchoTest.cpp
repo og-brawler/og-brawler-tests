@@ -11,7 +11,7 @@
 
 #include "OGBrawler/BrawlerInputPackaging.h"
 #include "OGBrawler/BrawlerVisualizationInputSource.h"
-#include "OGBrawler/DAttackAimVisualization.h"
+#include "OGBrawler/Attacks/Radial/DAttackAimVisualization.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 #include "OGSimulation/SimulationFrame.h"
 

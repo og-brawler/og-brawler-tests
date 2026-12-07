@@ -3,9 +3,9 @@
 
 #include "catch_amalgamated.hpp"
 
-#include "OGBrawler/DAttackAimVisualization.h"
-#include "OGBrawler/DAttackSequenceId.h"
-#include "OGBrawler/DAttackVisualizationUtils.h"
+#include "OGBrawler/Attacks/Radial/DAttackAimVisualization.h"
+#include "OGBrawler/Attack/DAttackSequenceId.h"
+#include "OGBrawler/Attacks/Radial/DAttackVisualizationUtils.h"
 #include "OGSimulation/SimulationFrame.h"
 
 #include "glm/geometric.hpp"

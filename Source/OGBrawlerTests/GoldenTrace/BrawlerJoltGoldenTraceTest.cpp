@@ -8,10 +8,10 @@
 #include "GoldenTraceScenario.h"
 #include "GoldenTraceScene.h"
 
-#include "OGBrawler/BrawlerMovementSimulation.h"
-#include "OGBrawler/BrawlerProjectileSimulation.h"
+#include "OGBrawler/Movement/BrawlerMovementSimulation.h"
+#include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
 #include "OGBrawler/BrawlerRingoutSimulation.h"
-#include "OGBrawler/DAttackDirectionClassifier.h"
+#include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"
 
 #include <cmath>
 #include <cstdio>

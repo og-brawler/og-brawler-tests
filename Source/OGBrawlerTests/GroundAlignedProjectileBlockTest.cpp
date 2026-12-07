@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: BUSL-1.1
 #if WITH_LOW_LEVEL_TESTS
 
-#include "OGBrawler/BrawlerProjectileHitDetection.h"
-#include "OGBrawler/BrawlerProjectileSimulation.h"
+#include "OGBrawler/Attacks/Projectile/BrawlerProjectileHitDetection.h"
+#include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
 
 #include <algorithm>
 #include <array>

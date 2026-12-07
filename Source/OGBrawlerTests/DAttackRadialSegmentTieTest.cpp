@@ -4,7 +4,7 @@
 
 #include "catch_amalgamated.hpp"
 
-#include "OGBrawler/DAttackRadialSequence.h"
+#include "OGBrawler/Attacks/Radial/DAttackRadialSequence.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 
 #include "glm/vec2.hpp"

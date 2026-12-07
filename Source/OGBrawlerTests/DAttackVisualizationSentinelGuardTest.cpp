@@ -2,11 +2,11 @@
 #if WITH_LOW_LEVEL_TESTS
 
 #include "catch_amalgamated.hpp"
-#include "OGBrawler/DAttackRadialVisualization.h"
-#include "OGBrawler/DAttackAimVisualization.h"
+#include "OGBrawler/Attacks/Radial/DAttackRadialVisualization.h"
+#include "OGBrawler/Attacks/Radial/DAttackAimVisualization.h"
 // [Task 36] kHadoukenSequenceSentinel relocated here; this TU references it directly
 // (transitively visible via the viz headers, but made explicit).
-#include "OGBrawler/DAttackSequenceId.h"
+#include "OGBrawler/Attack/DAttackSequenceId.h"
 
 // ---------------------------------------------------------------------------
 // T24 regression: viz consumers must guard kHadoukenSequenceSentinel.

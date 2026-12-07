@@ -6,11 +6,11 @@
 #include "OGBrawler/SimulatableBrawler.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 #include "BrawlerTestInputs.h"
-#include "OGBrawler/DAttackMachineSimulation.h"
-#include "OGBrawler/DAttackRadialSimulation.h"
-#include "OGBrawler/BrawlerHitDetectionSystem.h"
-#include "OGBrawler/DAttackSequenceId.h"
-#include "OGBrawler/BrawlerMovementSimulation.h"
+#include "OGBrawler/Attack/DAttackMachineSimulation.h"
+#include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
+#include "OGBrawler/Attack/BrawlerHitDetectionSystem.h"
+#include "OGBrawler/Attack/DAttackSequenceId.h"
+#include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGBrawler/CollisionCategoryConstants.h"
 #include "OGSimulation/PhysicsBodyAdapter.h"
 #include "OGSimulation/SpatialQueryAdapter.h"
@@ -26,8 +26,8 @@
 #include <utility>
 #include <vector>
 
-#include "OGBrawler/DAttackDirectionClassifier.h"
-#include "OGBrawler/DAttackRadialSequence.h"
+#include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"
+#include "OGBrawler/Attacks/Radial/DAttackRadialSequence.h"
 #include "glm/geometric.hpp"
 #include "glm/trigonometric.hpp"
 
