@@ -24,12 +24,23 @@
 #define OG_CALL_JOURNAL_RECORDED 0
 #endif
 
+#if __has_include("CallJournalScenes.inl")
+#include "CallJournalScenes.inl"
+#define OG_CALL_JOURNAL_SCENES_RECORDED 1
+#else
+#define OG_CALL_JOURNAL_SCENES_RECORDED 0
+#endif
+
 namespace
 {
 namespace callJournalTest
 {
 
+using callJournal::CoreScenario;
 using callJournal::FlatScenario;
+using callJournal::InteractionScenario;
+using callJournal::ProjectileScenario;
+using callJournal::RadialScenario;
 using callJournal::SlopeScenario;
 using callJournal::TickPin;
 
@@ -37,8 +48,15 @@ inline constexpr std::uint64_t kFlatJournalHash = 0x440AE6B21A283B16ull;
 inline constexpr std::size_t kFlatJournalEntries = 21940u;
 inline constexpr std::uint64_t kSlopeJournalHash = 0xE232C52F46EFE79Cull;
 inline constexpr std::size_t kSlopeJournalEntries = 189359u;
+inline constexpr std::uint64_t kCoreJournalHash = 0xE367AFA5C8FDB65Full;
+inline constexpr std::size_t kCoreJournalEntries = 15956u;
+inline constexpr std::uint64_t kRadialJournalHash = 0x057AD63649F991F3ull;
+inline constexpr std::size_t kRadialJournalEntries = 14962u;
+inline constexpr std::uint64_t kProjectileJournalHash = 0x4D45A577602F4913ull;
+inline constexpr std::size_t kProjectileJournalEntries = 12367u;
+inline constexpr std::uint64_t kInteractionJournalHash = 0xF385B9F8969C64F4ull;
+inline constexpr std::size_t kInteractionJournalEntries = 12524u;
 
-#if OG_CALL_JOURNAL_RECORDED
 constexpr std::size_t entriesOf(std::span<const TickPin> ticks)
 {
     std::size_t total = 0;
@@ -47,6 +65,7 @@ constexpr std::size_t entriesOf(std::span<const TickPin> ticks)
     return total;
 }
 
+#if OG_CALL_JOURNAL_RECORDED
 static_assert(std::size(callJournalData::kFlatTicks) == FlatScenario::kScenarioTicks + 1u
         && std::size(callJournalData::kSlopeTicks) == SlopeScenario::kScenarioTicks + 1u,
     "CallJournal.inl holds one chained hash per tick, ticks 0 to the last, for each scenario");
@@ -62,6 +81,36 @@ std::span<const TickPin> recordedSlope() { return callJournalData::kSlopeTicks; 
 #else
 std::span<const TickPin> recordedFlat() { return {}; }
 std::span<const TickPin> recordedSlope() { return {}; }
+#endif
+
+#if OG_CALL_JOURNAL_SCENES_RECORDED
+static_assert(std::size(callJournalSceneData::kCoreTicks) == CoreScenario::kScenarioTicks + 1u
+        && std::size(callJournalSceneData::kRadialTicks) == RadialScenario::kScenarioTicks + 1u
+        && std::size(callJournalSceneData::kProjectileTicks) == ProjectileScenario::kScenarioTicks + 1u
+        && std::size(callJournalSceneData::kInteractionTicks) == InteractionScenario::kScenarioTicks + 1u,
+    "CallJournalScenes.inl holds one chained hash per tick, ticks 0 to the last, for each reference scene");
+static_assert(callJournalSceneData::kCoreTicks[CoreScenario::kScenarioTicks].hash == kCoreJournalHash
+        && entriesOf(callJournalSceneData::kCoreTicks) == kCoreJournalEntries,
+    "the core scene's last chained hash and entry count in CallJournalScenes.inl are the ones pinned in CallJournalTest.cpp");
+static_assert(callJournalSceneData::kRadialTicks[RadialScenario::kScenarioTicks].hash == kRadialJournalHash
+        && entriesOf(callJournalSceneData::kRadialTicks) == kRadialJournalEntries,
+    "the radial scene's last chained hash and entry count in CallJournalScenes.inl are the ones pinned in CallJournalTest.cpp");
+static_assert(callJournalSceneData::kProjectileTicks[ProjectileScenario::kScenarioTicks].hash == kProjectileJournalHash
+        && entriesOf(callJournalSceneData::kProjectileTicks) == kProjectileJournalEntries,
+    "the projectile scene's last chained hash and entry count in CallJournalScenes.inl are the ones pinned in CallJournalTest.cpp");
+static_assert(callJournalSceneData::kInteractionTicks[InteractionScenario::kScenarioTicks].hash == kInteractionJournalHash
+        && entriesOf(callJournalSceneData::kInteractionTicks) == kInteractionJournalEntries,
+    "the interaction scene's last chained hash and entry count in CallJournalScenes.inl are the ones pinned in CallJournalTest.cpp");
+
+std::span<const TickPin> recordedCore() { return callJournalSceneData::kCoreTicks; }
+std::span<const TickPin> recordedRadial() { return callJournalSceneData::kRadialTicks; }
+std::span<const TickPin> recordedProjectile() { return callJournalSceneData::kProjectileTicks; }
+std::span<const TickPin> recordedInteraction() { return callJournalSceneData::kInteractionTicks; }
+#else
+std::span<const TickPin> recordedCore() { return {}; }
+std::span<const TickPin> recordedRadial() { return {}; }
+std::span<const TickPin> recordedProjectile() { return {}; }
+std::span<const TickPin> recordedInteraction() { return {}; }
 #endif
 
 struct JournalRun
@@ -199,6 +248,32 @@ std::string chainInl(const JournalRun& flat, const JournalRun& slope, const std:
     return out;
 }
 
+std::string scenesChainInl(const JournalRun& core, const JournalRun& radial, const JournalRun& projectile, const JournalRun& interaction,
+    const std::string& source)
+{
+    std::string out;
+    appendLine(out, "// SPDX-License-Identifier: BUSL-1.1");
+    appendLine(out, "// docs/CallJournalTest-rationale.md");
+    appendLine(out, "");
+    appendLine(out, "#pragma once");
+    appendLine(out, "");
+    appendLine(out, "namespace callJournalSceneData");
+    appendLine(out, "{");
+    appendLine(out, "");
+    appendLine(out, "inline constexpr const char* kSource = \"" + source + "\";");
+    appendLine(out, "");
+    appendChain(out, "kCoreTicks", core);
+    appendLine(out, "");
+    appendChain(out, "kRadialTicks", radial);
+    appendLine(out, "");
+    appendChain(out, "kProjectileTicks", projectile);
+    appendLine(out, "");
+    appendChain(out, "kInteractionTicks", interaction);
+    appendLine(out, "");
+    appendLine(out, "} // namespace callJournalSceneData");
+    return out;
+}
+
 void appendEntries(std::string& out, const char* name, const JournalRun& run)
 {
     appendLine(out, std::string("inline constexpr callJournal::Entry ") + name + "Entries[] = {");
@@ -273,6 +348,53 @@ TEST_CASE("CallJournal.SlopeGoldenJournalIsPinned", "[SimulatableBrawler][CallJo
     requireMatchesThePin("slope", runJournal<SlopeScenario>(), recordedSlope(), kSlopeJournalEntries, kSlopeJournalHash);
 }
 
+TEST_CASE("CallJournal.CoreSceneJournalIsPinned", "[SimulatableBrawler][CallJournal]")
+{
+    using namespace callJournalTest;
+    REQUIRE(OG_CALL_JOURNAL_SCENES_RECORDED == 1);
+    requireMatchesThePin("core", runJournal<CoreScenario>(), recordedCore(), kCoreJournalEntries, kCoreJournalHash);
+}
+
+TEST_CASE("CallJournal.RadialSceneJournalIsPinned", "[SimulatableBrawler][CallJournal]")
+{
+    using namespace callJournalTest;
+    REQUIRE(OG_CALL_JOURNAL_SCENES_RECORDED == 1);
+    requireMatchesThePin("radial", runJournal<RadialScenario>(), recordedRadial(), kRadialJournalEntries, kRadialJournalHash);
+}
+
+TEST_CASE("CallJournal.ProjectileSceneJournalIsPinned", "[SimulatableBrawler][CallJournal]")
+{
+    using namespace callJournalTest;
+    REQUIRE(OG_CALL_JOURNAL_SCENES_RECORDED == 1);
+    requireMatchesThePin("projectile", runJournal<ProjectileScenario>(), recordedProjectile(), kProjectileJournalEntries,
+        kProjectileJournalHash);
+}
+
+TEST_CASE("CallJournal.InteractionSceneJournalIsPinned", "[SimulatableBrawler][CallJournal]")
+{
+    using namespace callJournalTest;
+    REQUIRE(OG_CALL_JOURNAL_SCENES_RECORDED == 1);
+    requireMatchesThePin("interaction", runJournal<InteractionScenario>(), recordedInteraction(), kInteractionJournalEntries,
+        kInteractionJournalHash);
+}
+
+TEST_CASE("CallJournal.JournalingSceneStepsAsTheReferenceScenes", "[SimulatableBrawler][CallJournal]")
+{
+    using namespace callJournalTest;
+    const std::string core = firstStateDifference<CoreScenario>();
+    const std::string radial = firstStateDifference<RadialScenario>();
+    const std::string projectile = firstStateDifference<ProjectileScenario>();
+    const std::string interaction = firstStateDifference<InteractionScenario>();
+    std::printf("[CallJournal.sceneFidelity] coreFirstStateDifference=%s radialFirstStateDifference=%s projectileFirstStateDifference=%s "
+                "interactionFirstStateDifference=%s\n",
+        core.empty() ? "none" : core.c_str(), radial.empty() ? "none" : radial.c_str(), projectile.empty() ? "none" : projectile.c_str(),
+        interaction.empty() ? "none" : interaction.c_str());
+    CHECK(core == "");
+    CHECK(radial == "");
+    CHECK(projectile == "");
+    CHECK(interaction == "");
+}
+
 TEST_CASE("CallJournal.JournalingSceneStepsAsTheGoldenScene", "[SimulatableBrawler][CallJournal]")
 {
     using namespace callJournalTest;
@@ -298,15 +420,33 @@ TEST_CASE("CallJournal.Record", "[.CallJournalRecord]")
     REQUIRE(sameChain(flat, runJournal<FlatScenario>()));
     REQUIRE(sameChain(slope, runJournal<SlopeScenario>()));
 
+    const JournalRun core = runJournal<CoreScenario>();
+    const JournalRun radial = runJournal<RadialScenario>();
+    const JournalRun projectile = runJournal<ProjectileScenario>();
+    const JournalRun interaction = runJournal<InteractionScenario>();
+    for (const JournalRun* run : { &core, &radial, &projectile, &interaction })
+        REQUIRE(chainedEntries(*run) == run->entries);
+    REQUIRE(sameChain(core, runJournal<CoreScenario>()));
+    REQUIRE(sameChain(radial, runJournal<RadialScenario>()));
+    REQUIRE(sameChain(projectile, runJournal<ProjectileScenario>()));
+    REQUIRE(sameChain(interaction, runJournal<InteractionScenario>()));
+
     const std::string chain = chainInl(flat, slope, source);
     const std::string entries = entriesInl(flat, slope);
+    const std::string scenes = scenesChainInl(core, radial, projectile, interaction, source);
     const std::string directory = *outDirectory + "/";
     REQUIRE(goldenTraceScene::writeBytes(directory + "CallJournal.inl", chain));
     REQUIRE(goldenTraceScene::writeBytes(directory + "CallJournalEntries.inl", entries));
+    REQUIRE(goldenTraceScene::writeBytes(directory + "CallJournalScenes.inl", scenes));
     std::printf("[CallJournal.record] flatEntries=%zu flatFinalHash=0x%016llX slopeEntries=%zu slopeFinalHash=0x%016llX chainInlBytes=%zu "
                 "entriesInlBytes=%zu source=%s\n",
         flat.entries, static_cast<unsigned long long>(flat.finalHash), slope.entries, static_cast<unsigned long long>(slope.finalHash),
         chain.size(), entries.size(), source.c_str());
+    for (const auto& [name, run] : { std::pair<const char*, const JournalRun*>{ "core", &core }, { "radial", &radial },
+             { "projectile", &projectile }, { "interaction", &interaction } })
+        std::printf("[CallJournal.record] scene=%s entries=%zu finalHash=0x%016llX\n", name, run->entries,
+            static_cast<unsigned long long>(run->finalHash));
+    std::printf("[CallJournal.record] scenesInlBytes=%zu\n", scenes.size());
 }
 
 #endif

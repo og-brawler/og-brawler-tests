@@ -59,4 +59,6 @@ transparent and the journal describes the goldens' own runs.
 
 `callJournal::FlatScenario` copies the flat golden's scenario type, which `BrawlerJoltGoldenTraceTest.cpp` keeps in an
 anonymous namespace; every value is read from `GoldenTraceScenario.h`, so the copy cannot drift. The slope scenario is used
-directly. Both test files compile the Jolt cases only where the target links og-simulation-jolt, as the golden tests do.
+directly, and so are the four reference scenes of task A0c (`CoreScenario`, `RadialScenario`, `ProjectileScenario` and
+`InteractionScenario`, aliases of the scenario types in `GoldenTraceCoreScenario.h` and its three siblings);
+`CallJournal.JournalingSceneStepsAsTheReferenceScenes` checks the same fidelity on them. Both test files compile the Jolt cases only where the target links og-simulation-jolt, as the golden tests do.

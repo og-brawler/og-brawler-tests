@@ -51,7 +51,8 @@ inline constexpr std::uint32_t kClosedLoopTicks = 120000u;
 inline constexpr std::uint32_t kOpenLoopTicks = 120000u;
 
 static_assert(!std::is_same_v<LegacyState, ProductionState> && syncSize<LegacyState>() == syncSize<ProductionState>(),
-    "the legacy machine State is a separate type with the production State's wire layout; the differential compares them field by field");
+    "the legacy machine State is a separate type with the production State's syncSize (the size only, not the field order); the "
+    "differential compares them field by field");
 static_assert(legacyMachine::kHadoukenCommitmentSeconds == kHadoukenCommitmentSeconds
     && legacyMachine::kHitFlinchDuration == kHitFlinchDuration && legacyMachine::kDAttackStateCount == kDAttackStateCount,
     "the legacy machine's constants are the production machine's at the copy");
@@ -466,15 +467,16 @@ struct Coverage
     std::uint32_t guardBlocksInjected = 0;
     std::uint32_t hitsInjected = 0;
 
-    void print(const char* label, std::uint64_t seed, std::uint32_t ticks) const
+    void print(const char* label, std::uint64_t seed, std::uint32_t ticks, bool deferredFollowUpsCounted) const
     {
+        const std::string deferred = deferredFollowUpsCounted ? std::to_string(heldProjectileDeferredFollowUps) : std::string("notCounted");
         std::printf("[MachineDifferential.coverage] %s seed=0x%016llX ticks=%u swingStarts(0,1,2,3,4)=(%u,%u,%u,%u,%u) followUpChains=%u "
                     "dualPressRestarts=%u dualPressQueuedChains=%u hadoukensFromIdle=%u hadoukenRepeats=%u heldProjectilePressesAtIdle=%u "
-                    "heldProjectileDeferredFollowUps=%u guardFlinches=%u hitFlinches=%u projectileSpawns=%u guardBlocksInjected=%u "
+                    "heldProjectileDeferredFollowUps=%s guardFlinches=%u hitFlinches=%u projectileSpawns=%u guardBlocksInjected=%u "
                     "hitsInjected=%u\n",
             label, static_cast<unsigned long long>(seed), ticks, swingStarts[0], swingStarts[1], swingStarts[2], swingStarts[3], swingStarts[4],
             followUpChains, dualPressRestarts, dualPressQueuedChains, hadoukensFromIdle, hadoukenRepeats, heldProjectilePressesAtIdle,
-            heldProjectileDeferredFollowUps, guardFlinches, hitFlinches, projectileSpawns, guardBlocksInjected, hitsInjected);
+            deferred.c_str(), guardFlinches, hitFlinches, projectileSpawns, guardBlocksInjected, hitsInjected);
     }
 };
 
@@ -671,7 +673,7 @@ TEST_CASE("DAttack.MachineDifferential.ClosedLoopMatchesTheLegacyMachine", "[DAt
     using namespace machineDifferential;
     Rig rig;
     const Rig::Outcome outcome = rig.run(kClosedLoopSeed, kClosedLoopTicks, true);
-    outcome.coverage.print("closedLoop", kClosedLoopSeed, kClosedLoopTicks);
+    outcome.coverage.print("closedLoop", kClosedLoopSeed, kClosedLoopTicks, true);
     if (!outcome.firstDivergence.empty())
         std::printf("[MachineDifferential.firstDivergence] closedLoop %s\n", outcome.firstDivergence.c_str());
     if (!outcome.firstPairingViolation.empty())
@@ -701,7 +703,7 @@ TEST_CASE("DAttack.MachineDifferential.OpenLoopStressMatchesTheLegacyMachine", "
     using namespace machineDifferential;
     Rig rig;
     const Rig::Outcome outcome = rig.run(kOpenLoopSeed, kOpenLoopTicks, false);
-    outcome.coverage.print("openLoop", kOpenLoopSeed, kOpenLoopTicks);
+    outcome.coverage.print("openLoop", kOpenLoopSeed, kOpenLoopTicks, false);
     if (!outcome.firstDivergence.empty())
         std::printf("[MachineDifferential.firstDivergence] openLoop %s\n", outcome.firstDivergence.c_str());
 

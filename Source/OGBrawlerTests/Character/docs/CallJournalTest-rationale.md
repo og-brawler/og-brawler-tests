@@ -7,7 +7,7 @@ initiative (design rev 3, §8 item 9). The instrument is in `JournalingAdapter-r
 **Transitional; G2 deletes it.** The journal pins the order of every physics and query call that `SimulatableBrawler` and the
 hit detector make, including calls that commute. Swapping the projectile and radial blocks of `SimulatableBrawler::integrate`
 changes no State (the goldens and the byte oracle still pass, see §4) but fails this test. While the attack is carved out
-of `SimulatableBrawler` (G0 to G2) that strictness is the point: a carve-out that reorders calls is caught at the first tick
+of `SimulatableBrawler` (A0 to G2) that strictness is the point: a carve-out that reorders calls is caught at the first tick
 where the order changes, before any State drifts. Once the order is free to change, the pin forbids legitimate reorders, so G2
 deletes this test, `CallJournal.inl` and the journaling scene.
 
@@ -52,7 +52,8 @@ first differing tick is the first tick whose calls changed. The expected entries
 - `CallJournal.Record` is hidden (`[.CallJournalRecord]`), as the goldens' record cases are. With `OG_GOLDEN_OUT` set it runs
   each scenario twice, requires the two chains to be equal (the journal is deterministic), and writes `CallJournal.inl` and
   `CallJournalEntries.inl` there. `OG_GOLDEN_SOURCE` names the code the file was recorded from. Only `CallJournal.inl` is
-  copied into the tree.
+  copied into the tree. Since task A0c it also runs the four reference scenes twice each and writes `CallJournalScenes.inl`,
+  which is copied into the tree too (§5).
 
 The cases compile only where the target links og-simulation-jolt. Without `CallJournal.inl` the pin cases fail on the empty
 chain and the record case still runs, so the file can be recorded from scratch.
@@ -70,3 +71,28 @@ and slope goldens in exact mode, the byte oracle and the Jolt fingerprint pin pa
 
 Guard block moved after the movement block: both journals first differ at tick 1, with equal counts. The guard reads the
 capsule's transform and writes its own body every tick, so its calls move in the order from the first step.
+
+## 5. The reference scenes (task A0c)
+
+The two goldens touch the projectile's calls on few ticks, so task A0c pins the journal of its four reference scenes too
+(`GoldenTraceReferenceScene-rationale.md`). `JournalingScene.h` names their scenario types (`callJournal::CoreScenario` and its
+three siblings), and the same machinery runs them:
+
+| Scene | Ticks | Entries | Final hash |
+|---|---|---|---|
+| core | 440 | 15 956 | `0xE367AFA5C8FDB65F` |
+| radial | 400 | 14 962 | `0x057AD63649F991F3` |
+| projectile | 340 | 12 367 | `0x4D45A577602F4913` |
+| interaction | 330 | 12 524 | `0xF385B9F8969C64F4` |
+
+The chains are in `CallJournalScenes.inl` (namespace `callJournalSceneData`, 56 625 bytes), a second file so that
+`CallJournal.inl` and its pins stay byte-unchanged; the same compile-time checks tie it to the pins. The cases are
+`CallJournal.CoreSceneJournalIsPinned`, `CallJournal.RadialSceneJournalIsPinned`, `CallJournal.ProjectileSceneJournalIsPinned`
+and `CallJournal.InteractionSceneJournalIsPinned`, and `CallJournal.JournalingSceneStepsAsTheReferenceScenes` checks the
+journaling scene's fidelity on the four scenes as §3's fidelity case does on the goldens. The record case records them with
+the goldens (§3).
+
+Seen failing (task A0c), the same swap of the projectile and radial blocks: the core and radial journals stay equal (they
+spawn no projectile); the projectile scene's first differs at tick 35, its motion-input Hadouken's spawn, and the interaction
+scene's at tick 74, the Hadouken right after a swing; counts equal (37 and 37). The four scenes' goldens and the byte oracle
+still pass.

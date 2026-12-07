@@ -4,6 +4,10 @@
 
 #include "JournalingAdapter.h"
 
+#include "../GoldenTrace/GoldenTraceCoreScenario.h"
+#include "../GoldenTrace/GoldenTraceInteractionScenario.h"
+#include "../GoldenTrace/GoldenTraceProjectileScenario.h"
+#include "../GoldenTrace/GoldenTraceRadialScenario.h"
 #include "../GoldenTrace/GoldenTraceScenario.h"
 #include "../GoldenTrace/GoldenTraceScene.h"
 #include "../GoldenTrace/GoldenTraceSlopeScenario.h"
@@ -57,6 +61,10 @@ struct FlatScenario
 static_assert(goldenTraceScene::Scenario<FlatScenario>, "the journal's flat scenario is a goldenTraceScene scenario");
 
 using SlopeScenario = goldenTraceSlopeScenario::Scenario;
+using CoreScenario = goldenTraceCoreScenario::Scenario;
+using RadialScenario = goldenTraceRadialScenario::Scenario;
+using ProjectileScenario = goldenTraceProjectileScenario::Scenario;
+using InteractionScenario = goldenTraceInteractionScenario::Scenario;
 
 template <goldenTraceScene::Scenario ScenarioT>
 struct Scene

@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
 # RespawnAttachmentTest — rationale
 
-Source: `RespawnAttachmentTest.cpp`. Added by task A0b of the og-brawler-feature-separation initiative (design rev 3, §8
-item 10). It pins hidden edges E2 and E3 of the design's table: the guard and the weapon attach to the capsule by reading the
+Source: `RespawnAttachmentTest.cpp`. Added by task A0b of the og-brawler-feature-separation initiative (design rev 3, §5.9,
+"Declaring a hidden edge"). It pins hidden edges E2 and E3 of the design's table: the guard and the weapon attach to the capsule by reading the
 capsule's body transform, so where they attach depends on whether movement has already moved the capsule this tick.
 
 ## 1. The edges

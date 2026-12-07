@@ -83,7 +83,8 @@ production lane before the machine steps, and counts a tick when the follow-up b
 (`wantsHeldProjectile`), which `followUpPressSequence` turns into no press, and the press would otherwise have queued a
 follow-up: the machine is Attacking with no inbound hit or guard block, the radial timer is above 0.3, nothing is queued, the
 dual press does not apply, and the side the classifier gives the press is a follow-up of the radial IC's sequence
-(`followUpSequenceFor`). Added by task A0b (A0a review, N3); its floor is 25.
+(`followUpSequenceFor`). Added by task A0b (A0a review, N3); its floor is 25. The open-loop stress pass does not count it,
+so its coverage line prints `heldProjectileDeferredFollowUps=notCounted` (task A0c, A0b review N4).
 Each floor is about half the observed count, so a change that silently stops exercising a path fails the test instead of
 passing it with nothing compared.
 
