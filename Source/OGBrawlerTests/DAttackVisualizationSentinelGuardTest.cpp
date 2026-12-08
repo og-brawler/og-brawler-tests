@@ -6,7 +6,7 @@
 #include "OGBrawler/Attacks/Radial/DAttackAimVisualization.h"
 // [Task 36] kHadoukenSequenceSentinel relocated here; this TU references it directly
 // (transitively visible via the viz headers, but made explicit).
-#include "OGBrawler/Attack/DAttackSequenceId.h"
+#include "OGBrawler/Attack/AttackId.h"
 
 // ---------------------------------------------------------------------------
 // T24 regression: viz consumers must guard kHadoukenSequenceSentinel.

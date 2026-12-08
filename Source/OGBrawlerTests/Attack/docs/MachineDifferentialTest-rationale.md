@@ -109,6 +109,11 @@ press with the Hadouken action id, so `heldProjectileDeferredFollowUps` is still
 dropped (the test becomes `triggeredActionId == kHadoukenActionId`), the first divergence is tick 20611, character 1, the same
 field, and the counter reads 1 when the run stops there.
 
+⚠ Since og-brawler-feature-separation task A14 the projectile test is not in `followUpPressSequence`: the core computes it
+once per `Attacking` tick (`pressClaimedByAnotherAttack`, `DAttackMachineSimulation-guards.md` G-09) and passes it in. A14
+re-ran the first poison in its new form, `false` for the claim at the radial's call: the closed loop diverged first at tick
+5453, character 1, on the same field with the same values, and the open loop at tick 685.
+
 Arm (ii), the follow-up block moved before the dual press, does not diverge, and cannot: in today's code it is an equivalent
 mutant. Both blocks read `attackTimer` through a const reference to the radial State, and neither writes it. The dual-press
 restart needs a timer below 0.1 and the follow-up needs one above 0.3, so they never run on the same tick. When the timer is

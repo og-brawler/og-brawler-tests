@@ -9,7 +9,7 @@
 #include "BrawlerTestInputs.h"
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
-#include "OGBrawler/Attack/DAttackSequenceId.h"
+#include "OGBrawler/Attack/AttackId.h"
 #include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"
 #include "OGBrawler/Attack/BrawlerInboundHit.h"
 #include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
@@ -885,6 +885,7 @@ TEST_CASE("DAttack.AttackTransitions.FollowUpPressIsTheClassifiedSideWithoutProj
     using dAttackMachineSimulation::PlayerInputView;
     using dAttackMachineSimulation::followUpPressSequence;
     using dAttackMachineSimulation::followUpSequenceFor;
+    using dAttackMachineSimulation::wantsProjectile;
 
     CHECK(dAttackMachineSimulation::kRightFollowUpSequenceId == kAuthoredRightFollowUp);
     CHECK(dAttackMachineSimulation::kLeftFollowUpSequenceId == kAuthoredLeftFollowUp);
@@ -911,21 +912,23 @@ TEST_CASE("DAttack.AttackTransitions.FollowUpPressIsTheClassifiedSideWithoutProj
                                                              attack1.moveDirection);
         INFO("aim-relative angle " << d << " deg, classifier " << side);
 
-        CHECK(followUpPressSequence(neither) == InvalidAttackSequenceId);
-        CHECK(followUpPressSequence(attack1) == side);
-        CHECK(followUpPressSequence(view(a, true, false, inputSequence::kHadoukenActionId)) == InvalidAttackSequenceId);
+        CHECK(followUpPressSequence(neither, wantsProjectile(neither)) == InvalidAttackSequenceId);
+        CHECK(followUpPressSequence(attack1, wantsProjectile(attack1)) == side);
+        CHECK(followUpPressSequence(view(a, true, false, inputSequence::kHadoukenActionId),
+                                    wantsProjectile(view(a, true, false, inputSequence::kHadoukenActionId)))
+              == InvalidAttackSequenceId);
 
         if (dAttackMachineSimulation::wantsHeldProjectile(attack2))
         {
             ++projectileRows;
             sideRows += side != dAttackDirection::kForwardSequenceId ? 1u : 0u;
-            CHECK(followUpPressSequence(attack2) == InvalidAttackSequenceId);
-            CHECK(followUpPressSequence(view(a, true, true)) == InvalidAttackSequenceId);
+            CHECK(followUpPressSequence(attack2, wantsProjectile(attack2)) == InvalidAttackSequenceId);
+            CHECK(followUpPressSequence(view(a, true, true), wantsProjectile(view(a, true, true))) == InvalidAttackSequenceId);
         }
         else
         {
-            CHECK(followUpPressSequence(attack2) == side);
-            CHECK(followUpPressSequence(view(a, true, true)) == side);
+            CHECK(followUpPressSequence(attack2, wantsProjectile(attack2)) == side);
+            CHECK(followUpPressSequence(view(a, true, true), wantsProjectile(view(a, true, true))) == side);
         }
     }
     CHECK(projectileRows > 0u);

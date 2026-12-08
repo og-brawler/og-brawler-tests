@@ -9,7 +9,7 @@
 #include "glm/mat3x3.hpp"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSequence.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
-#include "OGBrawler/Attack/DAttackSequenceId.h"
+#include "OGBrawler/Attack/AttackId.h"
 #include "OGBrawler/Attack/HitReaction.h"
 #include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"

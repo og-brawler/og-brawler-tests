@@ -9,7 +9,7 @@
 
 #include "OGBrawler/CollisionCategoryConstants.h"
 #include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"
-#include "OGBrawler/Attack/DAttackSequenceId.h"
+#include "OGBrawler/Attack/AttackId.h"
 #include "OGSimulation/QueryGeometry.h"
 #include "OGSimulation/SimTrig.h"
 #include "OGSimulation/SimulationFrame.h"

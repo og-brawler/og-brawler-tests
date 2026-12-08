@@ -4,7 +4,7 @@
 #include "catch_amalgamated.hpp"
 
 #include "OGBrawler/Attacks/Radial/DAttackAimVisualization.h"
-#include "OGBrawler/Attack/DAttackSequenceId.h"
+#include "OGBrawler/Attack/AttackId.h"
 #include "OGBrawler/Attacks/Radial/DAttackVisualizationUtils.h"
 #include "OGSimulation/SimulationFrame.h"
 

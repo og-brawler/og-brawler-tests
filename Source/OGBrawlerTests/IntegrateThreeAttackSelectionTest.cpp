@@ -7,7 +7,7 @@
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"
 // [Task 36] InvalidAttackSequenceId / kHadoukenSequenceSentinel relocated here; this TU
 // references both constants directly (transitively visible, but made explicit).
-#include "OGBrawler/Attack/DAttackSequenceId.h"
+#include "OGBrawler/Attack/AttackId.h"
 // [Task 35] CharacterBindings relocated here; the fake-bindings construction sites below
 // (brace-init via setCharacterBindings) construct it directly.
 #include "OGBrawler/Movement/BrawlerMovementSimulation.h"

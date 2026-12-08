@@ -95,6 +95,10 @@ agreement with the matcher, so that the two cannot drift apart later.
 ## 4. Task 2 — the same-side fast follow-up, and none from a projectile
 
 The machine side is described in `DAttackMachineSimulation-rationale.md` §14 and guards G-09 and G-10.
+⚠ Since og-brawler-feature-separation task A14, G-10 is `RadialMachine-guards.md` G-05, and G-09 holds only the projectile
+claim (on the core's line) while its classify half is `RadialMachine-guards.md` G-06. `followUpPressSequence` takes the claim
+as a second argument, so `FollowUpPressIsTheClassifiedSideWithoutProjectileIntent` passes
+`dAttackMachineSimulation::wantsProjectile(<the same view>)` on each call; its expected values are unchanged.
 "Before task 2" is the code as task 1 left it. Attack 1 is `attackLeft` and attack 2 is `attackRight`.
 
 | case | what it pins | on the code before task 2 |

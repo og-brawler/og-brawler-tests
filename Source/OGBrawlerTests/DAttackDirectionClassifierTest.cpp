@@ -12,7 +12,7 @@
 
 #include "catch_amalgamated.hpp"
 #include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"
-#include "OGBrawler/Attack/DAttackSequenceId.h"
+#include "OGBrawler/Attack/AttackId.h"
 #include "OGSimulation/SimulationFrame.h"
 
 #include <glm/gtc/matrix_transform.hpp>

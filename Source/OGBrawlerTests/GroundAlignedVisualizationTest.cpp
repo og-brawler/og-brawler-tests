@@ -28,7 +28,7 @@
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSequence.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
-#include "OGBrawler/Attack/DAttackSequenceId.h"
+#include "OGBrawler/Attack/AttackId.h"
 #include "OGBrawler/Attacks/Radial/DAttackTargetVisualizationTwo.h"
 #include "OGSimulation/QueryGeometry.h"
 #include "OGSimulation/SimulationFrame.h"
