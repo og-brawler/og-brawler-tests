@@ -85,6 +85,7 @@
 #include "OGBrawler/Attack/BrawlerInboundHit.h"
 #include "OGBrawler/Attack/HitReaction.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
+#include "OGBrawler/Guard/GuardSeam.h"
 #include "OGSimulation/PhysicsBodyState.h"
 #include "OGSimulation/QueryGeometry.h"
 #include "OGSimulation/SimulationComposite.h"
@@ -408,7 +409,8 @@ struct Rig
         movement::AllInput<brawlerTestMocks::MockPhysicsAdapter, QueryT>
             allInput{ pi, utils };
 
-        movement::integrate(kDt, allInput, sd, deps, bindings, derived, inbound);
+        const bool rooted = brawlerGuard::rootsCharacter(simulatableBrawler::SyncedPlayerInput{ .flags = inputFlags });
+        movement::integrate(kDt, allInput, sd, deps, bindings, derived, inbound, rooted);
         inbound = brawlerInboundHit::DerivedState{};
 
         // The composite holds COPIES (it was constructed by value), so sync back.

@@ -285,7 +285,7 @@ struct Rig
             utils{ kDt, t, phys, ground };
         movement::AllInput<brawlerTestMocks::MockPhysicsAdapter, PlaneGround>
             allInput{ pi, utils };
-        movement::integrate(kDt, allInput, sd, deps, bindings, derived, inbound);
+        movement::integrate(kDt, allInput, sd, deps, bindings, derived, inbound, /*rooted*/ false);
         inbound = brawlerInboundHit::DerivedState{};
         ic    = composite.get<movement::InitialConditions>();
         state = composite.get<movement::State>();

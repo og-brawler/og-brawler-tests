@@ -85,7 +85,7 @@ struct Rig
             utils{ kDt, t, phys, query };
         movement::AllInput<brawlerTestMocks::MockPhysicsAdapter, brawlerTestMocks::MockSpatialQueryAdapter>
             allInput{ pi, utils };
-        movement::integrate(kDt, allInput, sd, deps, bindings, derived, inbound);
+        movement::integrate(kDt, allInput, sd, deps, bindings, derived, inbound, /*rooted*/ false);
         ic    = composite.get<movement::InitialConditions>();
         state = composite.get<movement::State>();
     }
