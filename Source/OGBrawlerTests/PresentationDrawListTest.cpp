@@ -16,6 +16,8 @@
 #include "OGSimulation/SpatialQueryResult.h"
 #include "OGSimulation/SurfaceFrame.h"
 
+#include "PresentationDrawListGroups.h"
+
 #include "glm/geometric.hpp"
 #include "glm/gtc/matrix_transform.hpp"
 #include "glm/gtc/quaternion.hpp"
@@ -744,10 +746,12 @@ brawlerPresentation::VisualizedFrame runPass(const Scenario& scenario, RendererT
     return runPass(scenario, renderer, session, states);
 }
 
-template <typename SessionT, typename LocalInputT, typename RendererT, typename LoggerT>
+template <typename SessionT, typename LocalInputT, typename RadialRendererT, typename ProjectileRendererT, typename CoreRendererT,
+    typename LoggerT>
 void preMoveSequence(SessionT& session, unsigned int ownKey, const LocalInputT* m_ownerInputCollection,
-    const simulatableBrawler::StaticData& staticData, brawlerPresentation::BrawlerVizStates& states, RendererT rendererFunctorImpl,
-    LoggerT loggingFunctor, bool movementVizEnabled, bool legacyEnemyRangeArcsEnabled, float DeltaTime)
+    const simulatableBrawler::StaticData& staticData, brawlerPresentation::BrawlerVizStates& states, RadialRendererT radialRenderer,
+    ProjectileRendererT projectileRenderer, CoreRendererT coreRenderer, LoggerT loggingFunctor, bool movementVizEnabled,
+    bool legacyEnemyRangeArcsEnabled, float DeltaTime)
 {
     const simulatableBrawler::AllState* const displayVizState = session.runtime().findDisplayVizState(ownKey);
     if (displayVizState == nullptr)
@@ -764,8 +768,13 @@ void preMoveSequence(SessionT& session, unsigned int ownKey, const LocalInputT* 
         if (m_ownerInputCollection != nullptr && m_ownerInputCollection->hasInputComponent())
             tmpAimInput = aimDirection;
 
+        const bool hasLiveLocalInput = m_ownerInputCollection != nullptr && m_ownerInputCollection->hasInputComponent();
+        const std::optional<simulatableBrawler::PlayerInput> vizPlayerInput = simulatableBrawler::selectVisualizationInput(
+            hasLiveLocalInput, [m_ownerInputCollection]() { return m_ownerInputCollection->buildLatestVisualizationInput(); },
+            session.runtime().getLastRelayedInput(ownKey));
+
         {
-            dAttackRadialVisualization::Input attackCircularVisualizationInput(DeltaTime, tmpAimInput, rendererFunctorImpl, loggingFunctor);
+            dAttackRadialVisualization::Input attackCircularVisualizationInput(DeltaTime, tmpAimInput, radialRenderer, loggingFunctor);
             if (dAttackMachineSimulation::isAimRelativeFamily(dAttackMachineSimulation::g_movementScheme.load()))
             {
                 dAttackRadialVisualization::visualize2(attackCircularVisualizationInput,
@@ -784,39 +793,19 @@ void preMoveSequence(SessionT& session, unsigned int ownKey, const LocalInputT* 
             }
         }
 
-        const bool hasLiveLocalInput = m_ownerInputCollection != nullptr && m_ownerInputCollection->hasInputComponent();
-        const std::optional<simulatableBrawler::PlayerInput> vizPlayerInput = simulatableBrawler::selectVisualizationInput(
-            hasLiveLocalInput, [m_ownerInputCollection]() { return m_ownerInputCollection->buildLatestVisualizationInput(); },
-            session.runtime().getLastRelayedInput(ownKey));
-
         if (vizPlayerInput.has_value())
         {
-            dAttackAimVisualization::Input aimInput(DeltaTime, vizPlayerInput->aimDirection, rendererFunctorImpl, loggingFunctor,
+            dAttackAimVisualization::Input aimInput(DeltaTime, vizPlayerInput->aimDirection, radialRenderer, loggingFunctor,
                 vizPlayerInput->moveStick, vizPlayerInput->moveDirectionWorld);
-            dAttackAimVisualization::visualize(aimInput, (*attackSimState).get<dAttackRadialSimulation::State>(),
+            dAttackAimVisualization::visualizeCircle(aimInput, (*attackSimState).get<dAttackRadialSimulation::State>(),
                 (*attackSimState).get<dAttackRadialSimulation::InitialConditions>(),
                 attackSimAllState.getDerivedState().get<dAttackRadialSimulation::DerivedState>(),
                 staticData.m_attackSimulationStaticData, (*attackSimState).get<dAttackGuardSimulation::State>(), states.aim.value());
         }
 
         {
-            brawlerProjectileVisualization::Input projectileVisualizationInput(rendererFunctorImpl, staticData.m_projectileStaticData,
-                displayClock.predictionTick, displayClock.stepDeltaSeconds);
-            brawlerProjectileVisualization::visualize(projectileVisualizationInput,
-                (*attackSimState).get<brawlerProjectileSimulation::State>(),
-                attackSimAllState.getDerivedState().get<brawlerProjectileSimulation::DerivedState>(), states.projectile);
-        }
-
-        if (movementVizEnabled)
-        {
-            brawlerMovementVisualization::Input<RendererT> movementVisualizationInput(rendererFunctorImpl);
-            brawlerMovementVisualization::visualize(movementVisualizationInput, (*attackSimState).get<brawlerMovementSimulation::State>(),
-                attackSimAllState.getDerivedState().get<brawlerMovementSimulation::DerivedState>(), staticData.m_movementStaticData);
-        }
-
-        {
             dAttackTargetVisualizationTwo::Input attackTargetVisualizationInput(DeltaTime, tmpAimInput, session.editVizQuery(),
-                rendererFunctorImpl, legacyEnemyRangeArcsEnabled);
+                radialRenderer, legacyEnemyRangeArcsEnabled);
             dAttackTargetVisualizationTwo::visualize(attackTargetVisualizationInput, states.target.value(),
                 staticData.m_attackSimulationStaticData, (*attackSimState).get<dAttackMachineSimulation::State>(),
                 (*attackSimState).get<dAttackRadialSimulation::State>(), (*attackSimState).get<dAttackGuardSimulation::State>());
@@ -825,10 +814,39 @@ void preMoveSequence(SessionT& session, unsigned int ownKey, const LocalInputT* 
         if (vizPlayerInput.has_value())
         {
             dAttackBlockPredictionVisualization::Input blockPredInput(DeltaTime, vizPlayerInput->aimDirection, vizPlayerInput->moveStick,
-                vizPlayerInput->moveDirectionWorld, session.getVizReader(), session.editVizQuery(), rendererFunctorImpl);
+                vizPlayerInput->moveDirectionWorld, session.getVizReader(), session.editVizQuery(), radialRenderer);
             dAttackBlockPredictionVisualization::visualize(blockPredInput, states.blockPrediction.value(),
                 staticData.m_attackSimulationStaticData, (*attackSimState).get<dAttackRadialSimulation::State>(),
                 (*attackSimState).get<dAttackGuardSimulation::State>());
+        }
+
+        {
+            brawlerProjectileVisualization::Input projectileVisualizationInput(projectileRenderer, staticData.m_projectileStaticData,
+                displayClock.predictionTick, displayClock.stepDeltaSeconds);
+            brawlerProjectileVisualization::visualize(projectileVisualizationInput,
+                (*attackSimState).get<brawlerProjectileSimulation::State>(),
+                attackSimAllState.getDerivedState().get<brawlerProjectileSimulation::DerivedState>(), states.projectile);
+        }
+
+        if (vizPlayerInput.has_value())
+        {
+            const dAttackRadialSimulation::State& radialState = (*attackSimState).get<dAttackRadialSimulation::State>();
+            const glm::mat4 rootTransform = glm::translate(glm::mat4(1.f), radialState.bodyState.position)
+                                           * glm::mat4_cast(radialState.bodyState.rotation);
+            const DAttackCircle& circle = staticData.m_attackSimulationStaticData.getAttackCircle();
+            const aimArrowVisualization::Frame frame{glm::vec3(rootTransform[3]),
+                dAttackVisualizationUtils::aimIndicatorUp((*attackSimState).get<dAttackRadialSimulation::InitialConditions>(),
+                    (*attackSimState).get<dAttackGuardSimulation::State>()),
+                circle.getOuterRadius(), circle.getInnerRadius()};
+            aimArrowVisualization::visualize(coreRenderer, vizPlayerInput->aimDirection, vizPlayerInput->moveStick,
+                vizPlayerInput->moveDirectionWorld, frame);
+        }
+
+        if (movementVizEnabled)
+        {
+            brawlerMovementVisualization::Input<CoreRendererT> movementVisualizationInput(coreRenderer);
+            brawlerMovementVisualization::visualize(movementVisualizationInput, (*attackSimState).get<brawlerMovementSimulation::State>(),
+                attackSimAllState.getDerivedState().get<brawlerMovementSimulation::DerivedState>(), staticData.m_movementStaticData);
         }
     }
 }
@@ -849,6 +867,196 @@ int firstDifference(const Recording& expected, const Recording& actual)
     return expected.calls.size() == actual.calls.size() ? -1 : static_cast<int>(common);
 }
 
+std::uint64_t callHash(const Call& call)
+{
+    FnvHash hash;
+    hash.mix(static_cast<std::uint32_t>(call.op));
+    hash.mix(static_cast<std::uint32_t>(call.words.size()));
+    for (const std::uint32_t word : call.words)
+        hash.mix(word);
+    return hash.value;
+}
+
+template <typename IteratorT>
+std::uint64_t sequenceHash(IteratorT first, IteratorT last)
+{
+    FnvHash hash;
+    hash.mix(static_cast<std::uint32_t>(std::distance(first, last)));
+    for (IteratorT call = first; call != last; ++call)
+    {
+        hash.mix(static_cast<std::uint32_t>(call->op));
+        hash.mix(static_cast<std::uint32_t>(call->words.size()));
+        for (const std::uint32_t word : call->words)
+            hash.mix(word);
+    }
+    return hash.value;
+}
+
+std::uint64_t multisetHash(const std::vector<Call>& calls)
+{
+    std::vector<std::uint64_t> hashes;
+    for (const Call& call : calls)
+        hashes.push_back(callHash(call));
+    std::sort(hashes.begin(), hashes.end());
+    FnvHash hash;
+    hash.mix(static_cast<std::uint32_t>(hashes.size()));
+    for (const std::uint64_t value : hashes)
+    {
+        hash.mix(static_cast<std::uint32_t>(value));
+        hash.mix(static_cast<std::uint32_t>(value >> 32));
+    }
+    return hash.value;
+}
+
+struct GroupRecordings
+{
+    Recording real;
+    Recording radial;
+    Recording projectile;
+    Recording core;
+};
+
+GroupRecordings groupRecordingsOf(const Scenario& scenario)
+{
+    GroupRecordings recordings;
+    runPass(scenario, RecordingRenderer{&recordings.real});
+    DrawListSession session = sessionFor(scenario);
+    brawlerPresentation::BrawlerVizStates states = freshVizStates();
+    preMoveSequence(session, kOwnKey, scenario.hasInputCollection ? &scenario.local : nullptr, shippedStaticData(), states,
+        RecordingRenderer{&recordings.radial}, RecordingRenderer{&recordings.projectile}, RecordingRenderer{&recordings.core},
+        NullLogger{}, scenario.options.movementVisualization, scenario.options.legacyEnemyRangeArcs, kFrameSeconds);
+    return recordings;
+}
+
+struct A18ListPin
+{
+    const char* name;
+    std::size_t calls;
+    std::size_t coreCalls;
+    std::uint64_t coreHash;
+    std::uint64_t multiset;
+};
+
+constexpr A18ListPin kA18ListPins[] = {
+    {"aim.idle/0/none", 100u, 89u, 0xea08a503392c1b52ull, 0xa8f45de96b0d57fdull},
+    {"aim.swing/0/none", 14u, 1u, 0xabfb911de3f36651ull, 0xf1006e88a3be2376ull},
+    {"block/0/none", 15u, 1u, 0xabfb911de3f36651ull, 0xd469f42a8c9ade8full},
+    {"aim.idle/0/left", 106u, 90u, 0x8b2df0c07e8c3473ull, 0xad5232066e620069ull},
+    {"aim.swing/0/left", 20u, 2u, 0x8716d1154dabaf74ull, 0xcf57b7f54be42b47ull},
+    {"block/0/left", 20u, 2u, 0x8716d1154dabaf74ull, 0x406b2a9afe3e5b75ull},
+    {"aim.idle/0/right", 106u, 90u, 0xad48d6fe19ebc17full, 0x9f26d785e0f8482eull},
+    {"aim.swing/0/right", 20u, 2u, 0xbf7f731db4ae4578ull, 0x8cb2205aac9c9971ull},
+    {"block/0/right", 20u, 2u, 0xbf7f731db4ae4578ull, 0x5e0385ab72d06d7eull},
+    {"legacyArcs.idle/0", 28u, 2u, 0x0ee023182029a765ull, 0x15ab5e4a2464ef90ull},
+    {"legacyArcs.attacking/0", 26u, 2u, 0x0ee023182029a765ull, 0xe1e65a914ff68987ull},
+    {"aim.idle/37/none", 100u, 89u, 0x886c49406d6a0432ull, 0x9a516d13661f4f03ull},
+    {"aim.swing/37/none", 14u, 1u, 0x9c332b58bce2c191ull, 0xc7d28d32e55d21f9ull},
+    {"block/37/none", 15u, 1u, 0x9c332b58bce2c191ull, 0x198e9f9497129087ull},
+    {"aim.idle/37/left", 106u, 90u, 0x5ddfa12e06d7a765ull, 0xbc34cce8d837673bull},
+    {"aim.swing/37/left", 20u, 2u, 0x23a056c83e54ee7aull, 0xa7e273aade80211full},
+    {"block/37/left", 20u, 2u, 0x23a056c83e54ee7aull, 0x11fce945cb3730d5ull},
+    {"aim.idle/37/right", 106u, 90u, 0x6953fa7ca9d46517ull, 0xb8c05d324472175aull},
+    {"aim.swing/37/right", 20u, 2u, 0x97ec5ec22ae93660ull, 0x6c20d385792e9a17ull},
+    {"block/37/right", 20u, 2u, 0x97ec5ec22ae93660ull, 0x337343c335a525acull},
+    {"legacyArcs.idle/37", 28u, 2u, 0x8f88bb343d3ec77aull, 0x9d357b07c12847b2ull},
+    {"legacyArcs.attacking/37", 26u, 2u, 0x8f88bb343d3ec77aull, 0x7c9e31f33bd55293ull},
+    {"aim.idle/90/none", 100u, 89u, 0x88e466b0ac2fe488ull, 0xb1d06af088bf29e4ull},
+    {"aim.swing/90/none", 13u, 1u, 0xcfeb268a16f059cbull, 0x18dd11b9bcbdced4ull},
+    {"block/90/none", 15u, 1u, 0xcfeb268a16f059cbull, 0x13fad013231e501cull},
+    {"aim.idle/90/left", 106u, 90u, 0x4a6379fddb686cecull, 0x66a3cf70dd620199ull},
+    {"aim.swing/90/left", 19u, 2u, 0x48c23f29cbde2257ull, 0x5200388fa6c85dcbull},
+    {"block/90/left", 20u, 2u, 0x48c23f29cbde2257ull, 0xb39d43a6b14f6b61ull},
+    {"aim.idle/90/right", 106u, 90u, 0xa0a11b7ada822fa1ull, 0x8734389b87835d10ull},
+    {"aim.swing/90/right", 19u, 2u, 0x84f9977d250e28beull, 0x5fb94c6544854063ull},
+    {"block/90/right", 20u, 2u, 0x84f9977d250e28beull, 0xeca386ec6aa6cd50ull},
+    {"legacyArcs.idle/90", 18u, 2u, 0x396e5ee86fbf3983ull, 0x359a05de64b9e9beull},
+    {"legacyArcs.attacking/90", 18u, 2u, 0x396e5ee86fbf3983ull, 0x359a05de64b9e9beull},
+    {"aim.idle/200/none", 100u, 89u, 0xea3540e02c5a2c19ull, 0x5d411760cf9a0adaull},
+    {"aim.swing/200/none", 13u, 1u, 0xe4f7c5dd02d20126ull, 0x3afa182e706294dbull},
+    {"block/200/none", 15u, 1u, 0xe4f7c5dd02d20126ull, 0x1e6e37fc3ccda7ffull},
+    {"aim.idle/200/left", 106u, 90u, 0xe0de8b5801f625a1ull, 0x98e485dd77f890ebull},
+    {"aim.swing/200/left", 19u, 2u, 0x40e5fdcd62dde3ceull, 0xa3b04026924d3e4cull},
+    {"block/200/left", 20u, 2u, 0x40e5fdcd62dde3ceull, 0xb202c174748254efull},
+    {"aim.idle/200/right", 106u, 90u, 0x50d85e97135cae95ull, 0x750d15d6ab1f2c94ull},
+    {"aim.swing/200/right", 19u, 2u, 0x6d43653c87597cdaull, 0x9e7c284adb4cab78ull},
+    {"block/200/right", 20u, 2u, 0x6d43653c87597cdaull, 0xcdab9be760ae1840ull},
+    {"legacyArcs.idle/200", 18u, 2u, 0x16987edfc7686615ull, 0xd9fd97ac708ec113ull},
+    {"legacyArcs.attacking/200", 18u, 2u, 0x16987edfc7686615ull, 0xd9fd97ac708ec113ull},
+    {"aim.idle/300/none", 100u, 89u, 0x4363cb9ce2319708ull, 0xef29d0aa270bcbcbull},
+    {"aim.swing/300/none", 14u, 1u, 0x8071dc8ff276998bull, 0x527c92b7ba2aa1c8ull},
+    {"block/300/none", 15u, 1u, 0x8071dc8ff276998bull, 0xc155864a1572264cull},
+    {"aim.idle/300/left", 106u, 90u, 0x0ebccccbad727f62ull, 0x24350c6cde5c5e52ull},
+    {"aim.swing/300/left", 20u, 2u, 0xf2ad8e6ff70fb141ull, 0x1cc70968e227497bull},
+    {"block/300/left", 20u, 2u, 0xf2ad8e6ff70fb141ull, 0xcd29cd862ff0e99aull},
+    {"aim.idle/300/right", 106u, 90u, 0x0f9b915a7ecdd8f4ull, 0x45dc269882da4874ull},
+    {"aim.swing/300/right", 20u, 2u, 0xbffb5ccf45b334ffull, 0xf3e39eba53a5504full},
+    {"block/300/right", 20u, 2u, 0xbffb5ccf45b334ffull, 0x6d26f8de46259b9cull},
+    {"legacyArcs.idle/300", 28u, 2u, 0x4a8d1167092a5c90ull, 0xa84de55388cd6196ull},
+    {"legacyArcs.attacking/300", 26u, 2u, 0x4a8d1167092a5c90ull, 0xde65f6c755387e16ull},
+    {"slope30/aim.idle/0/none", 118u, 89u, 0x8a55eb1a6df1aa89ull, 0x273d87a63e1193ccull},
+    {"slope30/aim.swing/0/none", 32u, 1u, 0x9e982964bd7fa591ull, 0x2d6f95e0deabaf38ull},
+    {"slope30/block/0/none", 33u, 1u, 0xaf0893e1d4952d56ull, 0xa191cbd5c2e1b3e6ull},
+    {"slope30/aim.idle/0/left", 133u, 90u, 0x94d162aea888af39ull, 0x59d50d1616f35d1aull},
+    {"slope30/aim.swing/0/left", 47u, 2u, 0x252c7ce98e50ed61ull, 0x5055c6e8de39c536ull},
+    {"slope30/block/0/left", 47u, 2u, 0x4d659b32a01a2906ull, 0xb011b2b571393852ull},
+    {"slope30/aim.idle/0/right", 133u, 90u, 0xce335148685bf45cull, 0x3772b58fd6334602ull},
+    {"slope30/aim.swing/0/right", 47u, 2u, 0x0890b7eff018d11cull, 0x1a2ebcac3a53ab86ull},
+    {"slope30/block/0/right", 47u, 2u, 0x8645ce00d8f407f7ull, 0x624ffbb718b3911eull},
+    {"slope30/legacyArcs.idle/0", 91u, 2u, 0xc8e78189a10223e2ull, 0x183c4a439137378eull},
+    {"slope30/legacyArcs.attacking/0", 89u, 2u, 0xc8e78189a10223e2ull, 0x0397b50d0fdfb4b2ull},
+    {"slope30/aim.idle/37/none", 118u, 89u, 0x236c9a935c3c64c3ull, 0xe6c0b3edfcc0b9bdull},
+    {"slope30/aim.swing/37/none", 32u, 1u, 0x0b125f63d184a954ull, 0x427ff9e7110d2e60ull},
+    {"slope30/block/37/none", 33u, 1u, 0x0b125f63d184a954ull, 0xc0817cd31d14b21dull},
+    {"slope30/aim.idle/37/left", 133u, 90u, 0x0f5a59e4317f700eull, 0x8defab7c4acbf5b6ull},
+    {"slope30/aim.swing/37/left", 47u, 2u, 0xaa06e0607caf6605ull, 0x3343d998af1abc68ull},
+    {"slope30/block/37/left", 47u, 2u, 0xaa06e0607caf6605ull, 0xad6bb0f851474e1cull},
+    {"slope30/aim.idle/37/right", 133u, 90u, 0x75bfa6cdf91b437aull, 0x78cec8c9abbb5ddeull},
+    {"slope30/aim.swing/37/right", 47u, 2u, 0x992334ebbe766369ull, 0xb43e8cca2edfbd0dull},
+    {"slope30/block/37/right", 47u, 2u, 0x992334ebbe766369ull, 0xa7f4e3a1ed4f840cull},
+    {"slope30/legacyArcs.idle/37", 91u, 2u, 0x744c1183e7161009ull, 0xe2fffe53d0709e16ull},
+    {"slope30/legacyArcs.attacking/37", 89u, 2u, 0x744c1183e7161009ull, 0xffc963752b9919deull},
+    {"slope30/aim.idle/90/none", 118u, 89u, 0x6d2f1a78bc12fb1full, 0xeb5a1864f69c8143ull},
+    {"slope30/aim.swing/90/none", 31u, 1u, 0xe2b3e7a7c3d9d682ull, 0x32b30f1e346a20deull},
+    {"slope30/block/90/none", 33u, 1u, 0x4a3852e31ada6888ull, 0x60dc7f1e2fcd5fd2ull},
+    {"slope30/aim.idle/90/left", 133u, 90u, 0xa93efb2eabe07683ull, 0xc91a7ef86a91e260ull},
+    {"slope30/aim.swing/90/left", 46u, 2u, 0x7d7da087cb0cfc68ull, 0x921924dd13fb4106ull},
+    {"slope30/block/90/left", 47u, 2u, 0xc203fff6c0a1b044ull, 0x0bb2378ca0a97ebcull},
+    {"slope30/aim.idle/90/right", 133u, 90u, 0xcbc590ee96b76576ull, 0xea4e27cf8317946aull},
+    {"slope30/aim.swing/90/right", 46u, 2u, 0x70835ceee0c0f665ull, 0x3dd8d82afca099a4ull},
+    {"slope30/block/90/right", 47u, 2u, 0x1b124379e06317adull, 0xe045af0451059622ull},
+    {"slope30/legacyArcs.idle/90", 45u, 2u, 0xa4e6768586937c7eull, 0x9bb3395ae013330eull},
+    {"slope30/legacyArcs.attacking/90", 45u, 2u, 0xa4e6768586937c7eull, 0x9bb3395ae013330eull},
+    {"slope30/aim.idle/200/none", 118u, 89u, 0x503a4f241b929bbcull, 0x4146f52ad4d9c66aull},
+    {"slope30/aim.swing/200/none", 31u, 1u, 0x23bfa1ac8bf4f001ull, 0xbf6a9758836f69a5ull},
+    {"slope30/block/200/none", 33u, 1u, 0x8dc963caa3458827ull, 0x37765be4d0b3782cull},
+    {"slope30/aim.idle/200/left", 133u, 90u, 0xdfc69c4117b7c3abull, 0xcd3438954e2d41a5ull},
+    {"slope30/aim.swing/200/left", 46u, 2u, 0x3ad063c907ddcb95ull, 0xb84bf9380b251e06ull},
+    {"slope30/block/200/left", 47u, 2u, 0x4acf47958c10f6bcull, 0x11a1863a9a954595ull},
+    {"slope30/aim.idle/200/right", 133u, 90u, 0xc8abed0a45c146b8ull, 0xe86029ea2c1e67f3ull},
+    {"slope30/aim.swing/200/right", 46u, 2u, 0x391b0e8fb14b4c6aull, 0x319be09831fb8c36ull},
+    {"slope30/block/200/right", 47u, 2u, 0x33fe375347370dcbull, 0x95596df5bf48a593ull},
+    {"slope30/legacyArcs.idle/200", 45u, 2u, 0x059ecbc53031acabull, 0x7eec973a00c9daaeull},
+    {"slope30/legacyArcs.attacking/200", 45u, 2u, 0x059ecbc53031acabull, 0x7eec973a00c9daaeull},
+    {"slope30/aim.idle/300/none", 118u, 89u, 0x460010b31db5bb86ull, 0xf338c8197aecb084ull},
+    {"slope30/aim.swing/300/none", 32u, 1u, 0x6104c4f45d47178dull, 0x7f25c7108c16713cull},
+    {"slope30/block/300/none", 33u, 1u, 0x6104c4f45d47178dull, 0xb20c7170b6309bd6ull},
+    {"slope30/aim.idle/300/left", 133u, 90u, 0x6897bda600a6c118ull, 0x0205871dd450d8efull},
+    {"slope30/aim.swing/300/left", 47u, 2u, 0xd137a3b39a77f04bull, 0x98ab61c210ffc9f1ull},
+    {"slope30/block/300/left", 47u, 2u, 0xd137a3b39a77f04bull, 0xaeef718c573c05dbull},
+    {"slope30/aim.idle/300/right", 133u, 90u, 0x950ff3b1fd7e27acull, 0xc8b2f3f6f8070dd2ull},
+    {"slope30/aim.swing/300/right", 47u, 2u, 0xb80a087153fd4847ull, 0x3526ab0bbd8f325cull},
+    {"slope30/block/300/right", 47u, 2u, 0xb80a087153fd4847ull, 0xe8451c477ce049daull},
+    {"slope30/legacyArcs.idle/300", 91u, 2u, 0x012ec6bf1c893aeeull, 0x77f2d0be58f0b7efull},
+    {"slope30/legacyArcs.attacking/300", 89u, 2u, 0x012ec6bf1c893aeeull, 0x4b713a79852a6e88ull},
+    {"echo.local/frame0", 18u, 2u, 0xd455b1d8a0b229d3ull, 0x934fc35a686f228eull},
+    {"echo.local/frame1", 18u, 2u, 0x661c5b74502635e0ull, 0xaeb73ef9a861d503ull},
+    {"echo.local/frame2", 18u, 2u, 0x18807f28b46f220eull, 0x866588402c7b1c17ull},
+    {"echo.local/frame3", 18u, 2u, 0x47c59a6e74074965ull, 0x700b1757e193aa07ull},
+    {"echo.remote/held", 13u, 2u, 0x2ba582b66a4d07c0ull, 0x68a8c72896b6aaa2ull},
+    {"echo.remote/none", 0u, 0u, 0x4d25767f9dce13f5ull, 0x4d25767f9dce13f5ull},
+    {"echo.noInputCollection", 18u, 2u, 0xf4d4984e96179989ull, 0xad4c106e42efe0b4ull},
+};
+
 struct RecordedListHash
 {
     const char* name;
@@ -857,123 +1065,123 @@ struct RecordedListHash
 };
 
 constexpr RecordedListHash kRecordedListHashes[] = {
-    {"aim.idle/0/none", 100u, 0xe7a9896040c7d9f0ull},
-    {"aim.swing/0/none", 14u, 0x40b4fd4f3fe8f221ull},
-    {"block/0/none", 15u, 0xf53c1a36f77bbdedull},
-    {"aim.idle/0/left", 106u, 0xeffbd8e120eaabaaull},
-    {"aim.swing/0/left", 20u, 0x42e64d3a2162c910ull},
-    {"block/0/left", 20u, 0x11cfb708d027205cull},
-    {"aim.idle/0/right", 106u, 0x8e6c2985bc9452f6ull},
-    {"aim.swing/0/right", 20u, 0x1a7e5011e9322bccull},
-    {"block/0/right", 20u, 0x8120c50174138b60ull},
-    {"legacyArcs.idle/0", 28u, 0x862f1a89330a6351ull},
-    {"legacyArcs.attacking/0", 26u, 0x8b8acc42d8e7c89cull},
-    {"aim.idle/37/none", 100u, 0xe7c4528e7b6f217full},
-    {"aim.swing/37/none", 14u, 0xb8d501b9f96dea20ull},
-    {"block/37/none", 15u, 0x3a9e3eea30fc9a26ull},
-    {"aim.idle/37/left", 106u, 0x2c5d5611f91675c9ull},
-    {"aim.swing/37/left", 20u, 0x9732afbaf33157c4ull},
-    {"block/37/left", 20u, 0xe41d8033435969b7ull},
-    {"aim.idle/37/right", 106u, 0x86a06b08bebe30f8ull},
-    {"aim.swing/37/right", 20u, 0xb60656c773e84602ull},
-    {"block/37/right", 20u, 0xfc6b1d77d04965f2ull},
-    {"legacyArcs.idle/37", 28u, 0xa72d7782a302f887ull},
-    {"legacyArcs.attacking/37", 26u, 0x83b0856d35653499ull},
-    {"aim.idle/90/none", 100u, 0x796d9e83fbc35c10ull},
-    {"aim.swing/90/none", 13u, 0x42aeeece02e8e9daull},
-    {"block/90/none", 15u, 0x61774d302cff5016ull},
-    {"aim.idle/90/left", 106u, 0x9f6dc6316c79f019ull},
-    {"aim.swing/90/left", 19u, 0x5d11518df4ced327ull},
-    {"block/90/left", 20u, 0x3c390cb1ad4eeb23ull},
-    {"aim.idle/90/right", 106u, 0xc1ac076e9518e69cull},
-    {"aim.swing/90/right", 19u, 0x3a46ffed37317c99ull},
-    {"block/90/right", 20u, 0x2ec989c6cc94ec5eull},
-    {"legacyArcs.idle/90", 18u, 0xc926997885850806ull},
-    {"legacyArcs.attacking/90", 18u, 0xc926997885850806ull},
-    {"aim.idle/200/none", 100u, 0xbfde2ed6a29a4ef9ull},
-    {"aim.swing/200/none", 13u, 0x937739fabb79c1cbull},
-    {"block/200/none", 15u, 0x228596be17d8b09full},
-    {"aim.idle/200/left", 106u, 0x95a2f2b78439c71bull},
-    {"aim.swing/200/left", 19u, 0xd9f6c74dca41df79ull},
-    {"block/200/left", 20u, 0xe7978d1ae3efb5d5ull},
-    {"aim.idle/200/right", 106u, 0xe81722d14794fce2ull},
-    {"aim.swing/200/right", 19u, 0x73d7f57d861a8393ull},
-    {"block/200/right", 20u, 0x3dd02a0137b43574ull},
-    {"legacyArcs.idle/200", 18u, 0x9cbb4a769480875eull},
-    {"legacyArcs.attacking/200", 18u, 0x9cbb4a769480875eull},
-    {"aim.idle/300/none", 100u, 0x91546ace02cf574eull},
-    {"aim.swing/300/none", 14u, 0x906f643b085eda16ull},
-    {"block/300/none", 15u, 0x424f037220389ec6ull},
-    {"aim.idle/300/left", 106u, 0x6908e3c8bdd528e5ull},
-    {"aim.swing/300/left", 20u, 0x7035296b2e2fc4dbull},
-    {"block/300/left", 20u, 0x393d84d8b74da203ull},
-    {"aim.idle/300/right", 106u, 0x795d4e1ebb06db89ull},
-    {"aim.swing/300/right", 20u, 0x8a9bc0ec01437b89ull},
-    {"block/300/right", 20u, 0x31fb2b38d0e8cbc3ull},
-    {"legacyArcs.idle/300", 28u, 0x8fb3697fc6e20b6eull},
-    {"legacyArcs.attacking/300", 26u, 0xbe3ce24175e0208dull},
-    {"slope30/aim.idle/0/none", 118u, 0xe3e601056515c6b6ull},
-    {"slope30/aim.swing/0/none", 32u, 0xb87e182ca1e861a1ull},
-    {"slope30/block/0/none", 33u, 0x635dd3a1d9562051ull},
-    {"slope30/aim.idle/0/left", 133u, 0x7978c3b29cca5640ull},
-    {"slope30/aim.swing/0/left", 47u, 0x2af65a1e44fec39aull},
-    {"slope30/block/0/left", 47u, 0x1fc8dfd08dba05beull},
-    {"slope30/aim.idle/0/right", 133u, 0x6b5649a3cf7bf6b4ull},
-    {"slope30/aim.swing/0/right", 47u, 0x55636702c3b0b6d8ull},
-    {"slope30/block/0/right", 47u, 0xd16fc2776b62bfb2ull},
-    {"slope30/legacyArcs.idle/0", 91u, 0xeb17cc1e1ec9d4bbull},
-    {"slope30/legacyArcs.attacking/0", 89u, 0x70178e15604916bfull},
-    {"slope30/aim.idle/37/none", 118u, 0x3f79da0f37138550ull},
-    {"slope30/aim.swing/37/none", 32u, 0xb958bf27bf5002d5ull},
-    {"slope30/block/37/none", 33u, 0x9082c9cc702ce5fbull},
-    {"slope30/aim.idle/37/left", 133u, 0x2c53c546606a9069ull},
-    {"slope30/aim.swing/37/left", 47u, 0x152c7741051465f1ull},
-    {"slope30/block/37/left", 47u, 0xb70a25422bef6477ull},
-    {"slope30/aim.idle/37/right", 133u, 0x530101ea89e5985aull},
-    {"slope30/aim.swing/37/right", 47u, 0x489679788eee687bull},
-    {"slope30/block/37/right", 47u, 0x5efcf513e2b21de0ull},
-    {"slope30/legacyArcs.idle/37", 91u, 0x584da813c46dcf9eull},
-    {"slope30/legacyArcs.attacking/37", 89u, 0x08f9c02e4d636c49ull},
-    {"slope30/aim.idle/90/none", 118u, 0x3ee3cef75eb551b6ull},
-    {"slope30/aim.swing/90/none", 31u, 0x81549aa3e64c5c7bull},
-    {"slope30/block/90/none", 33u, 0x2462fa832c80d29aull},
-    {"slope30/aim.idle/90/left", 133u, 0xc79b50f50e489550ull},
-    {"slope30/aim.swing/90/left", 46u, 0x48df26306bb1e23cull},
-    {"slope30/block/90/left", 47u, 0xb7c77a977e1a6d7eull},
-    {"slope30/aim.idle/90/right", 133u, 0xda5e0b74bce47aafull},
-    {"slope30/aim.swing/90/right", 46u, 0x399abfb40fc9cae9ull},
-    {"slope30/block/90/right", 47u, 0x6902091ebbf75959ull},
-    {"slope30/legacyArcs.idle/90", 45u, 0xb8bdd869e5f17943ull},
-    {"slope30/legacyArcs.attacking/90", 45u, 0xb8bdd869e5f17943ull},
-    {"slope30/aim.idle/200/none", 118u, 0xd5a8df60797309c6ull},
-    {"slope30/aim.swing/200/none", 31u, 0x741aa48f9d9a9ec9ull},
-    {"slope30/block/200/none", 33u, 0x9fb3d358fe3be6ddull},
-    {"slope30/aim.idle/200/left", 133u, 0x449a53b14010881bull},
-    {"slope30/aim.swing/200/left", 46u, 0xc7d9cc283616ec95ull},
-    {"slope30/block/200/left", 47u, 0xf5ced22dd0c3d881ull},
-    {"slope30/aim.idle/200/right", 133u, 0x7ad8cedce3714b4full},
-    {"slope30/aim.swing/200/right", 46u, 0xce4dd64256ec54b3ull},
-    {"slope30/block/200/right", 47u, 0xd888ceed993e6c25ull},
-    {"slope30/legacyArcs.idle/200", 45u, 0x47f59304fe8e12ccull},
-    {"slope30/legacyArcs.attacking/200", 45u, 0x47f59304fe8e12ccull},
-    {"slope30/aim.idle/300/none", 118u, 0x4df67b74723debedull},
-    {"slope30/aim.swing/300/none", 32u, 0x127a984929148eceull},
-    {"slope30/block/300/none", 33u, 0xfa2a24d61416bab6ull},
-    {"slope30/aim.idle/300/left", 133u, 0x91a4d98dc4b96baaull},
-    {"slope30/aim.swing/300/left", 47u, 0xf83e0633c7ec4028ull},
-    {"slope30/block/300/left", 47u, 0x60496ac25170bf3cull},
-    {"slope30/aim.idle/300/right", 133u, 0x9f173c7328214b93ull},
-    {"slope30/aim.swing/300/right", 47u, 0xd3f6b6f2b1723123ull},
-    {"slope30/block/300/right", 47u, 0x6c00799460ee1a25ull},
-    {"slope30/legacyArcs.idle/300", 91u, 0xfbc99417e88ba026ull},
-    {"slope30/legacyArcs.attacking/300", 89u, 0x1bd01516ef806351ull},
-    {"echo.local/frame0", 18u, 0xe9e86bca8b9360c6ull},
-    {"echo.local/frame1", 18u, 0xf85f79e2d788955eull},
-    {"echo.local/frame2", 18u, 0xc76b347c609bbe1bull},
-    {"echo.local/frame3", 18u, 0x55b3a8a01532240aull},
-    {"echo.remote/held", 13u, 0xd798c3fcf9b40dcaull},
+    {"aim.idle/0/none", 100u, 0x0f8f57dc742ce1a8ull},
+    {"aim.swing/0/none", 14u, 0xf9aa4d9dbf4881d1ull},
+    {"block/0/none", 15u, 0xbeafe2e27d94aa15ull},
+    {"aim.idle/0/left", 106u, 0xbf4ad257d36312d0ull},
+    {"aim.swing/0/left", 20u, 0xf58a8d17c791a332ull},
+    {"block/0/left", 20u, 0xae8419e04cec0ea6ull},
+    {"aim.idle/0/right", 106u, 0xc9951bde3b6799dcull},
+    {"aim.swing/0/right", 20u, 0x94c1be5569cc9436ull},
+    {"block/0/right", 20u, 0xa22e2cbfbe36ffeeull},
+    {"legacyArcs.idle/0", 28u, 0xc46cf1c6728f32b3ull},
+    {"legacyArcs.attacking/0", 26u, 0xb1b677e75e010b56ull},
+    {"aim.idle/37/none", 100u, 0xef6998e00155690bull},
+    {"aim.swing/37/none", 14u, 0x76b4406f39349184ull},
+    {"block/37/none", 15u, 0xe328a9de801f664aull},
+    {"aim.idle/37/left", 106u, 0x342ee09d3c178f87ull},
+    {"aim.swing/37/left", 20u, 0xe90f2479b5ab88e6ull},
+    {"block/37/left", 20u, 0xfd3bacc489e153f1ull},
+    {"aim.idle/37/right", 106u, 0xb8d579961a7df63aull},
+    {"aim.swing/37/right", 20u, 0x21459d0e29f9f7bcull},
+    {"block/37/right", 20u, 0xa6331d37fdc0def0ull},
+    {"legacyArcs.idle/37", 28u, 0x50178022fd3076d9ull},
+    {"legacyArcs.attacking/37", 26u, 0xc7a319dc9aaabda7ull},
+    {"aim.idle/90/none", 100u, 0x44ad61b42ecb7a2cull},
+    {"aim.swing/90/none", 13u, 0xeb858e9003a488eeull},
+    {"block/90/none", 15u, 0xb5ec52f52fab88faull},
+    {"aim.idle/90/left", 106u, 0x83336bfadf29f94full},
+    {"aim.swing/90/left", 19u, 0xde81ad1a7677c395ull},
+    {"block/90/left", 20u, 0x782bf133933a7729ull},
+    {"aim.idle/90/right", 106u, 0x84167c16aafb0b26ull},
+    {"aim.swing/90/right", 19u, 0x11d4e3caebdb713full},
+    {"block/90/right", 20u, 0xf9c7551f337e75e4ull},
+    {"legacyArcs.idle/90", 18u, 0x21f0a69e664571ecull},
+    {"legacyArcs.attacking/90", 18u, 0x21f0a69e664571ecull},
+    {"aim.idle/200/none", 100u, 0xe67bbbefd2202245ull},
+    {"aim.swing/200/none", 13u, 0x88d442a29312cc4full},
+    {"block/200/none", 15u, 0x017387756114d843ull},
+    {"aim.idle/200/left", 106u, 0xbb302de9bff2a451ull},
+    {"aim.swing/200/left", 19u, 0x9278f98872fa038bull},
+    {"block/200/left", 20u, 0x38384dad0ca58237ull},
+    {"aim.idle/200/right", 106u, 0xf1750099bf132e58ull},
+    {"aim.swing/200/right", 19u, 0x00d70fc04f8e83d1ull},
+    {"block/200/right", 20u, 0xae3cca4cd05b6ab6ull},
+    {"legacyArcs.idle/200", 18u, 0xa677fa617335d924ull},
+    {"legacyArcs.attacking/200", 18u, 0xa677fa617335d924ull},
+    {"aim.idle/300/none", 100u, 0x411d0438ddaf5e06ull},
+    {"aim.swing/300/none", 14u, 0x4254f6603ad02776ull},
+    {"block/300/none", 15u, 0x9c2d0c7719251f06ull},
+    {"aim.idle/300/left", 106u, 0x3d3e186b2e3bdd97ull},
+    {"aim.swing/300/left", 20u, 0x0066e6556f844289ull},
+    {"block/300/left", 20u, 0x7f9513894a5a2afdull},
+    {"aim.idle/300/right", 106u, 0xc8ec5688765a67bfull},
+    {"aim.swing/300/right", 20u, 0x869692c2b0db2e6full},
+    {"block/300/right", 20u, 0x2a1c8ba9f8ff2699ull},
+    {"legacyArcs.idle/300", 28u, 0xf2523ac7190c6004ull},
+    {"legacyArcs.attacking/300", 26u, 0x8802ae4208e5a51full},
+    {"slope30/aim.idle/0/none", 118u, 0x5557b02c37868d66ull},
+    {"slope30/aim.swing/0/none", 32u, 0x8b6588182eba05a1ull},
+    {"slope30/block/0/none", 33u, 0x7d1e90498cd1fd91ull},
+    {"slope30/aim.idle/0/left", 133u, 0x5c82b67ea0a414f0ull},
+    {"slope30/aim.swing/0/left", 47u, 0x5a9e0b9023bce61aull},
+    {"slope30/block/0/left", 47u, 0xaf8fce3f06634c9aull},
+    {"slope30/aim.idle/0/right", 133u, 0xff02192a19c08194ull},
+    {"slope30/aim.swing/0/right", 47u, 0x841ca4890d182038ull},
+    {"slope30/block/0/right", 47u, 0xbc7688ec94bf3f6aull},
+    {"slope30/legacyArcs.idle/0", 91u, 0xffe5468268ec4dd7ull},
+    {"slope30/legacyArcs.attacking/0", 89u, 0x302d81c76b41d77bull},
+    {"slope30/aim.idle/37/none", 118u, 0x8048dd246fe7d3e0ull},
+    {"slope30/aim.swing/37/none", 32u, 0xa2691f27ac1441fdull},
+    {"slope30/block/37/none", 33u, 0x27e4460584d1f41bull},
+    {"slope30/aim.idle/37/left", 133u, 0x7f07e1b287e9c6c5ull},
+    {"slope30/aim.swing/37/left", 47u, 0xaea3131e826d4c99ull},
+    {"slope30/block/37/left", 47u, 0x507cc29868a4a3a7ull},
+    {"slope30/aim.idle/37/right", 133u, 0xe6077a65e44b0d4eull},
+    {"slope30/aim.swing/37/right", 47u, 0xeaf88db852f4e84full},
+    {"slope30/block/37/right", 47u, 0xe85f518e30705d4cull},
+    {"slope30/legacyArcs.idle/37", 91u, 0x987197a82489f93aull},
+    {"slope30/legacyArcs.attacking/37", 89u, 0x27426a5a248b345dull},
+    {"slope30/aim.idle/90/none", 118u, 0x9faa83c079580f4eull},
+    {"slope30/aim.swing/90/none", 31u, 0x01b048ee375033fbull},
+    {"slope30/block/90/none", 33u, 0x91be67ce446e215aull},
+    {"slope30/aim.idle/90/left", 133u, 0xafac5bb4973299dcull},
+    {"slope30/aim.swing/90/left", 46u, 0x98118042f8048d44ull},
+    {"slope30/block/90/left", 47u, 0xdf318d2ef690ebaeull},
+    {"slope30/aim.idle/90/right", 133u, 0x8333c7269c4e116full},
+    {"slope30/aim.swing/90/right", 46u, 0xbb8f48af4a173925ull},
+    {"slope30/block/90/right", 47u, 0xa132e782f10ba345ull},
+    {"slope30/legacyArcs.idle/90", 45u, 0x0ec2a9aa9332d7dfull},
+    {"slope30/legacyArcs.attacking/90", 45u, 0x0ec2a9aa9332d7dfull},
+    {"slope30/aim.idle/200/none", 118u, 0xe2b5a67134e4beb2ull},
+    {"slope30/aim.swing/200/none", 31u, 0xf274d8c04867349dull},
+    {"slope30/block/200/none", 33u, 0x6cdd8bcf98439a41ull},
+    {"slope30/aim.idle/200/left", 133u, 0x72f753bde18213fbull},
+    {"slope30/aim.swing/200/left", 46u, 0x02709669ba2f24c5ull},
+    {"slope30/block/200/left", 47u, 0xb863cdade4d8dd8dull},
+    {"slope30/aim.idle/200/right", 133u, 0xf42809e6df316573ull},
+    {"slope30/aim.swing/200/right", 46u, 0xd4e519234107ea8bull},
+    {"slope30/block/200/right", 47u, 0x9d2ebb95bd50fee1ull},
+    {"slope30/legacyArcs.idle/200", 45u, 0x7c8105bad46f75dcull},
+    {"slope30/legacyArcs.attacking/200", 45u, 0x7c8105bad46f75dcull},
+    {"slope30/aim.idle/300/none", 118u, 0xfb63fdf2c1754df5ull},
+    {"slope30/aim.swing/300/none", 32u, 0x4945d08b1bb47556ull},
+    {"slope30/block/300/none", 33u, 0x91f75d0791af254eull},
+    {"slope30/aim.idle/300/left", 133u, 0x07bea69fe5636deeull},
+    {"slope30/aim.swing/300/left", 47u, 0xe7cca73c4e3d3280ull},
+    {"slope30/block/300/left", 47u, 0xd58c708b50f58c14ull},
+    {"slope30/aim.idle/300/right", 133u, 0x2b9d5264bf078f33ull},
+    {"slope30/aim.swing/300/right", 47u, 0x375cefab599b4697ull},
+    {"slope30/block/300/right", 47u, 0xf72613239297cf19ull},
+    {"slope30/legacyArcs.idle/300", 91u, 0x23c64bcc9ff08b2eull},
+    {"slope30/legacyArcs.attacking/300", 89u, 0x59ace08f4958a1d1ull},
+    {"echo.local/frame0", 18u, 0xb47ba1daed0a6938ull},
+    {"echo.local/frame1", 18u, 0x9fcff0788e046c68ull},
+    {"echo.local/frame2", 18u, 0x2f825be881cd0351ull},
+    {"echo.local/frame3", 18u, 0x047cafe02a895d30ull},
+    {"echo.remote/held", 13u, 0x866801760c5a6266ull},
     {"echo.remote/none", 0u, 0x943cf28841434e75ull},
-    {"echo.noInputCollection", 18u, 0x2ba68033112982f0ull},
+    {"echo.noInputCollection", 18u, 0x1f39af21c250f396ull},
 };
 
 vizDrawList::VizDrawListCapacity maxOf(const vizDrawList::VizDrawListCapacity& a, const vizDrawList::VizDrawListCapacity& b)
@@ -1206,6 +1414,40 @@ void drawCrowd(Crowd& crowd, RendererFactoryT&& rendererFor)
 
 } // namespace presentationDrawListTest
 
+namespace presentationDrawListGroups
+{
+
+std::vector<ScenarioGroups> groupsOfEveryScenario()
+{
+    using namespace presentationDrawListTest;
+    std::vector<ScenarioGroups> out;
+    for (const Scenario& scenario : allScenarios())
+    {
+        const GroupRecordings recordings = groupRecordingsOf(scenario);
+        Recording concatenation = recordings.radial;
+        concatenation.calls.insert(concatenation.calls.end(), recordings.projectile.calls.begin(), recordings.projectile.calls.end());
+        concatenation.calls.insert(concatenation.calls.end(), recordings.core.calls.begin(), recordings.core.calls.end());
+
+        const std::vector<Call>& real = recordings.real.calls;
+        const std::size_t radialEnd = std::min(recordings.radial.calls.size(), real.size());
+        const std::size_t projectileEnd = std::min(radialEnd + recordings.projectile.calls.size(), real.size());
+
+        ScenarioGroups groups;
+        groups.name = scenario.name;
+        groups.calls = real.size();
+        groups.radial = GroupHash{radialEnd, sequenceHash(real.begin(), real.begin() + radialEnd)};
+        groups.projectile = GroupHash{projectileEnd - radialEnd,
+            sequenceHash(real.begin() + radialEnd, real.begin() + projectileEnd)};
+        groups.core = GroupHash{real.size() - projectileEnd, sequenceHash(real.begin() + projectileEnd, real.end())};
+        groups.multiset = multisetHash(real);
+        groups.concatenationHolds = firstDifference(concatenation, recordings.real) == -1;
+        out.push_back(groups);
+    }
+    return out;
+}
+
+} // namespace presentationDrawListGroups
+
 TEST_CASE("PresentationDrawList.TheDrawListDecodesToTheSeamCallsBitForBit", "[CharacterViz][PresentationDrawList]")
 {
     using namespace presentationDrawListTest;
@@ -1258,8 +1500,8 @@ TEST_CASE("PresentationDrawList.VisualizeBrawlerMakesThePreMoveCallSequence", "[
         DrawListSession session = sessionFor(scenario);
         brawlerPresentation::BrawlerVizStates states = freshVizStates();
         preMoveSequence(session, kOwnKey, scenario.hasInputCollection ? &scenario.local : nullptr, shippedStaticData(), states,
-            RecordingRenderer{&before}, NullLogger{}, scenario.options.movementVisualization, scenario.options.legacyEnemyRangeArcs,
-            kFrameSeconds);
+            RecordingRenderer{&before}, RecordingRenderer{&before}, RecordingRenderer{&before}, NullLogger{},
+            scenario.options.movementVisualization, scenario.options.legacyEnemyRangeArcs, kFrameSeconds);
         const int difference = firstDifference(before, moved);
         CHECK(difference == -1);
         matched += difference == -1 ? 1 : 0;
@@ -1312,6 +1554,51 @@ TEST_CASE("PresentationDrawList.TheDrawListHashesAreTheRecordedOnes", "[Characte
         }
     }
     CHECK(std::size(kRecordedListHashes) == scenarios.size());
+    CHECK(matched == static_cast<int>(scenarios.size()));
+}
+
+TEST_CASE("PresentationDrawList.TheCoreGroupIsA18sCoreCalls", "[CharacterViz][PresentationDrawList]")
+{
+    using namespace presentationDrawListTest;
+    using namespace presentationDrawListGroups;
+    const std::vector<ScenarioGroups> scenarios = groupsOfEveryScenario();
+    REQUIRE(scenarios.size() == std::size(kA18ListPins));
+    int matched = 0;
+    for (const ScenarioGroups& groups : scenarios)
+    {
+        INFO(groups.name);
+        const A18ListPin* pin = nullptr;
+        for (const A18ListPin& row : kA18ListPins)
+            pin = groups.name == row.name ? &row : pin;
+        REQUIRE(pin != nullptr);
+        CHECK(groups.concatenationHolds);
+        CHECK(groups.core.calls == pin->coreCalls);
+        CHECK(groups.core.hash == pin->coreHash);
+        matched += groups.core.calls == pin->coreCalls && groups.core.hash == pin->coreHash ? 1 : 0;
+    }
+    std::printf("[PresentationDrawList.coreGroup] scenarios=%zu matched=%d\n", scenarios.size(), matched);
+    CHECK(matched == static_cast<int>(scenarios.size()));
+}
+
+TEST_CASE("PresentationDrawList.TheGroupedListDrawsEveryA18CallOnce", "[CharacterViz][PresentationDrawList]")
+{
+    using namespace presentationDrawListTest;
+    using namespace presentationDrawListGroups;
+    const std::vector<ScenarioGroups> scenarios = groupsOfEveryScenario();
+    REQUIRE(scenarios.size() == std::size(kA18ListPins));
+    int matched = 0;
+    for (const ScenarioGroups& groups : scenarios)
+    {
+        INFO(groups.name);
+        const A18ListPin* pin = nullptr;
+        for (const A18ListPin& row : kA18ListPins)
+            pin = groups.name == row.name ? &row : pin;
+        REQUIRE(pin != nullptr);
+        CHECK(groups.calls == pin->calls);
+        CHECK(groups.multiset == pin->multiset);
+        matched += groups.calls == pin->calls && groups.multiset == pin->multiset ? 1 : 0;
+    }
+    std::printf("[PresentationDrawList.multiset] scenarios=%zu matched=%d\n", scenarios.size(), matched);
     CHECK(matched == static_cast<int>(scenarios.size()));
 }
 
