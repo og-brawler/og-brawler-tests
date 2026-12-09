@@ -229,7 +229,7 @@ RigRun runRig(World world, const std::vector<RigActor>& actors, const std::vecto
     RigRun run;
     run.rideHeight = sd.rideHeight;
     run.probeLength = sd.rideHeight + sd.snapDistance;
-    run.slideEndSpeed = kSlideEndFraction * scene.staticData.m_hitReactions[0].knockbackSpeed;
+    run.slideEndSpeed = kSlideEndFraction * scene.staticData.m_hitReactions[0].reaction.knockbackSpeed;
     run.gravityStep = sd.gravity * RigScenario::kDtSeconds;
     run.decelStep = sd.launchDecel * RigScenario::kDtSeconds;
     for (uint32_t tick = 1u; tick <= kRunTicks; ++tick)

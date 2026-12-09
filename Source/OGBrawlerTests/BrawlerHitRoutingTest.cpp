@@ -565,7 +565,7 @@ struct FEndToEndRig
     }
 
     float knockbackSpeed() const
-    { return staticData.m_hitReactions[dAttackDirection::kRightSequenceId].knockbackSpeed; }
+    { return staticData.m_hitReactions[dAttackDirection::kRightSequenceId].reaction.knockbackSpeed; }
 
     float launchDecel() const { return staticData.m_movementStaticData.launchDecel; }
 
@@ -784,7 +784,7 @@ TEST_CASE("HitRouting.PerAttackReactionTableIsAuthoritative",
         rig.raiseRadialHit(0u, 1u);
         rig.route(7u);
 
-        const HitReactionSpec& spec = rig.staticData.m_hitReactions[row.sequenceId];
+        const HitReactionSpec& spec = rig.staticData.m_hitReactions[row.sequenceId].reaction;
         const brawlerInboundHit::DerivedState& slice = rig.inbound(1u);
         INFO(row.what << " (seq " << row.sequenceId << "): kind=" << int(slice.reactionKind)
              << " speed=" << slice.knockbackSpeed << " dwell=" << slice.flinchDuration
@@ -1180,7 +1180,7 @@ TEST_CASE("HitRouting.KnockbackTravelThroughRoutingIsTheClosedForm",
     // --- PREMISES: the shipped reaction for this sequence really is a knockback, and the
     //     closed form really is the 5 m the user was promised. ---
     const HitReactionSpec& spec =
-        rig.staticData.m_hitReactions[dAttackDirection::kRightSequenceId];
+        rig.staticData.m_hitReactions[dAttackDirection::kRightSequenceId].reaction;
     REQUIRE(spec.kind == HitReactionKind::Knockback);
     INFO("knockbackSpeed " << rig.knockbackSpeed() << ", launchDecel " << rig.launchDecel()
          << " -> closed form " << (rig.knockbackSpeed() * rig.knockbackSpeed()
@@ -1274,7 +1274,7 @@ TEST_CASE("HitRouting.StunHitFiresOnce", "[SimulatableBrawler][HitRouting]")
     rig.run(120);
 
     const HitReactionSpec& spec =
-        rig.staticData.m_hitReactions[dAttackDirection::kForwardSequenceId];
+        rig.staticData.m_hitReactions[dAttackDirection::kForwardSequenceId].reaction;
     REQUIRE(spec.kind == HitReactionKind::Stun);
 
     int enteredFlinchAt = -1;

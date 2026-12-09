@@ -51,7 +51,10 @@ namespace staticDataFieldOracle
 static_assert(sizeof(DAttackCircle) == 24u, "DAttackCircle has a field the static data field oracle does not read: add its row");
 static_assert(sizeof(DAttackRadialSequencePoint) == 12u,
     "DAttackRadialSequencePoint has a field the static data field oracle does not read: add its row");
-static_assert(sizeof(HitReactionSpec) == 28u, "HitReactionSpec has a field the static data field oracle does not read: add its row");
+static_assert(sizeof(HitReactionSpec) == 16u,
+    "HitReactionSpec has a field the static data field oracle does not read: add its row to collectReaction");
+static_assert(sizeof(brawlerRadial::MeleeHitReactionSpec) == 32u,
+    "brawlerRadial::MeleeHitReactionSpec has a field the static data field oracle does not read: add its row to collectMeleeReaction");
 static_assert(std::is_empty_v<dAttackGuardSimulation::StaticData>,
     "dAttackGuardSimulation::StaticData has a field the static data field oracle does not read: add its row");
 static_assert(sizeof(brawlerProjectileSimulation::StaticData) == 28u,
@@ -221,8 +224,17 @@ void collectReaction(Collector& out, const std::string& path, const HitReactionS
     out.enumerator(path + ".kind", reaction.kind);
     out.real(path + ".knockbackSpeed", reaction.knockbackSpeed);
     out.real(path + ".lockoutDuration", reaction.lockoutDuration);
-    out.enumerator(path + ".directionSource", reaction.directionSource);
-    out.vector3(path + ".authoredDirection", reaction.authoredDirection);
+    out.enumerator(path + ".sameTickPrecedence", reaction.sameTickPrecedence);
+}
+
+void collectMeleeReaction(Collector& out, const std::string& path, const brawlerRadial::MeleeHitReactionSpec& row)
+{
+    out.enumerator(path + ".kind", row.reaction.kind);
+    out.real(path + ".knockbackSpeed", row.reaction.knockbackSpeed);
+    out.real(path + ".lockoutDuration", row.reaction.lockoutDuration);
+    out.enumerator(path + ".directionSource", row.directionSource);
+    out.vector3(path + ".authoredDirection", row.authoredDirection);
+    out.enumerator(path + ".sameTickPrecedence", row.reaction.sameTickPrecedence);
 }
 
 void collectProjectile(Collector& out, const std::string& path, const brawlerProjectileSimulation::StaticData& projectile)
@@ -283,7 +295,7 @@ std::vector<Measured> collect(const simulatableBrawler::StaticData& staticData)
         collectSequence(out, "m_attackSequences[" + std::to_string(i) + "]", staticData.m_attackSequences[i]);
     out.count("m_hitReactions.size()", staticData.m_hitReactions.size());
     for (std::size_t i = 0; i < staticData.m_hitReactions.size(); ++i)
-        collectReaction(out, "m_hitReactions[" + std::to_string(i) + "]", staticData.m_hitReactions[i]);
+        collectMeleeReaction(out, "m_hitReactions[" + std::to_string(i) + "]", staticData.m_hitReactions[i]);
     collectReaction(out, "m_projectileHitReaction", staticData.m_projectileHitReaction);
     collectReaction(out, "m_projectileHitOnFlinchReaction", staticData.m_projectileHitOnFlinchReaction);
     out.flag("m_attackSimulationStaticData.getAttackSequences()==&m_attackSequences",

@@ -317,7 +317,7 @@ struct Rig
     // the SAME production aggregate `sd` is a copy of, so R-P1 still holds — the literal is
     // spelled once, in `SimulatableBrawlerTypes.h`.
     float knockbackSpeed() const
-    { return game.m_hitReactions[dAttackDirection::kRightSequenceId].knockbackSpeed; }
+    { return game.m_hitReactions[dAttackDirection::kRightSequenceId].reaction.knockbackSpeed; }
 
     // The closed form ruling #13 authored: v^2 / (2a). 5 m at the shipped pair.
     float knockbackDistance() const

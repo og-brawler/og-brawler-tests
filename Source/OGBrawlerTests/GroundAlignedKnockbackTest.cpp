@@ -202,7 +202,7 @@ struct Rig
     }
 
     float knockbackSpeed() const
-    { return game.m_hitReactions[dAttackDirection::kRightSequenceId].knockbackSpeed; }
+    { return game.m_hitReactions[dAttackDirection::kRightSequenceId].reaction.knockbackSpeed; }
 
     float heightForClearance(float clearance) const
     {
@@ -908,7 +908,7 @@ TEST_CASE("GroundAlignedKnockback.V2CommittedCrossingOntoARisingFaceSlidesAtVCos
     {
         Rig rig(flat);
         const int lockoutTicks = static_cast<int>(glm::ceil(
-            glm::max(rig.game.m_hitReactions[dAttackDirection::kRightSequenceId].lockoutDuration,
+            glm::max(rig.game.m_hitReactions[dAttackDirection::kRightSequenceId].reaction.lockoutDuration,
                      rig.knockbackSpeed() / rig.sd.launchDecel) / kDt - 1e-3f));
         if (!decays)
             rig.sd.launchDecel = 0.f;

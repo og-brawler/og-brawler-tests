@@ -382,7 +382,7 @@ struct Rig
 template <template <typename, typename> class SystemsT>
 void seedStun(Rig<SystemsT>& rig)
 {
-    const HitReactionSpec& stun = rig.staticData.m_hitReactions[dAttackDirection::kForwardSequenceId];
+    const HitReactionSpec& stun = rig.staticData.m_hitReactions[dAttackDirection::kForwardSequenceId].reaction;
     auto& slice = rig.brawler(1u).editAllState().editDerivedState()
         .template edit<brawlerInboundHit::DerivedState>();
     slice.wasHitThisTick = true;
@@ -846,7 +846,7 @@ struct Rig
 
     void seedStun()
     {
-        const HitReactionSpec& stun = staticData.m_hitReactions[dAttackDirection::kForwardSequenceId];
+        const HitReactionSpec& stun = staticData.m_hitReactions[dAttackDirection::kForwardSequenceId].reaction;
         auto& slice = brawler(1u).editAllState().editDerivedState()
             .template edit<brawlerInboundHit::DerivedState>();
         slice.wasHitThisTick = true;

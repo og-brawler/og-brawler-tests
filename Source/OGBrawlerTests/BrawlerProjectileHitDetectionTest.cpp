@@ -307,7 +307,7 @@ struct Rig
     // machine reads it.
     void seedStun()
     {
-        const HitReactionSpec& stun = staticData.m_hitReactions[dAttackDirection::kForwardSequenceId];
+        const HitReactionSpec& stun = staticData.m_hitReactions[dAttackDirection::kForwardSequenceId].reaction;
         auto& slice = brawler(1u).editAllState().editDerivedState()
             .edit<brawlerInboundHit::DerivedState>();
         slice.wasHitThisTick = true;

@@ -24,6 +24,8 @@ holding its path, its kind and its bits, so a failure prints the field's path wi
 | `n` | a container's size |
 
 The record was taken on the tree before A7's move (og-brawler-unreal `a2da384`) and is not re-recorded by A7.
+Task A12a re-recorded it once, with the same source line, for a layout change of the reaction rows (§2); every record
+the old layout and the new one share kept its line.
 
 ## 2. The fields
 
@@ -33,8 +35,14 @@ The paths are today's member names, which A8 keeps as reference members, so the 
 - `m_attackSequences`: the size, then per sequence the attack points (time, angle, state) and the members the sequence's
   constructor derives from them: the accelerations, the velocities at the points, the time to reach zero velocity, the
   rotation axis and the 16 entries of the rotation-axis-to-turn-axis matrix.
-- `m_hitReactions`: the size, then the five members of each row.
-- `m_projectileHitReaction` and `m_projectileHitOnFlinchReaction`: the five members each.
+- `m_hitReactions`: the size, then per row its core reaction's `kind`, `knockbackSpeed` and `lockoutDuration`, the
+  row's `directionSource` and `authoredDirection`, and the core reaction's `sameTickPrecedence`. Since A12a a row is a
+  `brawlerRadial::MeleeHitReactionSpec` that holds the core `HitReactionSpec` as `reaction`; the records keep their old
+  paths (`m_hitReactions[i].kind`, not `m_hitReactions[i].reaction.kind`) and their old order, and
+  `sameTickPrecedence` comes last in each row's group (`collectMeleeReaction`).
+- `m_projectileHitReaction` and `m_projectileHitOnFlinchReaction`: the four members each (`collectReaction`). Until
+  A12a a projectile row also had `directionSource` and `authoredDirection`; A12a moved them to the melee row, so their
+  8 records were removed, and each row gained `sameTickPrecedence`.
 - `m_attackSimulationStaticData`: whether its sequences and circle are this object's own `m_attackSequences` and
   `m_attackCircle` (it holds references to them).
 - `m_projectileStaticData`, `m_movementStaticData` and `m_ringoutStaticData`: every member, the derived ones included
@@ -42,16 +50,17 @@ The paths are today's member names, which A8 keeps as reference members, so the 
 
 `m_guardSimulationStaticData` has no field. A `static_assert` that the type is empty stands for it.
 
-The record holds 393 fields. The case makes 395 assertions: a `REQUIRE_FALSE` that the record is present, a `CHECK` that
+The record holds 392 fields (393 before A12a: 8 removed, 7 added). The case makes 394 assertions: a `REQUIRE_FALSE` that the record is present, a `CHECK` that
 the two lists have the same length, and one `CHECK` per field.
 
 ## 3. Completeness
 
 A field added to one of the leaf types would be missed silently, so the test pins the size of each type whose members it
-lists: `DAttackCircle` (24 bytes), `DAttackRadialSequencePoint` (12), `HitReactionSpec` (28), the projectile's static
-data (28), the movement's (96) and the ring-out's (104). A member that grows the type changes the size, and the build
-fails with a message asking for its row. A member that fits into padding does not: `HitReactionSpec` has 6 bytes of
-padding, the movement's static data 2 and `DAttackCircle` 3, so a new `bool` or `uint8_t` there keeps the size and is
+lists: `DAttackCircle` (24 bytes), `DAttackRadialSequencePoint` (12), `HitReactionSpec` (16),
+`brawlerRadial::MeleeHitReactionSpec` (32), the projectile's static data (28), the movement's (96) and the ring-out's
+(104). A member that grows the type changes the size, and the build fails with a message asking for its row. A member
+that fits into padding does not: `HitReactionSpec` has 6 bytes of padding, `MeleeHitReactionSpec` 3 of its own, the
+movement's static data 2 and `DAttackCircle` 3, so a new `bool` or `uint8_t` there keeps the size and is
 not listed. `DAttackRadialSequence` holds three vectors, whose size depends on the standard library, so it is not
 pinned that way; its members are listed by name in the test.
 

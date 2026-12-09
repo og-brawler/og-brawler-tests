@@ -1098,7 +1098,7 @@ TEST_CASE("DAttack.SimulatableBrawler.ReplayAnchoredOnHitTickConvergesInOneCorre
     // swing: a knockback at the authored speed, dwelling for its own slide time. Read from the
     // authority's OWN StaticData so the row moves with a retune.
     const HitReactionSpec& spec =
-        authority.staticData.m_hitReactions[dAttackDirection::kRightSequenceId];
+        authority.staticData.m_hitReactions[dAttackDirection::kRightSequenceId].reaction;
     const float dwell = spec.knockbackSpeed / authority.staticData.m_movementStaticData.launchDecel;
     REQUIRE(spec.kind == HitReactionKind::Knockback);
 

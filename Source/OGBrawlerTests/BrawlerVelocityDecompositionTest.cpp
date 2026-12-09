@@ -253,7 +253,7 @@ TEST_CASE("BrawlerVelocityDecomposition.PlannedSlopesAlongXRecomposeAFallALandin
 {
     using namespace brawlerVelocityDecompositionTests;
     const float knockbackSpeed =
-        simulatableBrawler::StaticData{}.m_hitReactions[dAttackDirection::kRightSequenceId].knockbackSpeed;
+        simulatableBrawler::StaticData{}.m_hitReactions[dAttackDirection::kRightSequenceId].reaction.knockbackSpeed;
     REQUIRE(knockbackSpeed > 0.f);
 
     for (const float sign : { 1.f, -1.f })

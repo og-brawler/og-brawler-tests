@@ -309,7 +309,7 @@ struct FOrderSwapRig
 // inbound slice carries the forward swing's Stun row, and its machine consumes it on tick 0.
 inline void seedStun(FOrderSwapRig& rig)
 {
-    const HitReactionSpec& stun = rig.staticData.m_hitReactions[dAttackDirection::kForwardSequenceId];
+    const HitReactionSpec& stun = rig.staticData.m_hitReactions[dAttackDirection::kForwardSequenceId].reaction;
     auto& slice = rig.brawler(1u).editAllState().editDerivedState()
         .edit<brawlerInboundHit::DerivedState>();
     slice.wasHitThisTick = true;

@@ -587,7 +587,7 @@ TEST_CASE("DAttack.Integrate3.LockoutOutlivesSlide", "[DAttack][HitFlinch]")
 
     FMachineRig rig;
     const HitReactionSpec& knockback =
-        rig.staticData.m_hitReactions[dAttackDirection::kRightSequenceId];
+        rig.staticData.m_hitReactions[dAttackDirection::kRightSequenceId].reaction;
 
     // PREMISE: the shipped right-hand swing really is a knockback, and its dwell really is the
     // slide time rather than the authored floor of zero.
@@ -654,9 +654,9 @@ TEST_CASE("DAttack.Integrate3.RehitRestartsLockoutAndReplaces", "[DAttack][HitFl
 
     FMachineRig rig;
     const HitReactionSpec& knockback =
-        rig.staticData.m_hitReactions[dAttackDirection::kRightSequenceId];
+        rig.staticData.m_hitReactions[dAttackDirection::kRightSequenceId].reaction;
     const HitReactionSpec& stun =
-        rig.staticData.m_hitReactions[dAttackDirection::kForwardSequenceId];
+        rig.staticData.m_hitReactions[dAttackDirection::kForwardSequenceId].reaction;
     REQUIRE(knockback.kind == HitReactionKind::Knockback);
     REQUIRE(stun.kind == HitReactionKind::Stun);
 
@@ -730,7 +730,7 @@ TEST_CASE("DAttack.Integrate3.KnockbackLockoutCanOutlastSlideButNeverUndercutIt"
     FMachineRig rig;
     const float launchDecel = rig.staticData.m_movementStaticData.launchDecel;
     const float speed =
-        rig.staticData.m_hitReactions[dAttackDirection::kRightSequenceId].knockbackSpeed;
+        rig.staticData.m_hitReactions[dAttackDirection::kRightSequenceId].reaction.knockbackSpeed;
     const float slideSeconds = speed / launchDecel;
 
     // ARM 1 -- AUTHORED LONGER THAN THE SLIDE. The lockout is the authored number.
