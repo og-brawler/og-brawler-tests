@@ -296,7 +296,8 @@ void stepProjectile(Lane<MachineState>& lane, Phys& phys, const simulatableBrawl
     lane.projectileDerived.detectedThisTick = events.detections;
     const projectile::IntegrationUtils<Phys> utils(kDt, tick, phys);
     auto deps = makeDependencies<projectile::Dependencies>(lane.state);
-    projectile::integrate(kDt, projectile::AllInput<Phys>(projectile::PlayerInputView{}, utils), staticData.m_projectileStaticData, deps,
+    const projectile::PlayerInputView projectileInput{};
+    projectile::integrate(kDt, projectile::AllInput<Phys>(projectileInput, utils), staticData.m_projectileStaticData, deps,
         lane.projectileBindings, lane.projectileDerived);
     lane.projectileDerived.detectedThisTick = {};
 }
@@ -307,7 +308,8 @@ void stepRadial(Lane<MachineState>& lane, Phys& phys, const simulatableBrawler::
     namespace radial = dAttackRadialSimulation;
     const radial::IntegrationUtils<Phys> utils(kDt, phys);
     auto deps = makeDependencies<radial::Dependencies>(lane.state);
-    radial::integrate(kDt, radial::AllInput<Phys>(radial::PlayerInputView{}, utils), staticData.m_attackSimulationStaticData, deps,
+    const radial::PlayerInputView radialInput{};
+    radial::integrate(kDt, radial::AllInput<Phys>(radialInput, utils), staticData.m_attackSimulationStaticData, deps,
         lane.radialBindings, lane.radialDerived);
 }
 
