@@ -8,12 +8,12 @@ capsule's body transform, so where they attach depends on whether movement has a
 ## 1. The edges
 
 `SimulatableBrawler::integrate` runs its blocks in a fixed order: machine, guard, projectile, radial, ring-out, movement
-(`SimulatableBrawler.h:123`, `:136`, `:146`, `:161`, `:201`, `:218`). The guard reads the capsule's transform
-(`DAttackGuardSimulation.h:253`) and writes its own body (`:324`); the radial does the same for the weapon
-(`DAttackRadialSimulation.h:426`, `:430`). Movement writes the capsule: on a teleport tick it writes the teleport pose
-(`BrawlerMovementSimulation.h:769`, `:780`), and on every tick where it drives the body it writes the integrated pose (`:937`).
+(`SimulatableBrawler.h:123`, `:136`, `:146`, `:161`, `:201`, `:217`). The guard reads the capsule's transform
+(`DAttackGuardSimulation.h:258`) and writes its own body (`:329`); the radial does the same for the weapon
+(`DAttackRadialSimulation.h:429`, `:434`). Movement writes the capsule: on a teleport tick it writes the teleport pose
+(`BrawlerMovementSimulation.h:773`, `:784`), and on every tick where it drives the body it writes the integrated pose (`:941`).
 A ring-out respawn is a teleport: when `respawnIsDue`, the ring-out block writes the spawn point into movement's initial
-conditions (`BrawlerRingoutSimulation.h:253`, `:260`), and movement consumes it in the same tick.
+conditions (`BrawlerRingoutSimulation.h:257`, `:264`), and movement consumes it in the same tick.
 
 Because guard and radial run before movement, they read the capsule as the previous tick left it. On a respawn tick that is
 the pre-teleport position: the guard and weapon are written one tick away from the capsule, where it died. On a normal tick

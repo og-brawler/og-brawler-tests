@@ -295,10 +295,12 @@ void stepProjectile(Lane<MachineState>& lane, Phys& phys, const simulatableBrawl
     namespace projectile = brawlerProjectileSimulation;
     lane.projectileDerived.detectedThisTick = events.detections;
     const projectile::IntegrationUtils<Phys> utils(kDt, tick, phys);
-    auto deps = makeDependencies<projectile::Dependencies>(lane.state);
+    SimulationComposite<projectile::DerivedState> derivedComposite(std::move(lane.projectileDerived));
+    auto deps = makeDependencies<projectile::Dependencies>(lane.state, derivedComposite);
     const projectile::PlayerInputView projectileInput{};
     projectile::integrate(kDt, projectile::AllInput<Phys>(projectileInput, utils), staticData.m_projectileStaticData, deps,
-        lane.projectileBindings, lane.projectileDerived);
+        lane.projectileBindings);
+    lane.projectileDerived = std::move(derivedComposite.edit<projectile::DerivedState>());
     lane.projectileDerived.detectedThisTick = {};
 }
 
@@ -307,10 +309,12 @@ void stepRadial(Lane<MachineState>& lane, Phys& phys, const simulatableBrawler::
 {
     namespace radial = dAttackRadialSimulation;
     const radial::IntegrationUtils<Phys> utils(kDt, phys);
-    auto deps = makeDependencies<radial::Dependencies>(lane.state);
+    SimulationComposite<radial::DerivedState> derivedComposite(std::move(lane.radialDerived));
+    auto deps = makeDependencies<radial::Dependencies>(lane.state, derivedComposite);
     const radial::PlayerInputView radialInput{};
     radial::integrate(kDt, radial::AllInput<Phys>(radialInput, utils), staticData.m_attackSimulationStaticData, deps,
-        lane.radialBindings, lane.radialDerived);
+        lane.radialBindings);
+    lane.radialDerived = std::move(derivedComposite.edit<radial::DerivedState>());
 }
 
 bool radialIsDamaging(const dAttackRadialSimulation::State& radial, const dAttackRadialSimulation::InitialConditions& ic,

@@ -279,13 +279,15 @@ struct Rig
     {
         SimulationComposite<movement::InitialConditions, movement::State, machine::State>
             composite(ic, state, machineState);
-        auto deps = makeDependencies<movement::Dependencies>(composite);
+        SimulationComposite<movement::DerivedState> derivedComposite(std::move(derived));
+        auto deps = makeDependencies<movement::Dependencies>(composite, derivedComposite);
         const movement::PlayerInputView pi{ .flags = 0u, .moveDirectionWorld = glm::vec3(0.f) };
         movement::IntegrationUtils<brawlerTestMocks::MockPhysicsAdapter, PlaneGround>
             utils{ kDt, t, phys, ground };
         movement::AllInput<brawlerTestMocks::MockPhysicsAdapter, PlaneGround>
             allInput{ pi, utils };
-        movement::integrate(kDt, allInput, sd, deps, bindings, derived, inbound, /*rooted*/ false);
+        movement::integrate(kDt, allInput, sd, deps, bindings, inbound, /*rooted*/ false);
+        derived = std::move(derivedComposite.edit<movement::DerivedState>());
         inbound = brawlerInboundHit::DerivedState{};
         ic    = composite.get<movement::InitialConditions>();
         state = composite.get<movement::State>();

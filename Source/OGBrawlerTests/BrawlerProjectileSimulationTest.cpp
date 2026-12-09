@@ -124,13 +124,15 @@ static void callIntegrate(
 
     // Build a composite holding references to the caller's IC and State.
     SimulationComposite<InitialConditions, State> composite(ic, state);
-    auto deps = makeDependencies<Dependencies>(composite);
+    SimulationComposite<DerivedState> derivedComposite(std::move(derived));
+    auto deps = makeDependencies<Dependencies>(composite, derivedComposite);
 
     PlayerInputView pi{};
     IntegrationUtils<MockPhysicsAdapter> utils{ kDt, currentTick, physics };
     AllInput<MockPhysicsAdapter> allInput{ pi, utils };
 
-    integrate(kDt, allInput, sd, deps, bindings, derived);
+    integrate(kDt, allInput, sd, deps, bindings);
+    derived = std::move(derivedComposite.edit<DerivedState>());
 
     // Sync back: composite owns copies (the composite was constructed by value).
     ic    = composite.get<InitialConditions>();

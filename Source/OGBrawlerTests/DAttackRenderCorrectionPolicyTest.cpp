@@ -109,7 +109,9 @@ namespace dAttackRenderCorrectionPolicyTest
         State state{};
         state.currenSequenceId = stateSequence;
         SimulationComposite<InitialConditions, State> composite(ic, state);
-        auto deps = makeDependencies<Dependencies>(composite);
+        DerivedState derived{};
+        SimulationComposite<DerivedState> derivedComposite(std::move(derived));
+        auto deps = makeDependencies<Dependencies>(composite, derivedComposite);
 
         MockPhysicsAdapter physics{ 2u };
         PlayerInputView view{};
@@ -118,8 +120,8 @@ namespace dAttackRenderCorrectionPolicyTest
         RuntimeBindings bindings{};
         bindings.ownBodyId = BodyId{ 0u };
         bindings.parentBodyId = BodyId{ 1u };
-        DerivedState derived{};
-        integrate(kDt, input, staticData, deps, bindings, derived);
+        integrate(kDt, input, staticData, deps, bindings);
+        derived = std::move(derivedComposite.edit<DerivedState>());
 
         REQUIRE_FALSE(physics.setTransformCalls.empty());
         REQUIRE(physics.setTransformCalls.back().bodyId == BodyId{ 0u });
@@ -132,7 +134,9 @@ namespace dAttackRenderCorrectionPolicyTest
         dAttackMachineSimulation::State machine{};
         SimulationComposite<InitialConditions, State, dAttackMachineSimulation::State> composite(InitialConditions{}, State{},
             machine);
-        auto deps = makeDependencies<Dependencies>(composite);
+        DerivedState derived{};
+        SimulationComposite<DerivedState> derivedComposite(std::move(derived));
+        auto deps = makeDependencies<Dependencies>(composite, derivedComposite);
 
         MockPhysicsAdapter physics{ 2u };
         MockSpatialQueryAdapter query{};
@@ -143,8 +147,8 @@ namespace dAttackRenderCorrectionPolicyTest
         RuntimeBindings bindings{};
         bindings.ownBodyId = BodyId{ 0u };
         bindings.parentBodyId = BodyId{ 1u };
-        DerivedState derived{};
-        integrate(kDt, input, staticData, deps, bindings, derived, brawlerGround::GroundSample{});
+        integrate(kDt, input, staticData, deps, bindings, brawlerGround::GroundSample{});
+        derived = std::move(derivedComposite.edit<DerivedState>());
         return composite.get<State>().bodyState.rotation;
     }
 

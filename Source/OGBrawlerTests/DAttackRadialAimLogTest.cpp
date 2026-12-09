@@ -173,7 +173,9 @@ static std::vector<std::string> captureRadialLines(float aimAngle, const glm::ve
     st.currenSequenceId = stateSequence;             // default: idle -> the edge fires
 
     SimulationComposite<InitialConditions, State> composite(ic, st);
-    auto deps = makeDependencies<Dependencies>(composite);
+    DerivedState derived{};
+    SimulationComposite<DerivedState> derivedComposite(std::move(derived));
+    auto deps = makeDependencies<Dependencies>(composite, derivedComposite);
 
     MockPhysicsAdapter      physics{ 2 };            // 0 = weapon (own), 1 = capsule (parent)
 
@@ -189,8 +191,6 @@ static std::vector<std::string> captureRadialLines(float aimAngle, const glm::ve
     bindings.shapeIds         = {};
     bindings.queryVolumeIds   = { QueryVolumeId{ 1u } };
 
-    DerivedState derived{};
-
     std::vector<std::string> lines;
     auto previousSink = ::ogblog::g_sink;
     ::ogblog::setGlobal([&lines](const char* msg) { lines.emplace_back(msg); });
@@ -200,7 +200,8 @@ static std::vector<std::string> captureRadialLines(float aimAngle, const glm::ve
         // opens around every integrate. A non-zero id and tick, so case 1 can see the emitter's
         // `id=%u tick=%u` prefix land AHEAD of the fields this file pins, not merely somewhere.
         simulationLog::IntegrateScope logScope(kLogCharacterId, kLogTick);
-        integrate(kDt, allInput, staticData, deps, bindings, derived);
+        integrate(kDt, allInput, staticData, deps, bindings);
+        derived = std::move(derivedComposite.edit<DerivedState>());
     }
 
     ::ogblog::setGlobal(std::move(previousSink));

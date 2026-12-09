@@ -788,8 +788,8 @@ namespace movementResim
     }
 
     // One peer: a character, its adapters and its own StaticData instance.
-    // ⚠ `simulatableBrawler::StaticData` is non-copyable and non-movable (its
-    // sub-StaticData members hold references into its own siblings), so it must be
+    // ⚠ `simulatableBrawler::StaticData` is non-copyable and non-movable (the sub-StaticData in
+    // its brawlerRadial::StaticDataSet holds references into that set's members), so it must be
     // a named member constructed in place -- which is also why this struct is
     // neither copied nor returned by value anywhere below.
     struct FPeer

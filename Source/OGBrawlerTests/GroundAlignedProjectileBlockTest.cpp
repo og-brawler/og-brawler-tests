@@ -204,11 +204,13 @@ namespace groundAlignedProjectileBlockTests
 
         InitialConditions ic;
         SimulationComposite<InitialConditions, State> composite(ic, state);
-        auto deps = makeDependencies<Dependencies>(composite);
+        SimulationComposite<DerivedState> derivedComposite(std::move(derived));
+        auto deps = makeDependencies<Dependencies>(composite, derivedComposite);
         PlayerInputView pi{};
         IntegrationUtils<MockPhysicsAdapter> utils{ kDt, kSpawnTick, physics };
         AllInput<MockPhysicsAdapter> allInput{ pi, utils };
-        integrate(kDt, allInput, sd, deps, bindings, derived);
+        integrate(kDt, allInput, sd, deps, bindings);
+        derived = std::move(derivedComposite.edit<DerivedState>());
 
         out.hasBlock = derived.blocks.size() == 1u;
         if (out.hasBlock)

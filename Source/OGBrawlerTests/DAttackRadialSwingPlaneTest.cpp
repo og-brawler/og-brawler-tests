@@ -155,7 +155,9 @@ static std::size_t radialBodyHits(float planarX,
     st.currenSequenceId = 0u;
 
     SimulationComposite<InitialConditions, State> composite(ic, st);
-    auto deps = makeDependencies<Dependencies>(composite);
+    DerivedState derived{};
+    SimulationComposite<DerivedState> derivedComposite(std::move(derived));
+    auto deps = makeDependencies<Dependencies>(composite, derivedComposite);
 
     MockPhysicsAdapter physics{ 2 };            // 0 = weapon (own), 1 = capsule (parent)
     MockSpatialQueryAdapter query{};
@@ -178,9 +180,8 @@ static std::size_t radialBodyHits(float planarX,
     bindings.shapeIds         = {};
     bindings.queryVolumeIds   = { QueryVolumeId{ 1u } };
 
-    DerivedState derived{};
-
-    integrate(kDt, allInput, staticData, deps, bindings, derived);
+    integrate(kDt, allInput, staticData, deps, bindings);
+    derived = std::move(derivedComposite.edit<DerivedState>());
     // [og-netcode-v2-field-defects task 9] The production tick's second step: detection runs
     // AFTER the radial's integrate, on the state it left, exactly as
     // brawlerHitDetection::System::preIntegrate does for every character on the next tick (task 20).

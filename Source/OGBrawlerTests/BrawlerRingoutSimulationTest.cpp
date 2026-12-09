@@ -86,13 +86,15 @@ struct Rig
                             ringout::State,
                             movement::InitialConditions,
                             movement::State> composite(ic, state, movementIc, movementState);
-        auto deps = makeDependencies<ringout::Dependencies>(composite);
+        SimulationComposite<ringout::DerivedState> derivedComposite(std::move(derived));
+        auto deps = makeDependencies<ringout::Dependencies>(composite, derivedComposite);
 
         ringout::PlayerInputView  pi{};
         ringout::IntegrationUtils utils{ t };
         ringout::AllInput         allInput{ pi, utils };
 
-        ringout::integrate(allInput, sd, deps, derived);
+        ringout::integrate(allInput, sd, deps);
+        derived = std::move(derivedComposite.edit<ringout::DerivedState>());
 
         ic            = composite.get<ringout::InitialConditions>();
         state         = composite.get<ringout::State>();
@@ -1240,9 +1242,10 @@ struct FPeer
     FRingoutMockPhysics            phys;
     FRingoutMockQuery              query;
 
-    // ⚠ `simulatableBrawler::StaticData` is non-copyable and non-movable (its sub-StaticData
-    // members hold references into its own siblings), so it must be a named member constructed
-    // in place — which is also why this struct is neither copied nor returned by value anywhere.
+    // ⚠ `simulatableBrawler::StaticData` is non-copyable and non-movable (the sub-StaticData in its
+    // brawlerRadial::StaticDataSet holds references into that set's members), so it must be a named
+    // member constructed in place — which is also why this struct is neither copied nor returned by
+    // value anywhere.
     FPeer() : character(staticData)
     {
         character.setCharacterBindings({ BodyId{1u} });
