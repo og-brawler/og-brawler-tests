@@ -103,7 +103,7 @@ makeBindings()
 
 // Run one tick at the given simulation tick: the detector's projectile pass, then integrate.
 // [og-netcode-v2-field-defects task 17] Detection left integrate for
-// brawlerHitDetection::System's pre-integrate pass, which runs BEFORE every integrate of the
+// the projectile's hit detection pre-integrate pass, which runs BEFORE every integrate of the
 // step. This helper runs that pass for this one shooter first, in that order, so every case
 // below still drives the whole per-tick path and its assertions are unchanged; the scripted
 // overlap report now reaches the detector's query instead of integrate's.

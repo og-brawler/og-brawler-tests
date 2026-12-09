@@ -47,7 +47,8 @@
 
 #include "catch_amalgamated.hpp"
 
-#include "OGBrawler/Attack/BrawlerHitDetectionSystem.h"
+#include "OGBrawler/Attacks/Radial/RadialHitDetectionSystem.h"
+#include "OGBrawler/Attacks/Projectile/ProjectileHitDetectionSystem.h"
 #include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
 #include "OGBrawler/SimulatableBrawler.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
@@ -193,11 +194,11 @@ struct Scenario
     int       extraTicksAfterContact = 3;
 };
 
-using Detection = brawlerHitDetection::System<OrderSwapPhysics, OrderSwapQuery>;
+using Detection = brawlerRadial::HitDetectionSystem<OrderSwapPhysics, OrderSwapQuery>;
 
-// The production systems phases for these two systems: the SAME executor type the manager
-// instantiates, with detection handed THIS rig's fakes through the piecewise constructor, exactly
-// as BrawlerSessionGameUImpl::emplaceSystems hands it the session's Jolt adapters. Firing order is template order.
+// The production systems phases for the radial's detection and routing, in the composition's order
+// (BrawlerComposition::Systems), with detection handed THIS rig's fakes through the piecewise constructor,
+// as BrawlerSessionGame::emplaceSystems hands it the session's adapters. Firing order is template order.
 struct FOrderSwapRig
 {
     using Exec = SimulationSystemsExecutor<SimulatableList<SimulatableBrawler>,
@@ -633,23 +634,19 @@ TEST_CASE("HitDetection.ExecutorFiresDetectionWithTheAdaptersItWasConstructedWit
 }
 
 // ---------------------------------------------------------------------------
-// The ordering pin the manager's BrawlerSystemsExec static_asserts on (OGBrawlerSimulationManager.h).
-// The UE layer is not compiled into this suite, so the TRAIT is proved here, both arms: the
-// shipped order reads true, the reversed and the missing orders read false.
+// The order the composition ships (BrawlerComposition::Systems): each detection system before routing.
+// og-sim asserts every declared FiresBefore and Requires when an executor is instantiated, so this
+// case is a build; a reversed list and a list without routing are refused at compile time.
 // ---------------------------------------------------------------------------
-TEST_CASE("HitDetection.FiresBeforeTraitSeesTheExecutorOrder",
+TEST_CASE("HitDetection.TheShippedSystemsOrderBuilds",
           "[SimulatableBrawler][HitDetection]")
 {
     using L  = SimulatableList<SimulatableBrawler>;
     using SD = simulatableBrawler::StaticData;
-    using Shipped  = SimulationSystemsExecutor<L, SD, Detection, brawlerHitRouting::System>;
-    using Reversed = SimulationSystemsExecutor<L, SD, brawlerHitRouting::System, Detection>;
-    using Missing  = SimulationSystemsExecutor<L, SD, brawlerHitRouting::System>;
+    using Shipped = SimulationSystemsExecutor<L, SD, Detection,
+        brawlerProjectile::HitDetectionSystem<OrderSwapPhysics, OrderSwapQuery>, brawlerHitRouting::System>;
 
-    STATIC_REQUIRE(brawlerHitDetection::firesBefore<Shipped, Detection, brawlerHitRouting::System>);
-    STATIC_REQUIRE_FALSE(brawlerHitDetection::firesBefore<Reversed, Detection, brawlerHitRouting::System>);
-    STATIC_REQUIRE_FALSE(brawlerHitDetection::firesBefore<Missing, Detection, brawlerHitRouting::System>);
-    STATIC_REQUIRE_FALSE(brawlerHitDetection::firesBefore<int, Detection, brawlerHitRouting::System>);
+    STATIC_REQUIRE(sizeof(Shipped) > 0u);
 }
 
 #endif // WITH_LOW_LEVEL_TESTS

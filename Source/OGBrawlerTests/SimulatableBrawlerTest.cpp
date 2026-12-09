@@ -310,7 +310,7 @@ TEST_CASE("DAttack.SimulatableBrawler.WireFootprint", "[DAttack][SimulatableBraw
     //
     //    [og-netcode-v2-field-defects task 9, 2026-09-23] 339 -> 338 B, -1 B, and the slice that
     //    moved is the RADIAL's: `dAttackRadialSimulation::State::hasHitGuard` LEFT THE WIRE. Hit
-    //    detection moved out of the attacker's integrate into `brawlerHitDetection::System`, and the
+    //    detection moved out of the attacker's integrate into the hit detection system, and the
     //    guard block it used to write into the radial State is now the radial DerivedState's per-tick
     //    `guardBlockedThisTick`, routed onto the inbound slice -- derived, recomputed on every replayed
     //    tick, never restored. ⛔ `correctionStateBuffer::kWireFormatVersion` IS BUMPED 3 -> 4, and
@@ -323,7 +323,7 @@ TEST_CASE("DAttack.SimulatableBrawler.WireFootprint", "[DAttack][SimulatableBraw
     //    moved is the PROJECTILE's: `brawlerProjectileSimulation::ProjectileSlot::hitRootBodyId`
     //    (a 4 B BodyId) LEFT THE WIRE, once per pool slot, and the pool's SIM_VECTOR is priced at
     //    its capacity of 3 (115 -> 103 B). Projectile detection moved out of the shooter's
-    //    integrate into `brawlerHitDetection::System`; the struck character now travels in the
+    //    integrate into the hit detection system; the struck character now travels in the
     //    projectile DerivedState's per-pass `detectedThisTick`, read by routing in the same pass.
     //    `endReason` stays: the shooter's integrate still ends the slot with it, and it is what the
     //    correction gate compares when two peers disagree about a shot's outcome.

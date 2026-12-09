@@ -35,7 +35,8 @@
 
 #include "catch_amalgamated.hpp"
 
-#include "OGBrawler/Attack/BrawlerHitDetectionSystem.h"
+#include "OGBrawler/Attacks/Radial/RadialHitDetectionSystem.h"
+#include "OGBrawler/Attacks/Projectile/ProjectileHitDetectionSystem.h"
 #include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
 #include "OGBrawler/SimulatableBrawler.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
@@ -161,12 +162,13 @@ struct Query
 };
 static_assert(SpatialQueryAdapter<Query>);
 
-using Detection = brawlerHitDetection::System<Physics, Query>;
+using RadialDetection     = brawlerRadial::HitDetectionSystem<Physics, Query>;
+using ProjectileDetection = brawlerProjectile::HitDetectionSystem<Physics, Query>;
 
 struct Rig
 {
     using Exec = SimulationSystemsExecutor<SimulatableList<SimulatableBrawler>,
-        simulatableBrawler::StaticData, Detection, brawlerHitRouting::System>;
+        simulatableBrawler::StaticData, RadialDetection, ProjectileDetection, brawlerHitRouting::System>;
     // The production integration executor: integrateAll SKIPS an id with no resolved input,
     // which is what the resim NoSlot branch produces (collectResimInputAll emits nothing).
     using Integration = SimulationIntegrationExecutor<simulatableBrawler::StaticData, Physics, Query,
@@ -176,7 +178,7 @@ struct Rig
     SimulationObjectStorage<SimulatableBrawler> storage;
     Physics phys;
     Query   query;
-    Exec        exec{ std::piecewise_construct, Detection(phys, query), brawlerHitRouting::System{} };
+    Exec        exec{ systemsFromServices, phys, query };
     Integration integration{ storage, staticData, phys, query };
 
     Rig()

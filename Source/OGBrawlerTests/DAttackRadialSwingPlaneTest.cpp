@@ -4,7 +4,7 @@
 #include "catch_amalgamated.hpp"
 
 #include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
-#include "OGBrawler/Attack/BrawlerHitDetectionSystem.h"
+#include "OGBrawler/Attacks/Radial/RadialHitDetection.h"
 #include "OGBrawler/Attacks/Radial/DAttackCircle.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSequence.h"
 #include "OGBrawler/Attack/AttackId.h"
@@ -184,7 +184,7 @@ static std::size_t radialBodyHits(float planarX,
     derived = std::move(derivedComposite.edit<DerivedState>());
     // [og-netcode-v2-field-defects task 9] The production tick's second step: detection runs
     // AFTER the radial's integrate, on the state it left, exactly as
-    // brawlerHitDetection::System::preIntegrate does for every character on the next tick (task 20).
+    // brawlerRadial::HitDetectionSystem::preIntegrate does for every character on the next tick (task 20).
     // [og-ground-aligned-attacks task 20] The detector tests the target's movement CAPSULE against the
     // band since task 20 (`capsuleOverlapsAttackBand`). This rig pins a property of the point test, so it
     // hands the detector a POINT capsule: radius 1e-6 m and halfHeight equal to it (no segment), which

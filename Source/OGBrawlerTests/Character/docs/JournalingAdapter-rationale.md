@@ -45,10 +45,12 @@ decorators therefore hold the journal by pointer, so a const call can still appe
 
 ## 2. The scene
 
-`callJournal::Scene` is `goldenTraceScene::Scene` with the executor and the hit detector instantiated on the decorator types
-instead of the Jolt adapters (`GoldenTraceScene.h:91-93` is where the golden scene names them). That is where the decorator has
+`callJournal::Scene` is `goldenTraceScene::Scene` with the integration executor and the systems executor instantiated on the
+decorator types instead of the Jolt adapters (`GoldenTraceScene.h:91-98` is where the golden scene names them: the systems
+executor is the composition's `SystemsExec` over a two-alias adapters struct since og-brawler-feature-separation task A10b,
+which listed the two detection systems in place of the one hit detector the scene named until then). That is where the decorator has
 to go: every physics and query call of a step passes through one of the two, the sub-simulations' calls through the executor,
-the executor's own `captureBodyState` calls, and the detector's reads and overlaps. Construction, registration, teleports and
+the executor's own `captureBodyState` calls, and the detection systems' reads and overlaps. Construction, registration, teleports and
 the step are copied from the golden scene, in the same order. What it leaves out makes no adapter call: the nudge and the
 gravity scale (the journal runs the unnudged scene at scale 1), and the detection log and the recorder, which read State only.
 

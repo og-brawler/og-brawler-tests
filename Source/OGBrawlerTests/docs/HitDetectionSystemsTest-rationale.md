@@ -1,85 +1,50 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
+<!-- lint-external-ref: OldSystems -- RETIRED by og-brawler-feature-separation task A10b: the comparison rig's old-executor template, deleted with the comparison cases. It must NOT resolve -->
 # `HitDetectionSystemsTest.cpp` — rationale
 
 What the file tests and why its rigs look the way they do. The file holds no fence; it carries no tags.
 
 **Provenance.** Written by og-brawler-feature-separation task A10a (2026-12-09), which added the two hit-detection
-systems that replace `brawlerHitDetection::System`: `brawlerRadial::HitDetectionSystem` (`RadialHitDetectionSystem.h`)
-and `brawlerProjectile::HitDetectionSystem` (`ProjectileHitDetectionSystem.h`). A10a lists them in no production
-executor; this file's scratch executors are the only place they run until task A10b lists them and deletes the old
-system.
+systems that replaced the old one: `brawlerRadial::HitDetectionSystem` (`RadialHitDetectionSystem.h`)
+and `brawlerProjectile::HitDetectionSystem` (`ProjectileHitDetectionSystem.h`). Until task A10b (2026-12-09) this
+file's scratch executors were the only place they ran; A10b listed them in `BrawlerComposition::Systems`, deleted the
+old system and, with it, this file's comparison cases (§2). A10b's rework 1 added the unregister case (§5).
 
 ---
 
 ## 1. The rigs
 
-The two rigs are copies of the rigs that test the old system: the melee order-swap rig of
-`BrawlerHitDetectionSystemTest.cpp` and the projectile rig of `BrawlerProjectileHitDetectionTest.cpp`, with their fakes.
-Those files are unchanged; they are copied rather than shared because A10a edits no existing test.
+`DetectionAndRouting` builds a scratch executor of the radial system, the projectile system and routing, in that
+order, through og-simulation's `systemsFromServices` (og-brawler-feature-separation task S3): the radial and projectile
+systems are built from the rig's physics and query fakes, and routing, which takes neither, is default-constructed. It
+is the brawler's own list without the two ring-out systems, so its order is the composition's. A10b's rework 1 gave it
+this name; under A10a it was named for the comparison (§2).
 
-Each copy is a template over the systems it runs:
-* `OldSystems` builds the old executor exactly as the original rigs do: the old system and routing, through the
-  executor's `std::piecewise_construct` constructor.
-* `NewSystems` builds the scratch executor: the radial system, the projectile system and routing, in that order,
-  through og-simulation's `systemsFromServices` (og-brawler-feature-separation task S3). The radial and projectile
-  systems are built from the rig's physics and query fakes; routing, which takes neither, is default-constructed.
-
-The copies add one thing to the originals: a log. After every phase (each systems pass and each round of
-integrates) the rig appends one line: the phase and tick, every call the query fake received since the last line
-(overlaps with their volumes, sweeps, parent transforms with the position's float bits), and for each brawler its
-radial hits, guard block and guard hits, its projectile slots' detection outcomes, and its inbound-hit slice. Floats
-are written as their bit patterns, so two logs are equal only if every value is bit-identical. The scenes' own
-observations (machine states, slot end ticks and reasons, routed hits) are kept as a second string, the outcome.
+The melee fakes (`melee::Physics`, `melee::Query`) were copied by A10a from the melee order-swap rig of
+`BrawlerHitDetectionSystemTest.cpp`. The adapters case (§4) and the unregister case (§5) use them. The query fake
+reports the target's capsule (root body 21) on every radial overlap while `weaponOverlapsTarget` is set, adds the
+target's guard body while the guard shape is enabled, and counts the radial overlaps in `radialOverlapCalls`. A10b's
+rework 1 removed the call record A10a had added to it, with its bit-pattern helpers and the includes only the deleted
+comparison used: only the comparison's logs read them. The walk-order case (§3) has its own query fake,
+`walkOrder::Query`, which records the attacker each radial overlap belongs to.
 
 ---
 
-## 2. The comparison with the old system
+## 2. The comparison with the old system (deleted by og-brawler-feature-separation task A10b)
 
-Task A10b deletes the old system, and these cases with it: they compare the new systems with the old one, so they have
-nothing to compare once the old one is gone. Each case is named `HitDetectionSystems.SameAsTheOldSystem.<scene>` and
-runs one scene of the two original files once per executor, then requires both runs' logs and outcomes to be equal.
-Each also requires the old run's log to contain the event the scene exists for, so an equal pair of empty logs cannot
-pass:
+Until A10b this file held 11 cases named `HitDetectionSystems.SameAsTheOldSystem.<scene>`, which ran
+each scene of `BrawlerHitDetectionSystemTest.cpp` and `BrawlerProjectileHitDetectionTest.cpp` that ran the old hit
+detection system once through the old executor and once through the new systems' scratch executor, and required both
+runs' bit-pattern logs and outcomes to be equal, and the old run's log to hold the event the scene exists for. A10b
+deleted them with the old system, as A10a planned: with the old system gone they have nothing to compare. Their rig
+(`OldSystems`, the trace helpers and the copied melee and projectile scenes) went with them. The per-case table, with
+the event each case had to see, is in A10a's impl notes in the initiative workspace (§6), outside this repository.
 
-| case | scene of the original file | the event it must see |
-|---|---|---|
-| `HitDetectionSystems.SameAsTheOldSystem.MeleeStunExitInBothOrders` | `HitDetection.StunExitTickOutcomeIsIndependentOfIntegrateOrder` (the dry run and both arms) | a guard block |
-| `HitDetectionSystems.SameAsTheOldSystem.MeleeGuardTurnedOnTheContactTick` | `HitDetection.DetectionSeesThisTicksGuardTransform` | a guard block |
-| `HitDetectionSystems.SameAsTheOldSystem.MeleeGuardBlockLiveAndReplay` | `HitDetection.GuardBlockRoutesThroughTheInboundSlice` (live and replay) | the block on the attacker's inbound slice |
-| `HitDetectionSystems.SameAsTheOldSystem.MeleeDetectionRunsOnlyInThePreIntegratePass` | `HitDetection.ExecutorFiresDetectionWithTheAdaptersItWasConstructedWith` | a registered hit |
-| `HitDetectionSystems.SameAsTheOldSystem.MeleeTargetUnregisteredMidSwing` | none: added by A10a's rework 1 (below) | the radial overlap after the unregister, with no hit |
-| `HitDetectionSystems.SameAsTheOldSystem.ProjectileStunExitInBothOrders` | `HitDetection.Projectile.StunExitTickOutcomeIsIndependentOfIntegrateOrder` | a projectile hit |
-| `HitDetectionSystems.SameAsTheOldSystem.ProjectileTheTickAfterTheStunExit` | `HitDetection.Projectile.TheTickAfterTheStunExitBlocksInBothOrders` | a projectile block |
-| `HitDetectionSystems.SameAsTheOldSystem.ProjectileCancelInBothOrders` | `HitDetection.Projectile.CancelEndsBothShotsOnTheSameTickInBothOrders` (both orders, with and without the target) | a cancel |
-| `HitDetectionSystems.SameAsTheOldSystem.ProjectileHardResync` | `HitDetection.Projectile.AShotEndingOnThePreJumpTickIsRoutedOnceAcrossAHardResync` | a projectile hit |
-| `HitDetectionSystems.SameAsTheOldSystem.ProjectileClosedFormPosition` | `HitDetection.Projectile.ThePassQueriesTheShotAtItsClosedFormPositionOnTheStepsOwnTick` (Normal and Skip) | the shot's volume placed |
-| `HitDetectionSystems.SameAsTheOldSystem.ProjectileUnintegratedShooter` | `HitDetection.Projectile.AnUnintegratedShooterRoutesItsShotOnce` (both sections) | a projectile hit |
-
-Every scene of the two files that runs the old system is here. The original files' other cases do not run it:
-`HitDetection.FiresBeforeTraitSeesTheExecutorOrder` checks a trait at compile time, and the five guard-entry cases of
-`BrawlerProjectileHitDetectionTest.cpp` call `detectProjectileHits` directly.
-
-**The unregister scene.** No scene of the two original files unregisters a character, so the radial system's
-`onCharacterUnregistered`, which erases the leaving id from its root-to-id map, ran in no case. A10a's rework 1 adds
-`HitDetectionSystems.SameAsTheOldSystem.MeleeTargetUnregisteredMidSwing` on the melee rig. The attacker presses on
-tick 0; after tick 0's integrate, post-integrate and the pre-integrate for tick 1, the target is unregistered from the
-executor and then removed from storage (in that order, because routing's `onCharacterUnregistered` reads the leaving
-brawler from the view). The query fake goes on reporting the target's root body (21) in the radial overlap. In the
-pre-integrate for tick 2 the swing is damaging and the radial volume is queried, so the root reaches the id lookup: an erased root resolves `SimCharacterId::None` and is skipped
-(`RadialHitDetection-guards.md` G-10), and the attacker has no hit. The scene's log line
-`pre 2 radial overlaps: 1, attacker hits: 0` is the event it must see. A newcomer, id 2, is then registered on the same
-root body, and in the pre-integrate for tick 3 the old run must log a hit on it (`hits:[t2 r21 `). The logged slices and the
-outcome (the attacker's ledger and hit count after each pass) cover only the brawlers still in storage. With the erase
-replaced by `++it` (the review's mutant M3), the new run resolves the stale id 1 on tick 2 and the case fails.
-
-**The query fakes' calls stand for the mocks' `sweepCalls`.** No scene that runs the old system uses
-`brawlerTestMocks::MockSpatialQueryAdapter`; the two rigs have their own query fakes. Their calls (every overlap with
-its volumes, every sweep, every parent transform) go into the log in order, which is what a sweep-call record would
-compare. Neither system sweeps.
-
-**Why the logs can be equal at all.** The new radial system fires first and the projectile system second, so the
-scratch executor makes the old system's two passes in the old order: every melee query for every attacker, then
-every projectile query. Both walks read the attackers in ascending id. Routing is the same object type in both.
+What they proved stays proved for the tree they ran on: the new systems reproduced the old system's detection logs,
+query calls and routing results bit for bit. A10b's own control is the detection log of the whole `[@og]` suite,
+identical before and after the switch. One of them, the unregister scene added by A10a's rework 1, was the only case
+that unregisters a character while the radial system runs; A10b's rework 1 brought its scene back as a one-system
+case (§5).
 
 ---
 
@@ -97,6 +62,36 @@ ascending id, and at least one pass must query all three. The case runs only the
 
 `HitDetectionSystems.TheNewSystemsHoldTheAdaptersTheExecutorWasGiven` builds the scratch executor and requires each new
 system's adapter accessors to return the objects the executor was built from. It is the new systems' pin for
-`RadialHitDetectionSystem-guards.md` G-02 and `ProjectileHitDetectionSystem-guards.md` G-02, as
-`HitDetection.ExecutorFiresDetectionWithTheAdaptersItWasConstructedWith` is the old system's, and it stays when A10b
-deletes §2's cases.
+`RadialHitDetectionSystem-guards.md` G-02 and `ProjectileHitDetectionSystem-guards.md` G-02, beside
+`HitDetection.ExecutorFiresDetectionWithTheAdaptersItWasConstructedWith`, which pins the radial system since A10b
+(it pinned the old system before).
+
+---
+
+## 5. A target unregistered mid-swing
+
+`HitDetectionSystems.TheRadialSystemForgetsATargetUnregisteredMidSwing` pins the radial system's
+`onCharacterUnregistered`, which erases the leaving id from its root-to-id map. No other case unregisters a character
+while the radial system runs.
+
+The scene is A10a's rework-1 unregister scene, on `DetectionAndRouting` alone:
+1. Brawler 0 (root 20) owns the radial volume; brawler 1 (root 21) carries the guard bindings of the melee rig. Both
+   are registered, and the executor fires a pre-integrate pass for tick 0.
+2. Tick 0: brawler 0 presses a swing and brawler 1 presses nothing; post-integrate, then pre-integrate for tick 1.
+3. Brawler 1 is unregistered from the executor, then removed from storage. The executor goes first because routing's
+   `onCharacterUnregistered` reads the leaving brawler from the view.
+4. The query fake keeps reporting root 21. Tick 1: the swing is damaging, and the pre-integrate pass for tick 2 issues
+   exactly one radial overlap; the case `REQUIRE`s that count, which shows the swing reached detection (the overlap is
+   issued only past the radial's swing gate, `RadialHitDetection-guards.md` G-01, its three-target cap, G-09, and its
+   damaging-segment check). The erased root resolves to no
+   character and is skipped (`RadialHitDetection-guards.md` G-10), so the attacker has no hit.
+5. A newcomer, id 2, is registered on root 21. Tick 2: the pre-integrate pass for tick 3 issues one radial overlap,
+   and the attacker has one hit, on target 2 at root 21; the newcomer's inbound slice records the hit.
+
+The expected values are the old system's, recorded when A10a's comparison case ran this scene through the old and the
+new executors with equal logs (A10a's rework-1 notes and verbose log, in the initiative workspace): after each of the
+three passes the attacker's ledger and hit count read `ledger: 0 0 0 hits 0; `, `ledger: 0 0 0 hits 0; ` and
+`ledger: 0 0 0 hits 1; ` (the case compares `melee::attackerOutcome` with these strings); the log lines
+`pre 2 radial overlaps: 1, attacker hits: 0` and `pre 3 radial overlaps: 1, attacker hits: 1`; the pre-3 hit
+`[t2 r21 …]`; and the newcomer's `inbound:hit1`. A map that keeps the erased entry resolves root 21 to the stale id 1
+in step 4: the attacker gets a hit there and has id 1 in its ledger after step 5, and the case fails.

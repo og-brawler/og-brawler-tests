@@ -33,6 +33,12 @@ static_assert(PhysicsBodyAdapter<Phys> && PhysicsBodyPoseWriter<Phys>,
     "the journaling physics adapter models what the Jolt adapter models, so the executor takes the same paths through it");
 static_assert(SpatialQueryAdapter<Query>, "the journaling query adapter models og-simulation's SpatialQueryAdapter");
 
+struct JournalingAdapters
+{
+    using BodyAdapter  = Phys;
+    using QueryAdapter = Query;
+};
+
 struct FlatScenario
 {
     static constexpr const char* kGenerator = "CallJournal.Flat";
@@ -70,12 +76,7 @@ template <goldenTraceScene::Scenario ScenarioT>
 struct Scene
 {
     using Executor = SimulationIntegrationExecutor<simulatableBrawler::StaticData, Phys, Query, SimulatableBrawler>;
-    using HitDetection = brawlerHitDetection::System<Phys, Query>;
-    using SystemsExec = SimulationSystemsExecutor<SimulatableList<SimulatableBrawler>, simulatableBrawler::StaticData, HitDetection,
-        brawlerHitRouting::System, brawlerRingout::ScoreSystem, brawlerRingout::RespawnSlotSystem>;
-
-    static_assert(brawlerHitDetection::firesBefore<SystemsExec, HitDetection, brawlerHitRouting::System>,
-        "the journaling scene fires the hit detector before hit routing, as goldenTraceScene::Scene does");
+    using SystemsExec = BrawlerComposition<JournalingAdapters>::SystemsExec;
 
     Scene()
         : staticData(ScenarioT::staticData(1.f))
@@ -89,8 +90,7 @@ struct Scene
         , bodies(world)
         , query(world, &goldenTraceScene::logJoltProblems, JoltSpatialQueryConfig{ goldenTraceScene::kMappedCategories })
         , journaling(bodies, query)
-        , systems(std::piecewise_construct, HitDetection(journaling.physics, journaling.query), brawlerHitRouting::System{},
-              brawlerRingout::ScoreSystem{}, brawlerRingout::RespawnSlotSystem{})
+        , systems(systemsFromServices, journaling.physics, journaling.query)
         , executor(storage, staticData, journaling.physics, journaling.query)
     {
         if constexpr (requires { ScenarioT::configureStaticData(staticData); })

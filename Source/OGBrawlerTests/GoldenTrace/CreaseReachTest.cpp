@@ -9,7 +9,7 @@
 #include "../GroundAlignedMachineRig.h"
 
 #include "OGBrawler/BrawlerGroundFrame.h"
-#include "OGBrawler/Attack/BrawlerHitDetectionSystem.h"
+#include "OGBrawler/Attacks/Radial/RadialHitDetection.h"
 #include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"

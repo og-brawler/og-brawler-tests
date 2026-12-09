@@ -34,9 +34,10 @@ struct JoltEngineTraits
 using Composition = BrawlerComposition<JoltEngineTraits>;
 
 static_assert(std::is_same_v<Composition::Systems,
-	SystemList<brawlerHitDetection::System<JoltPhysicsBodyAdapter, JoltSpatialQueryAdapter>, brawlerHitRouting::System,
+	SystemList<brawlerRadial::HitDetectionSystem<JoltPhysicsBodyAdapter, JoltSpatialQueryAdapter>,
+		brawlerProjectile::HitDetectionSystem<JoltPhysicsBodyAdapter, JoltSpatialQueryAdapter>, brawlerHitRouting::System,
 		brawlerRingout::ScoreSystem, brawlerRingout::RespawnSlotSystem>>,
-	"BrawlerComposition over a non-Unreal engine traits type builds the brawler's four systems over that type's adapters");
+	"BrawlerComposition over a non-Unreal engine traits type builds the brawler's five systems over that type's adapters");
 static_assert(std::is_same_v<Composition::IntegrationExec,
 	SimulationIntegrationExecutor<simulatableBrawler::StaticData, JoltPhysicsBodyAdapter, JoltSpatialQueryAdapter,
 		SimulatableBrawler>>,
@@ -82,9 +83,12 @@ TEST_CASE("BrawlerComposition.ItsSystemsExecutorIsEmplacedOverJoltAdaptersWithou
 	BrawlerSessionGame::emplaceSystems<Composition>(systems, bodies, query);
 
 	REQUIRE(systems.has_value());
-	const Composition::HitDetectionSystem& detector = systems->get<Composition::HitDetectionSystem>();
-	CHECK(&detector.physicsAdapter() == &bodies);
-	CHECK(&detector.queryAdapter() == &query);
+	using RadialDetection     = brawlerRadial::HitDetectionSystem<JoltPhysicsBodyAdapter, JoltSpatialQueryAdapter>;
+	using ProjectileDetection = brawlerProjectile::HitDetectionSystem<JoltPhysicsBodyAdapter, JoltSpatialQueryAdapter>;
+	CHECK(&systems->get<RadialDetection>().physicsAdapter() == &bodies);
+	CHECK(&systems->get<RadialDetection>().queryAdapter() == &query);
+	CHECK(&systems->get<ProjectileDetection>().physicsAdapter() == &bodies);
+	CHECK(&systems->get<ProjectileDetection>().queryAdapter() == &query);
 	CHECK_FALSE(systems->get<brawlerRingout::ScoreSystem>().hasScoreEntry(1u));
 }
 

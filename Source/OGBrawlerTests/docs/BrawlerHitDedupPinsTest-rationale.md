@@ -56,7 +56,7 @@ target after a block**, whatever the target does next.
 
 **The correction this pins.** The design's §1 P1 and the problem statement say a blocked target "may
 still be hit later in the same swing". That is false for today's game: the detector does not record
-the blocked target (the `break` of G-08 in `docs/BrawlerHitDetectionSystem-guards.md`), but the swing
+the blocked target (the `break` of G-07 in og-brawler's `docs/RadialHitDetection-guards.md`), but the swing
 it would be hit by is over. Task 26 was first specified as "block on t, guard dropped on t+1, hit on
 t+1". A probe with the guard turned away on T, T+1 or T+2 never produced a hit, so that
 specification could not be green. The user ruled on 2026-09-26 to pin the real rule instead.

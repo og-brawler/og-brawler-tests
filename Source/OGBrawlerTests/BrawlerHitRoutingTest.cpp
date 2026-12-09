@@ -36,7 +36,8 @@
 
 #include "catch_amalgamated.hpp"
 
-#include "OGBrawler/Attack/BrawlerHitDetectionSystem.h"
+#include "OGBrawler/Attacks/Radial/RadialHitDetectionSystem.h"
+#include "OGBrawler/Attacks/Projectile/ProjectileHitDetectionSystem.h"
 #include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
 #include "OGBrawler/SimulatableBrawler.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
@@ -235,7 +236,7 @@ struct FRoutingRig
 // tick. Task 27's LLTs did the same, and the defect the user found at PIE is a property of
 // how long that entry LIVES -- which a rig that supplies it by hand cannot have an opinion
 // about. The rig's FIDELITY, not the assertion, bounded what the suite could catch. So this
-// harness supplies nothing: the real brawlerHitDetection::System registers the attacker's hit
+// harness supplies nothing: the real hit detection system registers the attacker's hit
 // (task 9; it was the attacker's own collisionCheck), the
 // attacker's own integrate decides when the swing ends, and the routing pass is asked the
 // same question on every one of those ticks.
@@ -431,10 +432,11 @@ struct FEndToEndRig
     brawlerHitRouting::System system;
     SwingPhysicsAdapter phys;
     SwingQueryAdapter   query;
-    // [og-netcode-v2-field-defects task 9] The detector, fired before routing exactly as the
-    // manager's BrawlerSystemsExec fires it (both in preIntegrate since task 20). Declared AFTER
-    // the adapters it points at.
-    brawlerHitDetection::System<SwingPhysicsAdapter, SwingQueryAdapter> detection{ phys, query };
+    // [og-netcode-v2-field-defects task 9] The detectors, the radial's then the projectile's, fired before
+    // routing exactly as the composition's systems executor fires them (all in preIntegrate since task 20).
+    // Declared AFTER the adapters they point at.
+    brawlerRadial::HitDetectionSystem<SwingPhysicsAdapter, SwingQueryAdapter> detection{ phys, query };
+    brawlerProjectile::HitDetectionSystem<SwingPhysicsAdapter, SwingQueryAdapter> projectileDetection{ phys, query };
 
     glm::vec2 attackerStick{ 0.f, -1.f };   // (0,-1) against aim (1,0,0) -> the right swing
 
@@ -600,6 +602,7 @@ struct FEndToEndRig
 
             const SimulationTimeStep pre(reducingTick, false, false, false, kDt);
             detection.preIntegrate(pre, view(), staticData);
+            projectileDetection.preIntegrate(pre, view(), staticData);
             system.preIntegrate(pre, view(), staticData);
         };
         reduce(0u);   // tick 0's own pre-integrate phase

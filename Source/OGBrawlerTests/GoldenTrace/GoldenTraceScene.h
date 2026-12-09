@@ -22,7 +22,7 @@
 #include "OGSimulation/StaticGeometry.h"
 #include "OGSimulation/SystemsExecutor.h"
 
-#include "OGBrawler/Attack/BrawlerHitDetectionSystem.h"
+#include "OGBrawler/BrawlerComposition.h"
 #include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
 #include "OGBrawler/BrawlerRingoutRespawnSystem.h"
 #include "OGBrawler/BrawlerRingoutScoreSystem.h"
@@ -90,12 +90,12 @@ concept Scenario = requires(unsigned int id, uint32_t tick, float gravityScale) 
 using Storage = SimulationObjectStorage<SimulatableBrawler>;
 using Executor = SimulationIntegrationExecutor<simulatableBrawler::StaticData, JoltPhysicsBodyAdapter, JoltSpatialQueryAdapter,
     SimulatableBrawler>;
-using HitDetection = brawlerHitDetection::System<JoltPhysicsBodyAdapter, JoltSpatialQueryAdapter>;
-using SystemsExec = SimulationSystemsExecutor<SimulatableList<SimulatableBrawler>, simulatableBrawler::StaticData, HitDetection,
-    brawlerHitRouting::System, brawlerRingout::ScoreSystem, brawlerRingout::RespawnSlotSystem>;
-
-static_assert(brawlerHitDetection::firesBefore<SystemsExec, HitDetection, brawlerHitRouting::System>,
-    "The golden harness fires the hit detector before hit routing, as the game's composition does (BrawlerCompositionUImpl)");
+struct JoltAdapters
+{
+    using BodyAdapter  = JoltPhysicsBodyAdapter;
+    using QueryAdapter = JoltSpatialQueryAdapter;
+};
+using SystemsExec = BrawlerComposition<JoltAdapters>::SystemsExec;
 
 inline constexpr uint32_t kMappedCategories = (1u << collisionCategory::body) | (1u << collisionCategory::guard)
     | (1u << collisionCategory::queryRouting) | (1u << collisionCategory::projectile) | (1u << collisionCategory::world)
@@ -155,8 +155,7 @@ struct Scene
         , staticBodies(joltTickWorldHost::buildStatics(world, queryableStatics, physicsOnlyStatics, &logJoltProblems))
         , bodies(world)
         , query(world, &logJoltProblems, JoltSpatialQueryConfig{ kMappedCategories })
-        , systems(std::piecewise_construct, HitDetection(bodies, query), brawlerHitRouting::System{}, brawlerRingout::ScoreSystem{},
-              brawlerRingout::RespawnSlotSystem{})
+        , systems(systemsFromServices, bodies, query)
         , executor(storage, staticData, bodies, query)
     {
         if constexpr (requires { ScenarioT::configureStaticData(staticData); })

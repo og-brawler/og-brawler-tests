@@ -9,7 +9,7 @@
 // integrate: the overlap of each live slot (it sees the target's guard shape only if the target's
 // integrate has already enabled it this tick), the target's guard transform, and the other
 // projectiles' bodies (the projectile-vs-projectile cancel). Task 17 moves all three into
-// brawlerHitDetection::System's preIntegrate walk.
+// the hit detection system's preIntegrate walk (now brawlerProjectile::HitDetectionSystem's).
 //
 // THE RIG. Two production SimulatableBrawlers in the production storage and the production systems
 // executor (detection, then routing). One tick is `pre(t)`, both integrates in the order the case
@@ -41,7 +41,7 @@
 
 #include "catch_amalgamated.hpp"
 
-#include "OGBrawler/Attack/BrawlerHitDetectionSystem.h"
+#include "OGBrawler/Attacks/Projectile/ProjectileHitDetectionSystem.h"
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileHitDetection.h"
 #include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
 #include "OGBrawler/SimulatableBrawler.h"
@@ -197,7 +197,7 @@ struct ProjectileQuery
 };
 static_assert(SpatialQueryAdapter<ProjectileQuery>);
 
-using Detection = brawlerHitDetection::System<ProjectilePhysics, ProjectileQuery>;
+using Detection = brawlerProjectile::HitDetectionSystem<ProjectilePhysics, ProjectileQuery>;
 
 enum class Order { TargetFirst, ShooterFirst };
 

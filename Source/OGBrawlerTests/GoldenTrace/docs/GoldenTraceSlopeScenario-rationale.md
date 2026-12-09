@@ -151,7 +151,7 @@ Each teleport is a short drop (0.08 to 0.14 m) to the hover height, settled well
   the flip (task 10) all eight land (`creaseHits=8/8`), as it predicted.
 - **The capsule test (og-ground-aligned-attacks task 20).** The two bullets above describe the point test the detector
   ran until task 20. Since then a swing connects when the band overlaps the target's movement capsule
-  (`BrawlerHitDetectionSystem-rationale.md` §11): on a vertical axis the target's capsule centre may sit from 1.01 m
+  (`RadialHitDetection-rationale.md` §5): on a vertical axis the target's capsule centre may sit from 1.01 m
   below to 1.61 m above the attacker's, and the on-plane reach is 0.48 m to 3.42 m. The sweep then connects every pair
   in every row: each of the sixteen `[GoldenTrace.creaseReach]` lines reads `connecting=400/400`, where the table above
   has none, 96 (F within 0.20 m, or G at 0.05 m) and 80 (F within 0.20 m). Predicted launches after the flip: concave

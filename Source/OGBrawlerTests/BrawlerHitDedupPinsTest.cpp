@@ -4,7 +4,7 @@
 
 #include "catch_amalgamated.hpp"
 
-#include "OGBrawler/Attack/BrawlerHitDetectionSystem.h"
+#include "OGBrawler/Attacks/Radial/RadialHitDetectionSystem.h"
 #include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
 #include "OGBrawler/SimulatableBrawler.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
@@ -126,7 +126,7 @@ struct Query
 };
 static_assert(SpatialQueryAdapter<Query>);
 
-using Detection = brawlerHitDetection::System<Physics, Query>;
+using Detection = brawlerRadial::HitDetectionSystem<Physics, Query>;
 
 struct Rig
 {
@@ -302,7 +302,7 @@ static_assert(SpatialQueryAdapter<MultiQuery>);
 
 struct MultiTargetRig
 {
-    using MultiDetection = brawlerHitDetection::System<Physics, MultiQuery>;
+    using MultiDetection = brawlerRadial::HitDetectionSystem<Physics, MultiQuery>;
     using Exec = SimulationSystemsExecutor<SimulatableList<SimulatableBrawler>,
         simulatableBrawler::StaticData, MultiDetection, brawlerHitRouting::System>;
     using Integration = SimulationIntegrationExecutor<simulatableBrawler::StaticData, Physics, MultiQuery,

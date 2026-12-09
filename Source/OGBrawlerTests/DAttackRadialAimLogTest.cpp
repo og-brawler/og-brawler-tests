@@ -137,7 +137,7 @@ static_assert(PhysicsBodyAdapter<MockPhysicsAdapter>);
 //   * `ogblog::g_sink` is a process-global; it is saved and restored around the run so
 //     this TU cannot leak a dangling sink into any other case in the suite.
 //   * No query adapter is handed in. [og-netcode-v2-field-defects task 9] The radial no
-//     longer queries at all -- hit detection moved to brawlerHitDetection::System, which
+//     longer queries at all -- hit detection moved to a system (brawlerRadial::HitDetectionSystem), which
 //     runs after integrate -- so these cases, which are about a formatted string, cannot
 //     pick up a second source of failure from hits.
 // ===========================================================================

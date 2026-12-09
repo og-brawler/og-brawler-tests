@@ -273,7 +273,7 @@ setup is the same and a changed class is the changed law):
 ### 7.2 Task 20's re-run (the melee capsule hit test)
 
 og-ground-aligned-attacks task 20 made the melee detector test the target's movement capsule against the attack band
-instead of its centre (`BrawlerHitDetectionSystem-rationale.md` §11 in og-brawler). Its before and after outputs are in
+instead of its centre (`RadialHitDetection-rationale.md` §5 in og-brawler). Its before and after outputs are in
 the initiative workspace, under impl/scratch/ga20_impl/logs (pe_before.txt and pe_final.txt).
 
 ```text

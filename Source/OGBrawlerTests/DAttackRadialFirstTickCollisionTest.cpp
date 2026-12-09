@@ -8,7 +8,7 @@
 #include "BrawlerTestInputs.h"
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
-#include "OGBrawler/Attack/BrawlerHitDetectionSystem.h"
+#include "OGBrawler/Attacks/Radial/RadialHitDetection.h"
 #include "OGBrawler/Attack/AttackId.h"
 #include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGBrawler/CollisionCategoryConstants.h"
@@ -40,7 +40,7 @@
 //
 // [og-netcode-v2-field-defects task 9] This record names `collisionCheck` as the header stood
 // at task 34. Detection is now `brawlerHitDetection::detectRadialHits`, run after integrate by
-// brawlerHitDetection::System; the cap and the reaching path below are unchanged by the move.
+// brawlerRadial::HitDetectionSystem; the cap and the reaching path below are unchanged by the move.
 //
 // THE DEFECT. `dAttackRadialSimulation::DerivedState()` seeded its per-swing ledger and
 // `guardHits` with FOUR default-constructed entries — a member-init `(4)` is a RESIZE, not
@@ -243,7 +243,7 @@ static FirstTickOutcome runFirstTicks(int tickCount, float targetX, const glm::v
         const SimulationTimeStep step(static_cast<std::uint32_t>(tick), false, false, false, kDt);
         character.integrate(step, input, physAdapter, queryAdapter, staticData);
         // [og-netcode-v2-field-defects task 9] Detection is the tick's second step now:
-        // brawlerHitDetection::System runs it after every integrate, on the state left behind.
+        // brawlerRadial::HitDetectionSystem runs it after every integrate, on the state left behind.
         brawlerHitDetection::detectRadialHits(kDt, character, staticData, physAdapter, queryAdapter,
             resolveTargetId);
     }
@@ -348,7 +348,7 @@ static SwingOutcome runSwing(int tickCount, glm::vec3 targetPosition,
             ? liveReport : SpatialQueryReport{};
 
         // The tangent's angular velocity is sampled at the PRE-advance timer -- the detector runs
-        // after integrate and reads attackTimer - dt (BrawlerHitDetectionSystem-guards.md G-04),
+        // after integrate and reads attackTimer - dt (RadialHitDetection-guards.md G-04),
         // as collisionCheck read it before integrate advanced it -- which is the one standing here.
         const float timerBefore = character.getAllState().getState()
             .get<dAttackRadialSimulation::State>().attackTimer;
@@ -356,7 +356,7 @@ static SwingOutcome runSwing(int tickCount, glm::vec3 targetPosition,
         const SimulationTimeStep step(static_cast<std::uint32_t>(tick), false, false, false, kDt);
         character.integrate(step, input, physAdapter, queryAdapter, staticData);
         // [og-netcode-v2-field-defects task 9] Detection is the tick's second step now:
-        // brawlerHitDetection::System runs it after every integrate, on the state left behind.
+        // brawlerRadial::HitDetectionSystem runs it after every integrate, on the state left behind.
         brawlerHitDetection::detectRadialHits(kDt, character, staticData, physAdapter, queryAdapter,
             resolveTargetId);
 

@@ -51,7 +51,6 @@ using Composition = Traits::Composition;
 using Storage = Composition::Storage;
 using Executor = Composition::IntegrationExec;
 using Systems = Composition::SystemsExec;
-using HitDetection = Composition::HitDetectionSystem;
 using StaticData = simulatableBrawler::StaticData;
 
 static_assert(std::is_same_v<Composition, BrawlerComposition<EngineTraits>>,
@@ -341,8 +340,7 @@ public:
 		, m_firstStreamedBody(m_world.reserveStaticBodyIds(streamedConfig().slots * streamedConfig().bodiesPerSlot))
 		, m_bodies(m_world)
 		, m_query(m_world, &logRigProblems, JoltSpatialQueryConfig{ Traits::kMappedCategories })
-		, m_systems(std::piecewise_construct, HitDetection(m_bodies, m_query), brawlerHitRouting::System{},
-			  brawlerRingout::ScoreSystem{}, brawlerRingout::RespawnSlotSystem{})
+		, m_systems(systemsFromServices, m_bodies, m_query)
 		, m_executor(m_storage, m_staticData, m_bodies, m_query)
 	{
 		m_query.excludeStaticBodiesFromQueries(m_statics.physicsOnly);
