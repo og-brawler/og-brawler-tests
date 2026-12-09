@@ -13,8 +13,10 @@
 #include "OGBrawler/Attack/BrawlerInboundHit.h"
 #include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"
 #include "OGSimulation/CorrectionStateBufferCodec.h"
+#include "OGSimulation/Network/SimEnvelope.h"
 #include "OGSimulation/Network/SimPayloadBuffers.h"
 #include "OGSimulation/SimulationComposite.h"
+#include "OGSimulation/SimulationStateVersion.h"
 #include "OGSimulation/PhysicsBodyAdapter.h"
 #include "OGSimulation/SpatialQueryAdapter.h"
 #include "OGSimulation/PhysicsBodyState.h"
@@ -267,7 +269,8 @@ TEST_CASE("DAttack.SimulatableBrawler.WireFootprint", "[DAttack][SimulatableBraw
          << " B, headroom=" << (kStateSyncBufferBytes - kBufferUsed) << " B");
 
     // 1. THE ABSOLUTE SIZE. A diff that moves this is a wire change, and a wire
-    //    change is a deliberate, versioned act (correctionStateBuffer::kWireFormatVersion).
+    //    change is a deliberate, versioned act (the brawler's state version,
+    //    SimulationStateVersion<simulatableBrawler::State> in SimulatableBrawlerTypes.h).
     //    [ringout task 2, 2026-09-13] 326 -> 335 B, +9 B, and the slice that moved is
     //    RING-OUT's — a NEW sub-simulation appended to the composite, not a neighbour that
     //    grew. `brawlerRingout::InitialConditions` (4 B: `spawnSlot`) and
@@ -289,9 +292,9 @@ TEST_CASE("DAttack.SimulatableBrawler.WireFootprint", "[DAttack][SimulatableBraw
     //    whatever the fixed-capacity buffer last held. Mixed archives are ordinary practice
     //    in this project (three independently-cooked targets; see PLAYTEST_PORTABLE_README.md),
     //    so the version byte is the only thing between that and a loud refusal. The full
-    //    reasoning lives at the constant in CorrectionStateBufferCodec.h; the cost side — a
-    //    stale peer now gets a build-mismatch error instead of a silent ring-out-shaped hole —
-    //    is written out in impl_notes_ringout_2.md §5/§5a.
+    //    reasoning lives in og-brawler's docs/SimulatableBrawlerStateVersion-rationale.md §3;
+    //    the cost side — a stale peer now gets a build-mismatch error instead of a silent
+    //    ring-out-shaped hole — is written out in impl_notes_ringout_2.md §5/§5a.
     //
     //    [movement-sim task 84, 2026-09-20] 335 -> 339 B, +4 B, and the slice that moved is the
     //    MACHINE's -- an EXISTING slice growing by one field, not a new sub-simulation. The field
@@ -341,8 +344,9 @@ TEST_CASE("DAttack.SimulatableBrawler.WireFootprint", "[DAttack][SimulatableBraw
     //    pinned in section 2 below.
     static_assert(FCompositeWireSize<simulatableBrawler::State>::value == 325u,
         "The simulatableBrawler::State wire footprint moved. That is a WIRE FORMAT "
-        "CHANGE: re-measure it, re-price RoundVsPacketBudgetTest.cpp, and bump "
-        "correctionStateBuffer::kWireFormatVersion if the layout moved OR if a whole "
+        "CHANGE: re-measure it, re-price RoundVsPacketBudgetTest.cpp, and bump the brawler's "
+        "state version (SimulationStateVersion<simulatableBrawler::State> in "
+        "SimulatableBrawlerTypes.h) if the layout moved OR if a whole "
         "sub-simulation entered or left the composite - an append that only grows an "
         "EXISTING slice is the one case that does not need the bump.");
     REQUIRE(kComposite == 325u);
@@ -374,9 +378,9 @@ TEST_CASE("DAttack.SimulatableBrawler.WireFootprint", "[DAttack][SimulatableBraw
     // reasoning tasks 11 and 50 recorded for the movement slice.
     // ⚠ [ringout task 2, rework, 2026-09-13] STILL TRUE FOR TASK 27, BUT DO NOT GENERALISE IT.
     // Ring-out DID bump the version (2 -> 3) on an append, because it appended a whole
-    // SUB-SIMULATION rather than growing an existing slice — see the block above and the rule at
-    // the constant in CorrectionStateBufferCodec.h. Task 27 grew a sub-sim both builds compile in,
-    // which is the case that correctly declines.
+    // SUB-SIMULATION rather than growing an existing slice — see the block above and the rule in
+    // og-brawler's docs/SimulatableBrawlerStateVersion-rationale.md. Task 27 grew a sub-sim both
+    // builds compile in, which is the case that correctly declines.
     // ⭐ [movement-sim task 84, 2026-09-20] THE MACHINE SLICE 21 -> 25 B, composite 335 -> 339 B,
     // +4 B, and the INPUT wire DOES NOT MOVE (ZeroInputIsTheFold re-quoted 77 B unchanged -- its successor
     // since og-syncedInput-rework task 3 is SyncedPlayerInputTest.cpp, 39 B;
@@ -474,6 +478,30 @@ TEST_CASE("DAttack.SimulatableBrawler.WireFootprint", "[DAttack][SimulatableBraw
          << " task 9 for the radial's hasHitGuard), buffer used="
          << kBufferUsed << "/" << kStateSyncBufferBytes << " B, headroom="
          << (kStateSyncBufferBytes - kBufferUsed) << " B");
+}
+
+// [og-brawler-feature-separation W3] The brawler declares its own state version, and the
+// envelope shape its SimNetServer derives (ShapeFor of SimulatableBrawler's input and state
+// types, the server's `Shape`) carries it. The fallback for a state that declares nothing is
+// also 15, so only the shape pin under a poison (declare 16) shows the shape reads the
+// declaration.
+TEST_CASE("DAttack.SimulatableBrawler.StateVersion", "[DAttack][SimulatableBrawler]")
+{
+    using BrawlerShape =
+        simEnvelope::ShapeFor<SimulatableBrawler::InputType, SimulatableBrawler::StateType>;
+
+    static_assert(DeclaresSimulationStateVersion<simulatableBrawler::State>,
+        "simulatableBrawler::State declares its state version: SimulationStateVersion<simulatableBrawler::State> "
+        "in SimulatableBrawlerTypes.h. Was og-simulation's constant until og-brawler-feature-separation W3.");
+    static_assert(SimulationStateVersion<simulatableBrawler::State>::value == 15u,
+        "The brawler's state version moved from 15. A change is a bump of the brawler's version: read "
+        "og-brawler's docs/SimulatableBrawlerStateVersion-rationale.md (when to bump, and the history of "
+        "1-15), add the new number there, and re-pin it here.");
+    static_assert(BrawlerShape::kStateVersion == 15u,
+        "The brawler's envelope shape carries the version the brawler declares "
+        "(docs/SimulatableBrawlerStateVersion-rationale.md): it is the version byte of every brawler "
+        "correction on the wire.");
+    REQUIRE(static_cast<unsigned>(SimulationStateVersion<simulatableBrawler::State>::value) == 15u);
 }
 
 

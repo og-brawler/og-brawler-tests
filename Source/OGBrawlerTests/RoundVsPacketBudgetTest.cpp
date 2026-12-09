@@ -16,6 +16,7 @@
 #include "OGSimulation/Network/SimEnvelope.h"
 #include "OGSimulation/Network/SimPayloadBuffers.h"
 #include "OGSimulation/PCTimeManagement/TimeConfig.h"
+#include "OGSimulation/SimulationStateVersion.h"
 
 namespace roundVsPacketBudgetTest
 {
@@ -37,7 +38,7 @@ namespace roundVsPacketBudgetTest
         CorrectionStateBuffer buffer;
         buffer.write(BrawlerState{}, 4242u, 4240u);
         std::array<std::byte, kEncodeBufferBytes> out{};
-        return simEnvelope::writeCorrectionState(out, kSimId, correctionStateBuffer::kWireFormatVersion, buffer.payload());
+        return simEnvelope::writeCorrectionState(out, kSimId, SimulationStateVersion<BrawlerState>::value, buffer.payload());
     }
 
     std::size_t candidateCorrectionBytes()
