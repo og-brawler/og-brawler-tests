@@ -18,4 +18,4 @@ cut into groups: `PresentationDrawListTest-rationale.md` §3.
 ## 2. Seen failing
 
 One arc of the aim circle dropped (`dAttackAimVisualization::detail::drawAimIndicator`'s outer arc) fails this case on
-every scenario with a visualization input, and the projectile's and the core's cases pass.
+every scenario with a visualization input, and the other attack's and the core's cases pass.

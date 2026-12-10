@@ -7,6 +7,7 @@
 #include "OGBrawler/Attacks/Radial/DAttackCircle.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSequence.h"
 #include "OGBrawler/Attack/AttackId.h"
+#include "OGBrawler/Attacks/Radial/RadialAttackIds.h"
 #include "OGBrawler/OGBrawlerLog.h"
 #include "OGSimulation/SimulationLog.h"
 #include "OGSimulation/SimulationComposite.h"
@@ -417,7 +418,7 @@ TEST_CASE("DAttackRadial.EveryBranchLineIsVerboseOnly", "[DAttack][RadialAimLog]
 
     struct Row { const char* name; unsigned int icSeq; unsigned int stSeq; float timer; const char* expected; };
     const Row rows[] = {
-        { "hadouken",           kHadoukenSequenceSentinel, InvalidAttackSequenceId, 0.f,
+        { "other-attack",       brawlerRadial::kOtherAttackStarted, InvalidAttackSequenceId, 0.f,
           "[Verbose][Radial.branch] id=7 tick=42 hadouken sentinel" },
         { "deactivate-ic",      InvalidAttackSequenceId,   0u,                      0.f,
           "[Verbose][Radial.branch] id=7 tick=42 deactivate (ic invalid, state active)" },

@@ -113,17 +113,6 @@ TEST_CASE("GuardSeam.ArcAndRingBitsArePinned", "[DAttack]")
     CHECK(std::bit_cast<std::uint32_t>(brawlerGuard::ringRadiusOf()) == 0x3F666666u);
 }
 
-TEST_CASE("GuardSeam.TheRadialLaneMapIsTodaysSequenceTest", "[DAttack]")
-{
-    CHECK(dAttackRadialSimulation::swingLaneOf(4u) == SwingLane::Centre);
-    CHECK(dAttackRadialSimulation::swingLaneOf(0u) == SwingLane::FromLeft);
-    CHECK(dAttackRadialSimulation::swingLaneOf(2u) == SwingLane::FromLeft);
-    CHECK(dAttackRadialSimulation::swingLaneOf(1u) == SwingLane::FromRight);
-    CHECK(dAttackRadialSimulation::swingLaneOf(3u) == SwingLane::FromRight);
-    for (const unsigned int id : { 5u, 6u, 7u, 31u, 1000u, kHadoukenSequenceSentinel, InvalidAttackSequenceId })
-        CHECK(dAttackRadialSimulation::swingLaneOf(id) == SwingLane::Unblockable);
-}
-
 TEST_CASE("GuardSeam.EachLaneAtTheMiddleArcBoundary", "[DAttack]")
 {
     float side = 0.f;

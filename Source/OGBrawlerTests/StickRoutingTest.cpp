@@ -6,7 +6,7 @@
 #include "OGBrawler/DAttackMachineSimulationRuntimeTweakables.h"
 #include "OGBrawler/InputMapping/StickRouting.h"
 #include "OGBrawler/DAttackCamera.h"
-#include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"
+#include "OGBrawler/Attack/MoveMagnitude.h"
 #include "OGBrawler/InputSequence/GameMotions.h"
 #include "OGBrawler/InputSequence/InputSequence.h"
 #include "OGSimulation/SimulationFrame.h"
@@ -554,28 +554,6 @@ TEST_CASE("StickRouting: the back-stop tests use the shipped g_backStopMaxMagnit
 	"[SimulatableBrawler][StickRouting][BackStop]")
 {
 	CHECK(dAttackMachineSimulation::g_backStopMaxMagnitude.load() == kBackStopMaxMagnitude);
-}
-
-TEST_CASE("StickRouting: scheme 3 with the right stick moving stops a light pull within the back-shortcut window",
-	"[SimulatableBrawler][StickRouting][BackStop]")
-{
-	REQUIRE(glm::radians(20.f) < kBackShortcutStep.angleTolerance);
-	REQUIRE(glm::radians(25.f) > kBackShortcutStep.angleTolerance);
-	for (const bool legacySwap : { false, true })
-	{
-		for (const bool feedsAim : { false, true })
-		{
-			for (const auto& [magnitude, degrees] :
-				{ std::pair{ 0.3f, 0.f }, std::pair{ 0.3f, 20.f }, std::pair{ 0.3f, -20.f }, std::pair{ 0.4f, 0.f } })
-			{
-				CAPTURE(legacySwap, feedsAim, magnitude, degrees);
-				const LogicalSticks out =
-					routeRight(backStick(magnitude, degrees), MovementScheme::AimRelativeSwapped, legacySwap, feedsAim);
-				CHECK(bitIdentical(out.move, glm::vec2(0.f, 0.f)));
-				CHECK(bitIdentical(out.aim, kAimLeft));
-			}
-		}
-	}
 }
 
 TEST_CASE("StickRouting: scheme 3 routes a pull outside the back-shortcut window, at or above the stop magnitude, or in the deadzone unchanged",

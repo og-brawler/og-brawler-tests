@@ -4,16 +4,17 @@
 #include "catch_amalgamated.hpp"
 #include "OGBrawler/Attacks/Radial/DAttackRadialVisualization.h"
 #include "OGBrawler/Attacks/Radial/DAttackAimVisualization.h"
-// [Task 36] kHadoukenSequenceSentinel relocated here; this TU references it directly
-// (transitively visible via the viz headers, but made explicit).
+// [Task 36] The sentinel's home; this TU references it directly (transitively visible via the
+// viz headers, but made explicit), by the radial's name for it, brawlerRadial::kOtherAttackStarted, included next.
 #include "OGBrawler/Attack/AttackId.h"
+#include "OGBrawler/Attacks/Radial/RadialAttackIds.h"
 
 // ---------------------------------------------------------------------------
-// T24 regression: viz consumers must guard kHadoukenSequenceSentinel.
+// T24 regression: viz consumers must guard brawlerRadial::kOtherAttackStarted.
 //
-// When a Hadouken fires, dAttackMachineSimulation::integrate3 writes
-// kHadoukenSequenceSentinel (= UINT_MAX - 1) into the radial IC's
-// activeAttackSequence for the 1+ ticks the projectile owns the attack. The
+// When the other attack starts, dAttackMachineSimulation::integrate3 writes
+// brawlerRadial::kOtherAttackStarted (= UINT_MAX - 1) into the radial IC's
+// activeAttackSequence for the 1+ ticks the other attack owns the character. The
 // radial sim early-returns on the sentinel, but the visualization layer used to
 // index staticData.getAttackSequences()[activeAttackSequence] unconditionally
 // (or guarded only against InvalidAttackSequenceId, which the sentinel passes),
@@ -74,8 +75,8 @@ struct RadialFixture
 
     RadialFixture()
     {
-        // The crash trigger: IC carries the Hadouken sentinel, not a real index.
-        ic.activeAttackSequence = kHadoukenSequenceSentinel;
+        // The crash trigger: IC carries the other attack's sentinel, not a real index.
+        ic.activeAttackSequence = brawlerRadial::kOtherAttackStarted;
         state.bodyState.position = glm::vec3(0.f);
         state.bodyState.rotation = glm::quat(1.f, 0.f, 0.f, 0.f);
     }

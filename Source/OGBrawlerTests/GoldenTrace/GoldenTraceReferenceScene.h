@@ -170,7 +170,7 @@ struct Events
     uint32_t floorWalkTicks = 0;
     uint32_t rampTicks = 0;
     uint32_t plateauTicks = 0;
-    uint32_t guardHeldTicks = 0;
+    uint32_t frozenTicks = 0;
     uint32_t deaths = 0;
     uint32_t respawns = 0;
 
@@ -210,14 +210,14 @@ struct Events
 inline void printEvents(const char* scene, const Events& e)
 {
     std::printf("[ReferenceScene.events] scene=%s attackButtonTicks=%u actionIdTicks=%u heldProjectilePressTicks=%u swingPressTicks=%u "
-                "floorWalkTicks=%u rampTicks=%u plateauTicks=%u guardHeldTicks=%u deaths=%u respawns=%u "
+                "floorWalkTicks=%u rampTicks=%u plateauTicks=%u frozenTicks=%u deaths=%u respawns=%u "
                 "swingStarts(0,1,2,3,4)=(%u,%u,%u,%u,%u) followUpChains=%u dualPressRestarts=%u dualPressQueues=%u meleeHits=%u "
                 "meleeGuardBlocks=%u hadoukenLaunches=%u hadoukenRepeats=%u motionInputHadoukens=%u heldShortcutHadoukens=%u "
                 "projectileSpawns=%u mostProjectilesAlive=%u projectileHits=%u projectileBlocks=%u projectileCancels=%u "
                 "cancelledPairs=%u hadoukensRightAfterASwing=%u heldProjectilePressesDeferringAFollowUp=%u "
                 "sameTickSwingAndProjectileHits=%u projectileHitsOnAFlinchingTarget=%u projectileHitsTakingTheOnFlinchRow=%u\n",
         scene, e.attackButtonTicks, e.actionIdTicks, e.heldProjectilePressTicks, e.swingPressTicks, e.floorWalkTicks, e.rampTicks,
-        e.plateauTicks, e.guardHeldTicks, e.deaths, e.respawns, e.swingStarts[0], e.swingStarts[1], e.swingStarts[2], e.swingStarts[3],
+        e.plateauTicks, e.frozenTicks, e.deaths, e.respawns, e.swingStarts[0], e.swingStarts[1], e.swingStarts[2], e.swingStarts[3],
         e.swingStarts[4], e.followUpChains, e.dualPressRestarts, e.dualPressQueues, e.meleeHits, e.meleeGuardBlocks, e.hadoukenLaunches,
         e.hadoukenRepeats, e.motionInputHadoukens, e.heldShortcutHadoukens, e.projectileSpawns, e.mostProjectilesAlive,
         e.projectileHits, e.projectileBlocks, e.projectileCancels, e.cancelledPairs, e.hadoukensRightAfterASwing,
@@ -323,7 +323,7 @@ Events observe(OnTick&& onTick = NoTickPrinter{})
                 events.rampTicks += onRamp ? 1u : 0u;
                 events.plateauTicks += onPlateau ? 1u : 0u;
             }
-            events.guardHeldTicks += (movement.flags & brawlerMovementSimulation::kFlagFrozen) != 0u ? 1u : 0u;
+            events.frozenTicks += (movement.flags & brawlerMovementSimulation::kFlagFrozen) != 0u ? 1u : 0u;
 
             const bool wasDead = (was.ringoutFlags & brawlerRingout::kFlagDead) != 0u;
             const bool isDead = (now.ringoutFlags & brawlerRingout::kFlagDead) != 0u;
@@ -399,7 +399,7 @@ Events observe(OnTick&& onTick = NoTickPrinter{})
 
             if (wasAttacking && isRealAttackSequence(was.machine.m_activeAttackSequence) && was.radial.attackTimer > 0.3f
                 && was.machine.m_queuedAttackSequence == InvalidAttackSequenceId && button && !(view.attackLeft && view.attackRight)
-                && dAttackMachineSimulation::wantsProjectile(view) && !inbound.wasHitThisTick && !inbound.wasGuardBlockedThisTick
+                && dAttackMachineSimulation::wantsHeldProjectile(view) && !inbound.wasHitThisTick && !inbound.wasGuardBlockedThisTick
                 && now.machine.m_queuedAttackSequence == InvalidAttackSequenceId)
             {
                 const unsigned int pressed = dAttackDirection::classify(view.aimDirection, glm::vec3(view.moveDirectionWorld),

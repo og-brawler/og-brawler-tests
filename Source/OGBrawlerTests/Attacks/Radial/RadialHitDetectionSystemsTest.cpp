@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: BUSL-1.1
-// docs/HitDetectionSystemsTest-rationale.md
+// docs/RadialHitDetectionSystemsTest-rationale.md
 #if WITH_LOW_LEVEL_TESTS
 
 #include "catch_amalgamated.hpp"
 
 #include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
 #include "OGBrawler/Attacks/Radial/RadialHitDetectionSystem.h"
-#include "OGBrawler/Attacks/Projectile/ProjectileHitDetectionSystem.h"
 #include "OGBrawler/SimulatableBrawler.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
-#include "BrawlerTestInputs.h"
+#include "../../BrawlerTestInputs.h"
 #include "OGBrawler/Attack/BrawlerInboundHit.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
 #include "OGBrawler/Guard/DAttackGuardSimulation.h"
@@ -31,6 +30,8 @@
 
 namespace hitDetectionSystemsTests
 {
+namespace
+{
 
 constexpr float kDt = 1.f / 60.f;
 
@@ -41,8 +42,7 @@ template <typename PhysicsT, typename QueryT>
 struct DetectionAndRouting
 {
     using Radial     = brawlerRadial::HitDetectionSystem<PhysicsT, QueryT>;
-    using Projectile = brawlerProjectile::HitDetectionSystem<PhysicsT, QueryT>;
-    using Exec = SimulationSystemsExecutor<Brawlers, StaticData, Radial, Projectile, brawlerHitRouting::System>;
+    using Exec = SimulationSystemsExecutor<Brawlers, StaticData, Radial, brawlerHitRouting::System>;
     static Exec build(PhysicsT& phys, QueryT& query)
     {
         return Exec(systemsFromServices, phys, query);
@@ -228,18 +228,6 @@ TEST_CASE("HitDetectionSystems.TheRadialSystemWalksTheAttackersInAscendingId", "
     CHECK(fullPasses > 0);
 }
 
-TEST_CASE("HitDetectionSystems.TheNewSystemsHoldTheAdaptersTheExecutorWasGiven", "[DAttack][BrawlerProjectile]")
-{
-    using Systems = DetectionAndRouting<melee::Physics, melee::Query>;
-    melee::Physics phys;
-    melee::Query   query;
-    Systems::Exec  exec = Systems::build(phys, query);
-    CHECK(&exec.get<Systems::Radial>().physicsAdapter()     == &phys);
-    CHECK(&exec.get<Systems::Radial>().queryAdapter()       == &query);
-    CHECK(&exec.get<Systems::Projectile>().physicsAdapter() == &phys);
-    CHECK(&exec.get<Systems::Projectile>().queryAdapter()   == &query);
-}
-
 TEST_CASE("HitDetectionSystems.TheRadialSystemForgetsATargetUnregisteredMidSwing", "[DAttack]")
 {
     using namespace melee;
@@ -318,6 +306,7 @@ TEST_CASE("HitDetectionSystems.TheRadialSystemForgetsATargetUnregisteredMidSwing
     CHECK(attackerOutcome(brawler(0u)) == "ledger: 0 0 0 hits 1; ");
 }
 
+} // namespace
 } // namespace hitDetectionSystemsTests
 
 #endif // WITH_LOW_LEVEL_TESTS

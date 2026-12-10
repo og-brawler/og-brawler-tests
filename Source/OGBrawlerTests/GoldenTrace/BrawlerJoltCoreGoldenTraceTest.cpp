@@ -71,7 +71,7 @@ TEST_CASE("BrawlerJoltCoreGoldenTrace.SceneHoldsItsEvents", "[GoldenTrace]")
     CHECK(events.floorWalkTicks > 0u);
     CHECK(events.rampTicks > 0u);
     CHECK(events.plateauTicks > 0u);
-    CHECK(events.guardHeldTicks > 0u);
+    CHECK(events.frozenTicks > 0u);
     CHECK(events.deaths >= 1u);
     CHECK(events.respawns >= 1u);
     CHECK(events.attackButtonTicks == 0u);

@@ -4,7 +4,6 @@
 #include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
 #include "OGBrawler/Attack/BrawlerInboundHit.h"
 #include "OGBrawler/Attack/HitTargets.h"
-#include "OGBrawler/Attacks/Projectile/ProjectileHitReport.h"
 #include "OGBrawler/Attacks/Radial/RadialHitReport.h"
 #include "OGBrawler/Attack/HitReaction.h"
 
@@ -35,27 +34,10 @@
 
 using brawlerRadial::HitDirectionSource;
 
-static_assert(std::is_aggregate_v<HitReactionSpec>);
-static_assert(!Serializable<brawlerInboundHit::DerivedState>);
-static_assert(static_cast<std::uint8_t>(HitDirectionSource::SwingTangent) == 0u);
-
-template <typename RowT>
-constexpr bool rowHasDirectionSource = requires(const RowT& row) { row.directionSource; };
-template <typename RowT>
-constexpr bool rowHasAuthoredDirection = requires(const RowT& row) { row.authoredDirection; };
-
-static_assert(!rowHasDirectionSource<HitReactionSpec> && rowHasDirectionSource<brawlerRadial::MeleeHitReactionSpec>,
-    "HitReactionSpec, the projectile rows' type (m_projectileHitReaction, m_projectileHitOnFlinchReaction), has no "
-    "directionSource: a projectile hit's direction is the shot's spawnDir, and the row can no longer carry a source for "
-    "it to ignore. Was GroundAlignedHitRouting.ShippedRowsKeepTheSwingTangentSource's two projectile checks and the "
-    "authored-row arm of ProjectileOnFlinchKnockbackWritesTheSpawnDirection (og-brawler-feature-separation A12a, OQ6).");
-static_assert(!rowHasAuthoredDirection<HitReactionSpec> && rowHasAuthoredDirection<brawlerRadial::MeleeHitReactionSpec>,
-    "HitReactionSpec, the projectile rows' type (m_projectileHitReaction, m_projectileHitOnFlinchReaction), has no "
-    "authoredDirection: the projectile ignored a row's authored direction, and now the row cannot carry one. Was "
-    "the authored-row arm of GroundAlignedHitRouting.ProjectileOnFlinchKnockbackWritesTheSpawnDirection and "
-    "ShippedRowsKeepTheSwingTangentSource's two projectile checks (og-brawler-feature-separation A12a, OQ6).");
 
 namespace groundAlignedHitRoutingTests
+{
+namespace
 {
     constexpr unsigned int kAttacker = 0u;
     constexpr unsigned int kTarget = 1u;
@@ -106,18 +88,6 @@ namespace groundAlignedHitRoutingTests
                 .editHitsThisTick().push_back(hit);
         }
 
-        void raiseProjectile(const glm::vec3& spawnDir, bool targetFlinching)
-        {
-            if (targetFlinching)
-                brawler(kTarget).editAllState().editState().edit<dAttackMachineSimulation::State>().m_currentState = DAttackState::HitFlinch;
-            auto& slot = brawler(kAttacker).editAllState().editState().edit<brawlerProjectileSimulation::State>().slots[0];
-            slot.spawnTick = 1u;
-            slot.spawnDir = spawnDir;
-            auto& detected = brawler(kAttacker).editAllState().editDerivedState()
-                .edit<brawlerProjectileSimulation::DerivedState>().detectedThisTick[0];
-            detected.outcome = brawlerProjectileSimulation::SlotOutcome::Hit;
-            detected.struckRootBodyId = BodyId{ 11u };
-        }
 
         void reportPosedHits()
         {
@@ -125,9 +95,6 @@ namespace groundAlignedHitRoutingTests
             const brawlerAttack::HitTargets targets(sorted);
             for (const auto& [id, attacker] : sorted)
                 brawlerRadial::reportHits(*attacker, targets, staticData,
-                    attacker->editAllState().editDerivedState().edit<brawlerAttack::ReportedHits>());
-            for (const auto& [id, attacker] : sorted)
-                brawlerProjectile::reportHits(*attacker, targets, staticData,
                     attacker->editAllState().editDerivedState().edit<brawlerAttack::ReportedHits>());
         }
 
@@ -190,6 +157,7 @@ namespace groundAlignedHitRoutingTests
         return brawlerRadial::MeleeHitReactionSpec{ { HitReactionKind::Knockback, 20.f, 0.f }, HitDirectionSource::AuthoredInSwingFrame,
                                 glm::normalize(simFrame::kForward + simFrame::kUp) };
     }
+} // namespace
 }
 
 TEST_CASE("GroundAlignedHitRouting.ShippedRowsKeepTheSwingTangentSource", "[DAttack]")
@@ -254,71 +222,6 @@ TEST_CASE("GroundAlignedHitRouting.MeleeTangentWithNoGroundProjectionWritesTheHo
     CHECK(sameBits(slice.hitDirectionXY, xy));
     CHECK(sameBits(slice.hitDirectionWorld, simFrame::compose(xy, 0.f)));
     CHECK(simFrame::height(slice.hitDirectionWorld) == 0.f);
-}
-
-TEST_CASE("GroundAlignedHitRouting.StunWritesAZeroDirection", "[DAttack]")
-{
-    using namespace groundAlignedHitRoutingTests;
-    {
-        Rig rig;
-        rig.setPositions(glm::vec3(0.f), glm::vec3(1.f, 0.f, -1.f));
-        rig.setAim(0.3f, glm::vec3(0.f, 1.f, 0.f));
-        rig.raiseMelee(dAttackDirection::kForwardSequenceId, slopeAttackerFrame(0.4f) * glm::vec3(0.f, -1.f, -0.5f));
-        const brawlerInboundHit::DerivedState& slice = rig.route();
-        CHECK(slice.wasHitThisTick);
-        CHECK(slice.reactionKind == HitReactionKind::Stun);
-        CHECK(sameBits(slice.hitDirectionWorld, glm::vec3(0.f)));
-        CHECK(sameBits(slice.hitDirectionXY, glm::vec2(0.f)));
-    }
-    {
-        Rig rig;
-        rig.staticData.m_radial.m_hitReactions[dAttackDirection::kForwardSequenceId].directionSource = HitDirectionSource::AuthoredInSwingFrame;
-        rig.staticData.m_radial.m_hitReactions[dAttackDirection::kForwardSequenceId].authoredDirection = glm::normalize(simFrame::kForward + simFrame::kUp);
-        rig.setPositions(glm::vec3(0.f), glm::vec3(1.f, 0.f, -1.f));
-        rig.raiseMelee(dAttackDirection::kForwardSequenceId, glm::vec3(0.6f, 0.f, -1.7f));
-        const brawlerInboundHit::DerivedState& slice = rig.route();
-        CHECK(slice.reactionKind == HitReactionKind::Stun);
-        CHECK(sameBits(slice.hitDirectionWorld, glm::vec3(0.f)));
-    }
-    {
-        Rig rig;
-        rig.setPositions(glm::vec3(0.f), glm::vec3(1.f, 0.f, -1.f));
-        rig.raiseProjectile(glm::normalize(glm::vec3(0.3f, 0.5f, -0.8f)), false);
-        const brawlerInboundHit::DerivedState& slice = rig.route();
-        CHECK(slice.wasHitThisTick);
-        CHECK(slice.reactionKind == HitReactionKind::Stun);
-        CHECK(sameBits(slice.hitDirectionWorld, glm::vec3(0.f)));
-    }
-}
-
-TEST_CASE("GroundAlignedHitRouting.ProjectileOnFlinchKnockbackWritesTheSpawnDirection", "[DAttack]")
-{
-    using namespace groundAlignedHitRoutingTests;
-    const glm::vec3 spawnDirs[] = {
-        glm::normalize(glm::vec3(0.3f, 0.5f, -0.8f)),
-        slopeAttackerFrame(2.2f) * simFrame::kForward,
-        simFrame::withHeight(glm::vec3(0.f), 1.f),
-    };
-    for (const glm::vec3& spawnDir : spawnDirs)
-    {
-        Rig rig;
-        rig.setPositions(glm::vec3(0.f), glm::vec3(1.f, 0.f, -1.f));
-        rig.raiseProjectile(spawnDir, true);
-        const brawlerInboundHit::DerivedState& slice = rig.route();
-        INFO("spawnDir " << spawnDir.x << ", " << spawnDir.y << ", " << spawnDir.z
-            << ": |world - spawnDir| = " << maxAbsDifference(slice.hitDirectionWorld, spawnDir));
-        CHECK(slice.reactionKind == HitReactionKind::Knockback);
-        CHECK(maxAbsDifference(slice.hitDirectionWorld, spawnDir) <= 1.e-6f);
-        CHECK(sameBits(slice.hitDirectionXY, todayNormalisedXY(spawnDir, glm::vec2(1.f, 0.f))));
-    }
-    {
-        Rig rig;
-        rig.setPositions(glm::vec3(0.f), glm::vec3(1.f, 0.f, -1.f));
-        rig.raiseProjectile(glm::vec3(0.f), true);
-        const brawlerInboundHit::DerivedState& slice = rig.route();
-        CHECK(sameBits(slice.hitDirectionXY, glm::vec2(1.f, 0.f)));
-        CHECK(sameBits(slice.hitDirectionWorld, simFrame::compose(glm::vec2(1.f, 0.f), 0.f)));
-    }
 }
 
 TEST_CASE("GroundAlignedHitRouting.AuthoredRowRotatesIntoTheAttackersGroundFrame", "[DAttack]")

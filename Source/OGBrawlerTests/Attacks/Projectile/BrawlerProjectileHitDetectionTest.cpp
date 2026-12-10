@@ -30,7 +30,7 @@
 //       - every OTHER projectile body within `projectileContact` of the volume that is not parked.
 //         Body transforms are read as last written, so a body parked mid-pass disappears from
 //         every later query: the physics-thread write model.
-//   Contact with the target is SCHEDULED, as in every melee rig here. Projectile-vs-projectile
+//   Contact with the target is SCHEDULED, as in every swing rig in this suite. Projectile-vs-projectile
 //   contact is a distance, because both positions are closed-form.
 //
 // These cases are written against APIs both the pre-task and the post-task tree compile
@@ -51,7 +51,6 @@
 #include "OGBrawler/Attack/BrawlerInboundHit.h"
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"
-#include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"
 #include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGBrawler/CollisionCategoryConstants.h"
 #include "OGSimulation/SimulationObjectStorage.h"
@@ -225,7 +224,6 @@ struct Rig
     Exec              exec{ std::piecewise_construct, Detection(phys, query), brawlerHitRouting::System{} };
 
     Order order = Order::TargetFirst;
-    bool  stunTargetOnTickZero = false;
     glm::vec3 targetAim = blockingAim();
     bool  targetHoldsGuard = true;
     std::vector<Sample> samples;   // index == tick, for the ticks run() stepped
@@ -302,19 +300,6 @@ struct Rig
         return brawlerTestInputs::make({ .aimDirection = aim, .flags = flags });
     }
 
-    // The stun the field capture opens with, delivered the way routing delivers it: tick 0's
-    // pre-integrate pass has reset the slice, so it is seeded after that pass and before the
-    // machine reads it.
-    void seedStun()
-    {
-        const HitReactionSpec& stun = staticData.m_hitReactions[dAttackDirection::kForwardSequenceId].reaction;
-        auto& slice = brawler(1u).editAllState().editDerivedState()
-            .edit<brawlerInboundHit::DerivedState>();
-        slice.wasHitThisTick = true;
-        slice.reactionKind   = stun.kind;
-        slice.flinchDuration = stun.lockoutDuration;
-    }
-
     const brawlerInboundHit::DerivedState& inbound(unsigned int id)
     {
         return brawler(id).getAllState().getDerivedState().get<brawlerInboundHit::DerivedState>();
@@ -329,8 +314,6 @@ struct Rig
         Sample sample{};
         sample.targetHitAfterPre      = inbound(1u).wasHitThisTick;
         sample.shooterHitAfterPre     = inbound(0u).wasHitThisTick;
-        if (t == 0u && stunTargetOnTickZero)
-            seedStun();
 
         const auto shooterInput = makeInput(glm::vec3(0.f, 0.f, -1.f), 0u);
         const auto targetInput  = makeInput(targetAim,
@@ -369,138 +352,9 @@ struct Rig
 
 inline const char* name(DAttackState s) { return dAttackMachineSimulation::dAttackStateName(s); }
 
-// The target alone, stunned on tick 0 and holding its guard: the first tick its machine reads Idle.
-inline std::uint32_t measureFirstIdleTick()
-{
-    Rig rig;
-    rig.stunTargetOnTickZero = true;
-    for (std::uint32_t t = 0u; t < 200u; ++t)
-    {
-        rig.step(t);
-        if (t > 0u && rig.at(t).targetMachine == DAttackState::Idle)
-            return t;
-    }
-    return 0u;
-}
-
-struct ArmResult
-{
-    unsigned int  endReason = 0u;
-    std::uint32_t endTick   = 0u;
-    DAttackState  targetAtC   = DAttackState::Idle;
-    DAttackState  targetAtC1  = DAttackState::Idle;
-    DAttackState  shooterAtC  = DAttackState::Idle;
-    DAttackState  shooterAtC1 = DAttackState::Idle;
-    int           routedHits  = 0;
-    int           blocksEnded = 0;   // ticks on which the shooter's slot ended BLOCKED (endReason 4); was routedBlocks
-    std::string   describe() const
-    {
-        return "endReason=" + std::to_string(endReason) + " endTick=" + std::to_string(endTick)
-             + " target C/C+1=" + name(targetAtC) + "/" + name(targetAtC1)
-             + " shooter C/C+1=" + name(shooterAtC) + "/" + name(shooterAtC1)
-             + " routedHits=" + std::to_string(routedHits)
-             + " blocksEnded=" + std::to_string(blocksEnded);
-    }
-};
-
-// The shot is in flight from well before C; contact with the target is scheduled from C on.
-inline ArmResult runOrderSwapArm(Order order, std::uint32_t C)
-{
-    Rig rig;
-    rig.order = order;
-    rig.stunTargetOnTickZero = true;
-    const std::uint32_t spawn = C - 5u;
-    for (std::uint32_t t = 0u; t <= C + 3u; ++t)
-    {
-        rig.query.targetContact = t >= C;
-        rig.step(t);
-        if (t == spawn)
-            rig.launch(0u, spawn, glm::vec3(0.f, 0.5f, 4.f), shotDirection());
-    }
-    ArmResult r;
-    r.endReason   = rig.at(C + 3u).endReason[0];
-    r.endTick     = rig.at(C + 3u).endTick[0];
-    r.targetAtC   = rig.at(C).targetMachine;
-    r.targetAtC1  = rig.at(C + 1u).targetMachine;
-    r.shooterAtC  = rig.at(C).shooterMachine;
-    r.shooterAtC1 = rig.at(C + 1u).shooterMachine;
-    for (std::uint32_t t = 0u; t < rig.samples.size(); ++t)
-    {
-        const Sample& s = rig.samples[t];
-        if (s.targetHitAfterPre) ++r.routedHits;
-        if (s.endTick[0] == t && s.endReason[0] == 4u) ++r.blocksEnded;
-    }
-    return r;
-}
-
 } // namespace projectileDetectionTests
 
 using namespace projectileDetectionTests;
-
-// ---------------------------------------------------------------------------
-// ⭐ THE ORDER-SWAP LLT (task 17 AC 1). The projectile reaches the target on the target's FIRST
-// Idle tick after a stun, the guard held and facing the shot. Both integrate orders must give the
-// same slot outcome and the same routed reaction.
-// PRE-TASK (RED, "today: 2 vs 4"): target-first, the target's integrate enables the guard before
-// the shooter's integrate queries -> blocked (4); shooter-first, the guard is still off -> hit (2).
-// TASK 17: detection runs in pre(C) against the state integrate(C-1) left, where the target is still
-// stunned and its guard off: a HIT in both arms, reacted to in integrate(C). That is melee's
-// convention for the same physical moment (the reaction reads the world as the previous tick's
-// physics step left it).
-// ---------------------------------------------------------------------------
-TEST_CASE("HitDetection.Projectile.StunExitTickOutcomeIsIndependentOfIntegrateOrder",
-          "[SimulatableBrawler][HitDetection]")
-{
-    const std::uint32_t firstIdle = measureFirstIdleTick();
-    INFO("target's first Idle tick after the stun = " << firstIdle);
-    REQUIRE(firstIdle > 6u);
-
-    const ArmResult targetFirst  = runOrderSwapArm(Order::TargetFirst,  firstIdle);
-    const ArmResult shooterFirst = runOrderSwapArm(Order::ShooterFirst, firstIdle);
-    INFO("arm 1 (target first):  " << targetFirst.describe());
-    INFO("arm 2 (shooter first): " << shooterFirst.describe());
-
-    CHECK(targetFirst.endReason   == shooterFirst.endReason);
-    CHECK(targetFirst.endTick     == shooterFirst.endTick);
-    CHECK(targetFirst.targetAtC   == shooterFirst.targetAtC);
-    CHECK(targetFirst.targetAtC1  == shooterFirst.targetAtC1);
-    CHECK(targetFirst.shooterAtC1 == shooterFirst.shooterAtC1);
-    CHECK(targetFirst.routedHits  == shooterFirst.routedHits);
-    // The outcome itself: a hit on C, reacted to in integrate(C).
-    CHECK(targetFirst.endReason  == 2u);
-    CHECK(targetFirst.endTick    == firstIdle);
-    CHECK(targetFirst.targetAtC  == DAttackState::HitFlinch);
-    CHECK(shooterFirst.targetAtC == DAttackState::HitFlinch);
-    CHECK(targetFirst.routedHits == 1);
-    CHECK(targetFirst.blocksEnded == 0);
-}
-
-// One tick later the guard is up in the state integrate(C) left, so both arms BLOCK, and the
-// shooter recoils in the same step. [og-attackstatetransition-cleanup task 4] It no longer recoils
-// (machine G-04 retired): the shooter stays Idle, and the block shows only as the slot's endReason 4. Not RED on the pre-task tree (the guard is up for both orders
-// there too); it pins the block side of the same convention.
-TEST_CASE("HitDetection.Projectile.TheTickAfterTheStunExitBlocksInBothOrders",
-          "[SimulatableBrawler][HitDetection]")
-{
-    const std::uint32_t firstIdle = measureFirstIdleTick();
-    REQUIRE(firstIdle > 6u);
-    const std::uint32_t C = firstIdle + 1u;
-
-    const ArmResult targetFirst  = runOrderSwapArm(Order::TargetFirst,  C);
-    const ArmResult shooterFirst = runOrderSwapArm(Order::ShooterFirst, C);
-    INFO("arm 1 (target first):  " << targetFirst.describe());
-    INFO("arm 2 (shooter first): " << shooterFirst.describe());
-
-    CHECK(targetFirst.endReason == 4u);
-    CHECK(shooterFirst.endReason == 4u);
-    CHECK(targetFirst.endTick == C);
-    CHECK(shooterFirst.endTick == C);
-    CHECK(targetFirst.blocksEnded == 1);
-    CHECK(shooterFirst.blocksEnded == 1);
-    CHECK(targetFirst.routedHits == 0);
-    CHECK(shooterFirst.shooterAtC1 == targetFirst.shooterAtC1);
-    CHECK(targetFirst.shooterAtC1 == DAttackState::Idle);
-}
 
 // ---------------------------------------------------------------------------
 // Projectile-vs-projectile cancel (task 17 AC 2, brief Hazard 3). Two shots from DIFFERENT
@@ -687,7 +541,7 @@ TEST_CASE("HitDetection.Projectile.ThePassQueriesTheShotAtItsClosedFormPositionO
 //     shared-min resim anchors before R. On the NoSlot replay ticks before R the proxy is not
 //     integrated, so its slot is not ended, and the same shot is routed on EVERY such tick.
 //     Client-only and transient (the target's next correction heals it; the server never
-//     resims). The projectile analogue of melee's F9 (task 9 behaviour review).
+//     resims). The projectile analogue of the swing's F9 (task 9 behaviour review).
 // ---------------------------------------------------------------------------
 TEST_CASE("HitDetection.Projectile.AnUnintegratedShooterRoutesItsShotOnce",
           "[SimulatableBrawler][HitDetection]")

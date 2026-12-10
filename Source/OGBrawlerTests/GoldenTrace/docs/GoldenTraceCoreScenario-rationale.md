@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
+<!-- lint-external-ref: guardHeldTicks -- RENAMED by og-brawler-feature-separation task A24b to frozenTicks; named in the rename note. It must NOT resolve -->
 # GoldenTraceCoreScenario — rationale
 
 Source: `GoldenTraceCoreScenario.h`. This file has no guards document: nothing in the header needs a `⛔` tag.
@@ -21,7 +22,8 @@ pins the features a later task leaves in the core while the attack features move
 ## 2. The events, as recorded
 
 From the event log of the recorded run (`[ReferenceScene.events] scene=core`): `floorWalkTicks=90`,
-`rampTicks=52`, `plateauTicks=29`, `guardHeldTicks=101`, `deaths=1` (B, tick 272, below the kill plane),
+`rampTicks=52`, `plateauTicks=29`, `frozenTicks=101` (`guardHeldTicks` until A24b; the scene has no attack, so every
+frozen tick is a held guard's), `deaths=1` (B, tick 272, below the kill plane),
 `respawns=1` (B, tick 392: 120 ticks later, `respawnDelayTicks`, at `kRespawnB`). Every attack count is 0:
 `attackButtonTicks`, `actionIdTicks`, `heldProjectilePressTicks`, `swingStarts`, `hadoukenLaunches`.
 

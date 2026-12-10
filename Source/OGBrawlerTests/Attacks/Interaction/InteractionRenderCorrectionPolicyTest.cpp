@@ -3,7 +3,7 @@
 
 #include "catch_amalgamated.hpp"
 
-#include "BrawlerSimulationMocks.h"
+#include "../../BrawlerSimulationMocks.h"
 #include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGBrawler/Guard/DAttackGuardSimulation.h"
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"

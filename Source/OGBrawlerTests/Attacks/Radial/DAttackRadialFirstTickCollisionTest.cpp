@@ -87,7 +87,7 @@ static constexpr float kDt = 1.f / 60.f;
 static constexpr std::uint32_t kTargetRootBody = 42u;
 
 // The radial sub-simulation's query volume, so the scripted overlap report reaches the
-// radial sub-sim and NOT the guard/projectile/movement sub-sims that also run this tick.
+// radial sub-sim and NOT the guard, movement or other-attack sub-sims that also run this tick.
 static constexpr std::uint32_t kRadialVolume = 7u;
 
 // [og-netcode-v2-field-defects task 27] The detector's resolver: the only character this rig

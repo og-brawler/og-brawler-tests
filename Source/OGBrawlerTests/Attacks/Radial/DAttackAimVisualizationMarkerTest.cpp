@@ -5,6 +5,7 @@
 
 #include "OGBrawler/Attacks/Radial/DAttackAimVisualization.h"
 #include "OGBrawler/Attack/AttackId.h"
+#include "OGBrawler/Attacks/Radial/RadialAttackIds.h"
 #include "OGBrawler/Attacks/Radial/DAttackVisualizationUtils.h"
 #include "OGSimulation/SimulationFrame.h"
 
@@ -103,7 +104,7 @@ Recording visualizeAim(const glm::vec3& aimDirection)
 	dAttackRadialSimulation::State simState;
 	dAttackRadialSimulation::DerivedState derived;
 	dAttackRadialSimulation::InitialConditions ic;
-	ic.activeAttackSequence = kHadoukenSequenceSentinel;
+	ic.activeAttackSequence = brawlerRadial::kOtherAttackStarted;
 	simState.bodyState.position = kRoot;
 	simState.bodyState.rotation = glm::quat(1.f, 0.f, 0.f, 0.f);
 

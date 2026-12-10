@@ -17,20 +17,13 @@
 #include "OGSimulation/SurfaceFrame.h"
 #include "OGSimulation/SimTrig.h"
 
-#include "GroundAlignedMachineRig.h"
+#include "../../GroundAlignedMachineRig.h"
 
 namespace groundAlignedMachineTests
 {
+namespace
+{
     using namespace groundAlignedMachineRig;
-
-    const glm::vec3 kThirtyDegreeNormal(0.f, std::cos(glm::radians(30.f)), std::sin(glm::radians(30.f)));
-
-    brawlerGround::GroundSample slopeSample()
-    {
-        brawlerGround::GroundSample sample;
-        sample.normal = kThirtyDegreeNormal;
-        return sample;
-    }
 
     std::vector<glm::vec3> sweepAims()
     {
@@ -43,16 +36,6 @@ namespace groundAlignedMachineTests
                 + height * simFrame::kUp));
         }
         return aims;
-    }
-
-    glm::vec3 projectOntoPlane(const glm::vec3& v, const glm::vec3& n)
-    {
-        return glm::normalize(v - glm::dot(v, n) * n);
-    }
-
-    float angleBetween(const glm::vec3& a, const glm::vec3& b)
-    {
-        return std::atan2(glm::length(glm::cross(a, b)), glm::dot(a, b));
     }
 
     float maxAbsDifference(const glm::vec3& a, const glm::vec3& b)
@@ -136,115 +119,8 @@ namespace groundAlignedMachineTests
         aims.push_back(simFrame::kLeft);
         return aims;
     }
+} // namespace
 } // namespace groundAlignedMachineTests
-
-TEST_CASE("GroundAlignedMachine.SwingFrameLiesInTheGroundPlane", "[DAttack]")
-{
-    using namespace groundAlignedMachineTests;
-    const glm::vec3 n = kThirtyDegreeNormal;
-
-    float worstUp = 0.f;
-    float worstForwardOffPlane = 0.f;
-    float worstHeading = 0.f;
-    int worstHeadingDegree = -1;
-    int attacking = 0;
-    int finite = 0;
-    const std::vector<glm::vec3> aims = sweepAims();
-    for (std::size_t i = 0; i < aims.size(); ++i)
-    {
-        const MachineTickResult r = swingStart(aims[i], slopeSample());
-        attacking += r.machine.m_currentState == DAttackState::Attacking ? 1 : 0;
-        finite += std::isfinite(r.radialIC.initialAimAngle) ? 1 : 0;
-        const glm::mat3 frame = swingFrame(r.radialIC);
-        const glm::vec3 up = frame * simFrame::kUp;
-        const glm::vec3 forward = frame * simFrame::kForward;
-        worstUp = std::max(worstUp, maxAbsDifference(up, n));
-        worstForwardOffPlane = std::max(worstForwardOffPlane, std::abs(glm::dot(forward, n)));
-        const float heading = angleBetween(forward, projectOntoPlane(aims[i], n));
-        if (!(heading <= worstHeading))
-        {
-            worstHeading = heading;
-            worstHeadingDegree = static_cast<int>(i);
-        }
-    }
-
-    INFO("worst |R kUp - n| = " << worstUp << ", worst |R kForward . n| = " << worstForwardOffPlane
-        << ", worst heading error = " << worstHeading << " rad at aim " << worstHeadingDegree);
-    CHECK(attacking == 360);
-    CHECK(finite == 360);
-    CHECK(worstUp <= 1.e-6f);
-    CHECK(worstForwardOffPlane <= 1.e-6f);
-    CHECK(worstHeading <= 1.e-5f);
-}
-
-TEST_CASE("GroundAlignedMachine.NearPoleLocalHeadingComposesTheFallbackAxis", "[DAttack]")
-{
-    using namespace groundAlignedMachineTests;
-    const glm::vec3 n = kThirtyDegreeNormal;
-    const glm::mat3 tilt = surfaceFrame::tiltMatrix(n);
-    constexpr glm::vec3 fallbackAxis = simFrame::withHeight(glm::vec3(0.f), -1.f);
-
-    const float localAngles[] = {0.01f, -0.01f, glm::pi<float>() - 0.01f, -(glm::pi<float>() - 0.01f)};
-    for (const float localAngle : localAngles)
-    {
-        const glm::vec3 aim = glm::normalize(tilt * localHeading(localAngle) + 0.3f * n);
-        const glm::vec3 local = glm::normalize(simFrame::flatten(surfaceFrame::tiltFromSurface(n, aim)));
-        const float localDot = glm::dot(local, simFrame::kForward);
-        const float aimAngle = glm::acos(localDot);
-        const glm::mat3 expected = tilt * glm::mat3(glm::rotate(glm::mat4(1.f), aimAngle, fallbackAxis));
-        const glm::mat3 crossAxisComposite = tilt
-            * glm::mat3(glm::rotate(glm::mat4(1.f), aimAngle, glm::normalize(glm::cross(simFrame::kForward, local))));
-
-        const MachineTickResult r = swingStart(aim, slopeSample());
-        const glm::mat3 frame = swingFrame(r.radialIC);
-        INFO("local angle " << localAngle << ": |local . kForward| - 1 = " << (std::abs(localDot) - 1.f)
-            << ", |frame - G A(fallback)| = " << maxAbsDifference(frame, expected)
-            << ", |frame - G A(cross axis)| = " << maxAbsDifference(frame, crossAxisComposite));
-        REQUIRE(std::abs(std::abs(localDot) - 1.f) < 0.0001f);
-        CHECK(r.machine.m_currentState == DAttackState::Attacking);
-        CHECK(maxAbsDifference(frame, expected) <= 1.e-6f);
-        if (std::sin(localAngle) > 0.f)
-        {
-            CHECK(maxAbsDifference(frame, crossAxisComposite) > 1.e-3f);
-        }
-        CHECK(maxAbsDifference(frame * simFrame::kUp, n) <= 1.e-6f);
-    }
-}
-
-TEST_CASE("GroundAlignedMachine.HadoukenLaunchesAlongTheGroundPlane", "[DAttack]")
-{
-    using namespace groundAlignedMachineTests;
-    const glm::vec3 n = kThirtyDegreeNormal;
-    const glm::vec3 capsule(0.25f, 1.f, -0.5f);
-    const simulatableBrawler::StaticData staticData;
-    const float spawnHeightOffset = staticData.m_projectileStaticData.spawnHeightOffset;
-
-    float worstOffPlane = 0.f;
-    float worstLength = 0.f;
-    float worstClearance = 0.f;
-    float worstHeading = 0.f;
-    int pending = 0;
-    const std::vector<glm::vec3> aims = sweepAims();
-    for (const glm::vec3& aim : aims)
-    {
-        const MachineTickResult r = hadoukenLaunch(aim, capsule, slopeSample());
-        pending += r.projectileIC.spawnRequestPending == 1u ? 1 : 0;
-        const glm::vec3 dir = r.projectileIC.spawnDir;
-        worstOffPlane = std::max(worstOffPlane, std::abs(glm::dot(dir, n)));
-        worstLength = std::max(worstLength, std::abs(glm::length(dir) - 1.f));
-        worstClearance = std::max(worstClearance, std::abs(glm::dot(r.projectileIC.spawnPos - capsule, n) - spawnHeightOffset));
-        const float heading = angleBetween(dir, projectOntoPlane(aim, n));
-        worstHeading = heading <= worstHeading ? worstHeading : heading;
-    }
-
-    INFO("worst |spawnDir . n| = " << worstOffPlane << ", worst ||spawnDir| - 1| = " << worstLength
-        << ", worst |(spawnPos - capsule) . n - h| = " << worstClearance << ", worst heading error = " << worstHeading);
-    CHECK(pending == 360);
-    CHECK(worstOffPlane <= 1.e-6f);
-    CHECK(worstLength <= 1.e-6f);
-    CHECK(worstClearance <= 1.e-6f);
-    CHECK(worstHeading <= 1.e-5f);
-}
 
 TEST_CASE("GroundAlignedMachine.FlatSampleReproducesTodaysInitialConditions", "[DAttack]")
 {

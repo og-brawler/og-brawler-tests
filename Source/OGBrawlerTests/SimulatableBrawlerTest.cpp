@@ -1082,7 +1082,7 @@ TEST_CASE("DAttack.SimulatableBrawler.AgreeingAnchorKeepsPushOut",
 // not while the attacker's per-swing ledger (derived, never restored) still held the target, i.e.
 // whenever the correction landed mid-swing. That case is what this rig models (no routing runs
 // here; the slice is delivered by hand). Task 27 put the ledger on the wire, and the end-to-end
-// pin is BrawlerHitDetectionBehaviourTest.cpp, `...BodyHitTickFlinchesTheTarget`, section
+// pin is RadialHitDetectionBehaviourTest.cpp, `...BodyHitTickFlinchesTheTarget`, section
 // "frontier mid-swing", now HitFlinch on the replay.
 TEST_CASE("DAttack.SimulatableBrawler.ReplayAnchoredOnHitTickConvergesInOneCorrection",
           "[DAttack][SimulatableBrawler][MovementResim]")

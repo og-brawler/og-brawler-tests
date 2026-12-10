@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
+<!-- lint-external-ref: guardHeldTicks -- RENAMED by og-brawler-feature-separation task A24b to frozenTicks; named in the rename note. It must NOT resolve -->
 # GoldenTraceReferenceScene — rationale
 
 Source: `GoldenTraceReferenceScene.h`. This file has no guards document: nothing in the header needs a `⛔`
@@ -47,7 +48,7 @@ transitions. The counts:
 |---|---|
 | `attackButtonTicks`, `actionIdTicks`, `heldProjectilePressTicks`, `swingPressTicks` | per character tick: a button is down; the matcher fired; `wantsHeldProjectile`; a button is down and `wantsProjectile` is false (a press that can start a swing) |
 | `floorWalkTicks`, `rampTicks`, `plateauTicks` | supported, and moving over the floor off the ramp's footprint, or on the ramp's or the plateau's footprint (`kRampFoot`, `kRampTop`, `kStepEdge`, `kRampHalfExtents`) |
-| `guardHeldTicks` | the movement flags carry `kFlagFrozen` (a held guard) |
+| `frozenTicks` | the movement flags carry `kFlagFrozen`: a held guard roots the character, or the machine is in a stun (`HitFlinch` with a Stun reaction) or in `GuardFlinch` (`brawlerCharacter::directiveOf`). It was `guardHeldTicks` until og-brawler-feature-separation task A24b renamed it, because it counts every freeze, not only a held guard |
 | `deaths`, `respawns` | `brawlerRingout::kFlagDead` rises or falls |
 | `swingStarts[seq]` | the machine enters `Attacking` with a real sequence |
 | `followUpChains`, `dualPressRestarts`, `dualPressQueues` | an `Attacking` sequence changes to 2 or 3; changes to 4 on a dual press; the queue becomes 4 |
@@ -57,7 +58,7 @@ transitions. The counts:
 | `projectileSpawns`, `mostProjectilesAlive` | a slot's `spawnTick` is this tick; the most live slots over both characters on one tick |
 | `projectileCancels`, `cancelledPairs` | a slot ends `CancelledByProjectile`; two characters' slots do so on one tick |
 | `hadoukensRightAfterASwing` | a launch at most two ticks after the same character's real swing returned to `Idle` |
-| `heldProjectilePressesDeferringAFollowUp` | during a real swing past 0.3 s with nothing queued, a single-button press with `wantsProjectile` whose classified direction has a follow-up, and nothing was queued |
+| `heldProjectilePressesDeferringAFollowUp` | during a real swing past 0.3 s with nothing queued, a single-button press with `wantsHeldProjectile` whose classified direction has a follow-up, and nothing was queued |
 | `sameTickSwingAndProjectileHits` | one target takes a melee hit and a projectile hit on one tick |
 | `projectileHitsOnAFlinchingTarget`, `projectileHitsTakingTheOnFlinchRow` | a projectile hit on a target in `HitFlinch` before the step; and the target's inbound reaction that tick is `m_projectileHitOnFlinchReaction`'s kind, which differs from `m_projectileHitReaction`'s |
 

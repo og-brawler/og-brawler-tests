@@ -3967,9 +3967,11 @@ TEST_CASE("BrawlerMovement.WallContactStillKillsIntoWallComponent", "[BrawlerMov
 // inbound slice together, which is exactly the pair the routing pass and the machine veto produce.
 //
 // ⛔ WHAT THIS FILE MEASURES AND WHAT IT DOES NOT. The lockout's LENGTH and its retrigger are
-// the machine's, and they are pinned in `IntegrateThreeAttackSelectionTest.cpp` where the machine
-// actually runs; the reaction TABLE and the resolved dwell are the routing system's, pinned in
-// `BrawlerHitRoutingTest.cpp`. Everything below is about what the BODY does while the machine
+// the machine's, and they are pinned in `IntegrateThreeAttackSelectionTest.cpp` and
+// `RadialIntegrateThreeAttackSelectionTest.cpp` where the machine actually runs; the reaction TABLE
+// and the resolved dwell are the routing system's, pinned in `BrawlerHitRoutingTest.cpp` (the dwell)
+// and in `RadialHitRoutingTest.cpp` and `ProjectileHitRoutingTest.cpp` (each attack's rows).
+// Everything below is about what the BODY does while the machine
 // holds it, which is this file's subject and the one the rig can drive without a second sub-sim.
 // ===========================================================================
 

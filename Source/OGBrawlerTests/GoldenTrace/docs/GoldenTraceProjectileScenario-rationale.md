@@ -23,8 +23,13 @@ teleports.
 ## 2. Why three alive needs both characters
 
 A Hadouken commits its character for `kHadoukenCommitmentSeconds` (0.74167 s, 45 ticks at 60 Hz) and a
-projectile lives 0.875 s (52 ticks). A second launch is possible only after the commitment, so one character has at
-most two projectiles alive at once. The scene's three are A's two and B's one.
+projectile lives 0.875 s (52 ticks). A second launch is possible only after the commitment, or after a hit ends it
+early: the machine leaves `Attacking` for `HitFlinch`, and the character can launch again when the flinch ends. The
+shortest flinch the shipped reaction rows give is a knockback's dwell, `knockbackSpeed / launchDecel` with
+`launchDecel` 40: 0.5 s (30 ticks) for a side swing's row, and 0.44725 s (about 27 ticks) for the projectile's
+on-flinch row, which only a character already flinching takes. So a relaunch takes about 30 ticks or more, two of them
+outlast a projectile's life, and one character has at most two projectiles alive at once. The scene's three are A's
+two and B's one.
 
 ## 3. The events, as recorded
 

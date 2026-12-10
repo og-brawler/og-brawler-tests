@@ -1,0 +1,1248 @@
+// SPDX-License-Identifier: BUSL-1.1
+#if WITH_LOW_LEVEL_TESTS
+
+// ============================================================================
+// THE HIT-ROUTING SYSTEM IS THE SINGLE RESOLVER  [movement-sim task 27]
+//
+// SUBJECT: `brawlerHitRouting::System::preIntegrate` (postIntegrate until og-netcode-v2-field-
+// defects task 20 moved the pass into the consuming tick) -- specifically the part task 27 added. The
+// routing pass already turned a radial overlap (or the other attack's impact) into
+// `wasHitThisTick` on the struck character's off-wire slice; it now turns it into the WHOLE
+// reaction: kind, speed, direction and the lockout dwell.
+//
+// ⭐⭐ WHY HERE AND NOWHERE ELSE, and it is an ownership argument rather than a convenience.
+// The dwell for a knockback is `max(lockoutDuration, knockbackSpeed / launchDecel)`. The machine
+// cannot compute it -- `launchDecel` lives in `brawlerMovementSimulation::StaticData`, which the
+// machine's `IntegrationUtils` does not receive, and task 16 turns such literals into ONE-TIME
+// cvar reads, so a typed constant beside `kHitFlinchDuration` would be right on the day it shipped
+// and silently wrong the day a cvar moved. The movement sim cannot compute it either: it never
+// sees the attack table. The routing system is the ONE actor that already holds both, because
+// the routing pass (`preIntegrate` since og-netcode-v2-field-defects task 20) receives the
+// composite `simulatableBrawler::StaticData`. Resolving it here means
+// NEITHER sub-simulation learns the other's constants.
+//
+// ⛔ THESE CASES DRIVE THE SYSTEM, NOT A COPY OF ITS ARITHMETIC. `resolveHitReaction` is a
+// private static; every expectation below is built from the SHIPPED `HitReactionSpec` rows and the
+// SHIPPED `launchDecel`, read off the same `simulatableBrawler::StaticData` the system is handed,
+// so a retune moves both sides together and a case never asserts its own copy of a constant.
+//
+// TAGS: `[SimulatableBrawler]` is deliberate and it is NOT decoration -- it is the tag `[@og]`
+// already whitelists (`OgTagAliases.cpp`), so these cases move the suite count because they are
+// new cases and not because the filter was widened to admit them.
+// ============================================================================
+
+#include <memory>
+#include <vector>
+
+#include "catch_amalgamated.hpp"
+
+#include "OGBrawler/Attacks/Radial/RadialHitDetectionSystem.h"
+#include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
+#include "OGBrawler/SimulatableBrawler.h"
+#include "OGBrawler/SimulatableBrawlerTypes.h"
+#include "../../BrawlerTestInputs.h"
+#include "OGBrawler/Attack/HitReaction.h"
+#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"
+#include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
+#include "OGBrawler/Attacks/Radial/DAttackRadialSequence.h"
+#include "OGBrawler/Movement/BrawlerMovementSimulation.h"
+#include "OGBrawler/InputSequence/InputSequence.h"
+#include "OGBrawler/CollisionCategoryConstants.h"
+#include "OGSimulation/SimulationObjectStorage.h"
+#include "OGSimulation/StorageView.h"
+#include "OGSimulation/SimulationTimeContext.h"
+#include "OGSimulation/PhysicsBodyAdapter.h"
+#include "OGSimulation/SpatialQueryAdapter.h"
+#include "OGSimulation/PhysicsBodyState.h"
+#include "OGSimulation/QueryGeometry.h"
+#include "OGSimulation/SpatialQueryResult.h"
+#include "OGSimulation/SimulationFrame.h"
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <string>
+
+#include "glm/geometric.hpp"
+
+namespace hitRoutingTests
+{
+namespace
+{
+
+constexpr float kDt = 1.f / 60.f;
+
+// Two registered characters, the routing system, and the two handles a case needs to pose a hit:
+// the attacker's radial DerivedState (where `hitsThisTick[]` lives) and the target's inbound slice.
+//
+// ⚠ THE STORAGE IS THE PRODUCTION ONE. `brawlerHitRouting::System` takes a
+// `StorageView<SimulatableBrawler>` and sorts its own snapshot by ascending id (D4), so a rig that
+// handed it a hand-built vector would be testing a different walk order from the one that ships.
+struct FRoutingRig
+{
+    simulatableBrawler::StaticData staticData;
+    SimulationObjectStorage<SimulatableBrawler> storage;
+    brawlerHitRouting::System system;
+
+    FRoutingRig()
+    {
+        storage.add<SimulatableBrawler>(0u, SimulatableBrawler(staticData));
+        storage.add<SimulatableBrawler>(1u, SimulatableBrawler(staticData));
+        brawler(0u).setCharacterBindings({ BodyId{ 10u } });
+        brawler(1u).setCharacterBindings({ BodyId{ 11u } });
+        system.onCharacterRegistered(0u, view(), staticData);
+        system.onCharacterRegistered(1u, view(), staticData);
+    }
+
+    // The production projection, not a hand-built view: `StorageView`'s constructor is private
+    // and `projectTo` is the only mint, which is exactly the property that makes this rig hand the
+    // system the same object the executor does.
+    StorageView<SimulatableBrawler> view()
+    { return storage.projectTo<SimulatableList<SimulatableBrawler>>(); }
+
+    SimulatableBrawler& brawler(unsigned int id) { return storage.get<SimulatableBrawler>(id); }
+
+    BodyId rootBodyId(unsigned int id) { return brawler(id).getCharacterBindings().capsuleBodyId; }
+
+    void setPosition(unsigned int id, glm::vec3 p)
+    {
+        brawler(id).editAllState().editState()
+            .edit<brawlerMovementSimulation::State>().bodyState.position = p;
+    }
+
+    // The attacker's wire sequence id -- the thing the resolver indexes the reaction table with.
+    void setSequence(unsigned int id, unsigned int sequenceId)
+    {
+        brawler(id).editAllState().editState()
+            .edit<dAttackRadialSimulation::State>().currenSequenceId = sequenceId;
+    }
+
+    // The attacker's wire aim, as `setRadialSimulationInitialConditions` writes it: an angle from
+    // +X about an axis that is +Z or -Z. This is the ONLY aim on the wire, and it is the resolver's
+    // fallback when the two body positions coincide exactly.
+    void setAim(unsigned int id, float angleRadians, float axisZ)
+    {
+        auto& ic = brawler(id).editAllState().editState()
+            .edit<dAttackRadialSimulation::InitialConditions>();
+        ic.initialAimAngle = angleRadians;
+        ic.initialAimRotationAxis = glm::vec3(-0.f, -axisZ, 0.f);
+    }
+
+    // Raise a radial DAMAGING hit from `attackerId` onto `targetId`, the way
+    // `brawlerHitDetection::detectRadialHits` does (the radial's `collisionCheck` until
+    // og-netcode-v2-field-defects task 9 moved detection into a system).
+    //
+    // ⭐ [movement-sim task 83] The default tangent is the ZERO VECTOR.
+    // [og-netcode-v2-field-defects task 27] The detector registers a hit in `hitsThisTick`
+    // only, with the struck character's peer-stable id; the attacker's own integrate records
+    // that id in the synced `State::hitTargets` ledger on the next integrate. Routing reads
+    // neither the ledger nor the id, so this rig poses the signal alone (until task 27 it also
+    // pushed the same hit into the derived per-SWING ledger, which no longer exists).
+    // The zero tangent is not laziness either: it is the DEGENERATE case, and it is what
+    // keeps the two pre-task-83 direction cases below meaningful. They assert the
+    // away-from-attacker rule, which is now the FALLBACK rather than the primary rule, and
+    // a zero tangent is exactly the input that selects it.
+    void raiseRadialHit(unsigned int attackerId, unsigned int targetId,
+                        glm::vec3 swingTangent = glm::vec3(0.f))
+    {
+        dAttackRadialSimulation::DAttackHit hit{};
+        hit.position = glm::vec3(0.f);
+        hit.hitRootBodyId = rootBodyId(targetId);
+        hit.swingTangent = swingTangent;
+        hit.targetId = static_cast<SimCharacterId>(targetId);
+        auto& derived = brawler(attackerId).editAllState().editDerivedState()
+            .edit<dAttackRadialSimulation::DerivedState>();
+        derived.editHitsThisTick().push_back(hit);
+    }
+
+    void clearRadialHits(unsigned int attackerId)
+    {
+        auto& derived = brawler(attackerId).editAllState().editDerivedState()
+            .edit<dAttackRadialSimulation::DerivedState>();
+        derived.editHitsThisTick().clear();
+    }
+
+    // [og-netcode-v2-field-defects task 20] The routing pass is preIntegrate of the step whose
+    // integrate reads the slice. The tick is incidental to every branch since task 17.
+    void route(std::uint32_t tick)
+    {
+        reportPosedHits();
+        system.preIntegrate(SimulationTimeStep(tick, false, false, false, kDt),
+                            view(), staticData);
+    }
+
+    // The same pass for an explicit step (a Skip, a Stall, a resim step).
+    void routeStep(const SimulationTimeStep& step)
+    {
+        reportPosedHits();
+        system.preIntegrate(step, view(), staticData);
+    }
+
+    // [og-brawler-feature-separation A12b] Routing applies only the hits the attacks REPORTED. In
+    // production each attack's detection system reports them in its preIntegrate, after its
+    // detection; this rig poses the detections by hand, so it reports them by hand before routing.
+    void reportPosedHits()
+    {
+        const auto sorted = view().sortedById<SimulatableBrawler>();
+        const brawlerAttack::HitTargets targets(sorted);
+        for (const auto& [id, attacker] : sorted)
+            brawlerRadial::reportHits(*attacker, targets, staticData,
+                attacker->editAllState().editDerivedState().edit<brawlerAttack::ReportedHits>());
+    }
+
+    const brawlerInboundHit::DerivedState& inbound(unsigned int id)
+    {
+        return brawler(id).getAllState().getDerivedState()
+            .get<brawlerInboundHit::DerivedState>();
+    }
+
+    float launchDecel() const { return staticData.m_movementStaticData.launchDecel; }
+};
+
+
+// ===========================================================================
+// [movement-sim task 83] THE END-TO-END HARNESS -- A REAL SWING, THE REAL ROUTING PASS, AND
+// THE TARGET'S OWN MACHINE AND MOVEMENT SUB-SIMULATIONS.
+//
+// ⭐⭐ WHY IT HAD TO BE BUILT, and it is the lesson this task exists to record. The rig above
+// POSES a hit: it writes one entry into the attacker's radial DerivedState and routes one
+// tick. Task 27's LLTs did the same, and the defect the user found at PIE is a property of
+// how long that entry LIVES -- which a rig that supplies it by hand cannot have an opinion
+// about. The rig's FIDELITY, not the assertion, bounded what the suite could catch. So this
+// harness supplies nothing: the real hit detection system registers the attacker's hit
+// (task 9; it was the attacker's own collisionCheck), the
+// attacker's own integrate decides when the swing ends, and the routing pass is asked the
+// same question on every one of those ticks.
+//
+// ⚠ AND HERE IS WHAT *THIS* RIG CANNOT SEE, said out loud for the same reason:
+//   * ONE ATTACKER AND ONE TARGET. Nothing here exercises the <= 4 distinct targets cap, the
+//     deterministic attacker walk order (D4), or two attackers hitting one target on the
+//     same tick.
+//   * NO ROLLBACK. Every tick is a fresh forward tick. The replay-dedup hazard (design
+//     section 4) -- the per-swing ledger was derived, was not restored on a resim, and a replay
+//     anchored before the hit tick registered nothing -- is INVISIBLE here. It was closed by
+//     og-netcode-v2-field-defects task 27 (the ledger is synced) and is pinned in
+//     RadialHitDetectionBehaviourTest.cpp and BrawlerHitDedupPinsTest.cpp, not here.
+//   * THE WEAPON NEVER ROTATES. The physics mock returns the identity for every body, so the
+//     swing's segment never advances. That is what makes the hit tick a fixture choice
+//     instead of a geometry, and it means this harness cannot say anything about a hit that
+//     lands as the swing passes from one segment to the next.
+//   * THE ATTACKER'S POSITION IS FROZEN and the target's overlap position is scripted, so a
+//     direction re-resolved from MOVING positions -- the third side effect of the defect --
+//     shows up here only as the hit count, never as a curve.
+// ===========================================================================
+
+namespace endToEnd
+{
+
+constexpr std::uint32_t kAttackerRoot    = 20u;
+constexpr std::uint32_t kTargetRoot      = 21u;
+constexpr std::uint32_t kRadialVolume    = 7u;
+constexpr std::uint32_t kMovementVolume  = 91u;
+
+// The capsule half height the production movement StaticData is authored against. Seating the
+// target at halfHeight + rideHeight is the steady state: the vertical channel is then
+// identically zero and the whole of the target's velocity is the knockback.
+constexpr float kCapsuleHalfHeight = 0.96f;
+
+// The attacker's weapon sits at the origin for the whole run (see the mock), so a target 150 cm
+// out along +X is inside the production annulus (inner 90, outer 300) and exactly on the swing
+// plane. 0.30 s into the swing is 18 ticks; the design's arithmetic is quoted against it.
+constexpr float        kTargetDistance = 1.5f;
+constexpr std::uint32_t kHitTick       = 18u;
+
+// ⛔⛔ [movement-sim task 86] WHY THE RIG SCHEDULES THE OVERLAP AT ALL, and it is a real
+// limitation of this fixture rather than a convenience.
+//
+// The radial's own damaging gate reads the WEAPON'S DIRECTION off the body transform
+// (`detectRadialHits` -> `getAttackSegment(currentDirection)`), NOT `attackTimer`. This rig's
+// `SwingPhysicsAdapter::getBodyTransform` returns the IDENTITY on every tick, so the weapon
+// never rotates and that gate is constant for a whole swing -- it cannot express a wind-up.
+// `weaponOverlapsTarget` is the stand-in: it opens the query `windUpTicks` after a swing
+// STARTS, which is where the weapon would have reached the target.
+//
+// ⚠ `kHitTick` IS THAT WIND-UP, and it is the rig's ONE authored number about the swing:
+// sequences 0, 1 and 4 all open their Damaging keyframe at 0.30 s, which is 18 ticks at
+// 60 Hz. ⛔ It is the offset from a swing's START, not an absolute tick -- a case that starts
+// a SECOND swing gets the same 18 ticks of wind-up measured from that swing's own first tick.
+// ⛔ Do NOT read it as a measured quantity: the fixture cannot measure it, which is exactly
+// why it is spelled once, here, next to the reason.
+
+struct SwingPhysicsAdapter
+{
+    glm::mat4 getBodyTransform(BodyId) const              { return glm::mat4(1.f); }
+    void setBodyTransform(BodyId, const glm::mat4&)       {}
+    void setBodyLinearVelocity(BodyId, const glm::vec3&)  {}
+    void addBodyTorque(BodyId, const glm::vec3&)          {}
+    void setBodyAngularVelocity(BodyId, const glm::vec3&) {}
+    void addBodyAcceleration(BodyId, const glm::vec3&)    {}
+    void addBodyVelocityChange(BodyId, const glm::vec3&)  {}
+    glm::vec3 getBodyInertiaTensor(BodyId) const          { return glm::vec3(1.f); }
+    PhysicsBodyState captureBodyState(BodyId) const       { return PhysicsBodyState{}; }
+};
+
+static_assert(PhysicsBodyAdapter<SwingPhysicsAdapter>);
+
+// ⛔ TWO GATES, NOT ONE. Ten sub-simulation instances reach this adapter per tick (five each on
+// two characters). The overlap report must reach the ATTACKER's radial volume and nothing else
+// -- the target's guard volume would otherwise see the same report -- and the ground sweep must
+// reach the TARGET's movement volume and nothing else.
+struct SwingQueryAdapter
+{
+    SpatialQueryReport radialReport;
+    bool               weaponOverlapsTarget = false;
+    SweepHit           ground;
+
+
+    SpatialQueryReport overlap(const std::vector<QueryVolumeId>& volumeIds) const
+    {
+        const bool attackerRadial =
+            std::find(volumeIds.begin(), volumeIds.end(), QueryVolumeId{ kRadialVolume })
+                != volumeIds.end();
+        if (attackerRadial)
+            return weaponOverlapsTarget ? radialReport : SpatialQueryReport{};
+
+        return SpatialQueryReport{};
+    }
+
+    SweepHit sweep(QueryVolumeId volumeId, const glm::mat4&, const glm::vec3&) const
+    {
+        return volumeId == QueryVolumeId{ kMovementVolume } ? ground : SweepHit{};
+    }
+
+    void setVolumeParentTransform(QueryVolumeId, const glm::mat4&) {}
+    void enableShape(ShapeId)  {}
+    void disableShape(ShapeId) {}
+};
+
+static_assert(SpatialQueryAdapter<SwingQueryAdapter>);
+
+// One tick's observation, recorded AFTER the routing pass -- which is where a reader of the
+// slice stands, because routing owns the reset/set lifecycle.
+// [og-netcode-v2-field-defects task 20] The routing pass over tick t is preIntegrate of t+1, after
+// the engine step. `run` below calls it at the END of its tick-t iteration, so sample t still
+// stands between the reduction over t and integrate(t+1) -- the observation point every case in
+// this file was written against. Nothing below moved index because of it.
+struct TickSample
+{
+    std::uint32_t tick            = 0u;
+    unsigned int  radialSequence  = InvalidAttackSequenceId;
+    std::size_t   ledgerTargets   = 0;   // the per-SWING ledger: synced State::hitTargets in use
+    std::size_t   hitsThisTick    = 0;   // the per-TICK signal
+    bool          wasHitThisTick  = false;
+    DAttackState  targetMachine   = DAttackState::Idle;
+    // [movement-sim task 86] The ATTACKER's machine state, so a case can see the swing end,
+    // the drop to Idle and the fresh swing as three separate observations rather than
+    // inferring them from the radial sequence id alone.
+    DAttackState  attackerMachine = DAttackState::Idle;
+    glm::vec2     hitDirectionXY{ 0.f };
+    glm::vec3     targetVelocity{ 0.f };
+    glm::vec3     targetPosition{ 0.f };
+    // [movement-sim task 88] The routed reaction on the target's slice, so a case can tell a Stun
+    // from a Knockback at the pass that routed it.
+    HitReactionKind reactionKind   = HitReactionKind::Stun;
+    float           knockbackSpeed = 0.f;
+};
+
+struct FEndToEndRig
+{
+    simulatableBrawler::StaticData staticData;
+    SimulationObjectStorage<SimulatableBrawler> storage;
+    brawlerHitRouting::System system;
+    SwingPhysicsAdapter phys;
+    SwingQueryAdapter   query;
+    // [og-netcode-v2-field-defects task 9] The radial's detector, fired before routing exactly as the
+    // composition's systems executor fires it (in preIntegrate since task 20).
+    // Declared AFTER the adapters it points at.
+    brawlerRadial::HitDetectionSystem<SwingPhysicsAdapter, SwingQueryAdapter> detection{ phys, query };
+
+    glm::vec2 attackerStick{ 0.f, -1.f };   // (0,-1) against aim (1,0,0) -> the right swing
+
+    // [movement-sim task 86] THE FOLLOW-UP PRESS. -1 == off, which is every case written
+    // before this task, so none of them changes the input it drives.
+    int       followUpHoldFromTick = -1;
+
+    glm::vec2 followUpStick{ 0.f, -1.f };   // -> kRightSequenceId (0), a left/right swing
+    std::vector<TickSample> samples;
+
+    FEndToEndRig()
+    {
+        // ⛔ THE PASSENGER ARM, AND IT IS A RIG CHOICE WITH A REASON. `drivesBody` ships TRUE;
+        // under it step 5 sets kFlagHasCommand, which un-gates step 6', which then reads a
+        // push-out that exists only because this rig has no solver. `engineStep()` below IS
+        // this rig's engine, and it integrates the command exactly, so the passenger arm is
+        // the honest configuration. Nothing this task changes lives in step 5 or 6'.
+        staticData.m_movementStaticData.drivesBody = false;
+
+        storage.add<SimulatableBrawler>(0u, SimulatableBrawler(staticData));
+        storage.add<SimulatableBrawler>(1u, SimulatableBrawler(staticData));
+        brawler(0u).setCharacterBindings({ BodyId{ kAttackerRoot } });
+        brawler(1u).setCharacterBindings({ BodyId{ kTargetRoot } });
+
+        brawler(0u).editPhysicsComposite()
+            .edit<dAttackRadialSimulation::PhysicsDeclaration>()
+            .bindings.queryVolumeIds = { QueryVolumeId{ kRadialVolume } };
+
+        auto& targetMovement = brawler(1u).editPhysicsComposite()
+            .edit<brawlerMovementSimulation::PhysicsDeclaration>().bindings;
+        targetMovement.ownBodyId      = BodyId{ kTargetRoot };
+        targetMovement.parentBodyId   = BodyId{ kTargetRoot };
+        targetMovement.queryVolumeIds = { QueryVolumeId{ kMovementVolume } };
+
+        system.onCharacterRegistered(0u, view(), staticData);
+        system.onCharacterRegistered(1u, view(), staticData);
+        // [og-netcode-v2-field-defects task 27] The detector resolves a hit's root body to the
+        // struck character's SimCharacterId through its own registration map.
+        detection.onCharacterRegistered(0u, view(), staticData);
+        detection.onCharacterRegistered(1u, view(), staticData);
+
+        // FLAT GROUND AT EXACTLY RIDE HEIGHT, scripted rather than swept: an infinite flat
+        // floor gives a clearance that does not depend on where the capsule slid to, so a
+        // constant hit is not a simplification here, it is the geometry.
+        const float probeLength = staticData.m_movementStaticData.rideHeight
+                                + staticData.m_movementStaticData.snapDistance;
+        query.ground.blocked     = true;
+        query.ground.fraction    = staticData.m_movementStaticData.rideHeight / probeLength;
+        query.ground.normal      = glm::vec3(0.f, 1.f, -0.f);
+        query.ground.impactPoint =
+            simFrame::withHeight(glm::vec3(0.f), -staticData.m_movementStaticData.rideHeight);
+
+        const float seatZ = kCapsuleHalfHeight + staticData.m_movementStaticData.rideHeight;
+        setPosition(0u, simFrame::withHeight(glm::vec3(0.f), seatZ));
+        setPosition(1u, glm::vec3(0.f, seatZ, -kTargetDistance));
+
+        SpatialQueryHit hit{};
+        hit.objectPosition   = glm::vec3(0.f, 0.f, -kTargetDistance);
+        hit.bodyId           = BodyId{ kTargetRoot };
+        hit.rootBodyId       = BodyId{ kTargetRoot };
+        hit.objectCategories = CollisionCategories::single(collisionCategory::body);
+        query.radialReport.hits.push_back(hit);
+    }
+
+
+    StorageView<SimulatableBrawler> view()
+    { return storage.projectTo<SimulatableList<SimulatableBrawler>>(); }
+
+    SimulatableBrawler& brawler(unsigned int id) { return storage.get<SimulatableBrawler>(id); }
+
+    void setPosition(unsigned int id, glm::vec3 p)
+    {
+        brawler(id).editAllState().editState()
+            .edit<brawlerMovementSimulation::State>().bodyState.position = p;
+    }
+
+    float knockbackSpeed() const
+    { return staticData.m_hitReactions[dAttackDirection::kRightSequenceId].reaction.knockbackSpeed; }
+
+    float launchDecel() const { return staticData.m_movementStaticData.launchDecel; }
+
+    // v^2 / (2a) -- ruling #13's closed form, 500 cm at the shipped pair -- plus the exact
+    // discretisation term of an N+1 tick linear ramp, v0*dt/2. 516.667 cm.
+    float closedFormTravel() const
+    {
+        return knockbackSpeed() * knockbackSpeed() / (2.f * launchDecel())
+             + knockbackSpeed() * kDt * 0.5f;
+    }
+
+    void run(int tickCount)
+    {
+        const glm::vec3 aim = glm::vec3(0.f, 0.f, -1.f);
+        // [movement-sim task 86] The swing the overlap schedule hangs off. -1 == no swing is
+        // active, so the weapon reaches nothing. For every case that starts exactly one swing on
+        // tick 0 this evaluates to `tick >= 18` on every tick -- what this rig did before.
+        int          swingStartTick = -1;
+        unsigned int lastSequence   = InvalidAttackSequenceId;
+
+        // [task 20] The systems' pre-integrate phase, over the end state of the previous tick.
+        auto reduce = [this](std::uint32_t reducingTick)
+        {
+            const SimulationTimeStep pre(reducingTick, false, false, false, kDt);
+            detection.preIntegrate(pre, view(), staticData);
+            system.preIntegrate(pre, view(), staticData);
+        };
+        reduce(0u);   // tick 0's own pre-integrate phase
+
+        for (int t = 0; t < tickCount; ++t)
+        {
+            const std::uint32_t tick = static_cast<std::uint32_t>(t);
+            query.weaponOverlapsTarget =
+                swingStartTick >= 0 && t >= swingStartTick + int(kHitTick);
+
+            // The attack is pressed on tick 0 and RELEASED afterwards: held, it would queue
+            // the chained sequence at 0.3 s and a second swing would confuse the measurement.
+            //
+            // ⭐ [movement-sim task 86] THE ONE EXCEPTION IS THE FOLLOW-UP PRESS, and it is
+            // HELD rather than pulsed because held is what the shipped input path delivers.
+            // `brawlerInputCollection::BrawlerInputSample::leftAttack` is a LATCHED LEVEL bool (set
+            // from Enhanced Input's Triggered, cleared on Completed), `makeSimPlayerInput`
+            // forwards it verbatim, and the machine's Idle entry is a LEVEL test --
+            // `if (playerInput.attackLeft || playerInput.attackRight)`. A player who holds the
+            // button through their own recovery therefore swings on the FIRST Idle tick, and
+            // this rig must not be kinder to them than the game is.
+            const bool followUp = followUpHoldFromTick >= 0 && t >= followUpHoldFromTick;
+            const bool pressing = t == 0 || followUp;
+            const glm::vec2 stick = (t == 0) ? attackerStick
+                                  : (followUp ? followUpStick : glm::vec2(0.f));
+            const glm::vec3 moveWorld = simFrame::fromForwardRight(stick, 0.f);
+
+            const simulatableBrawler::PlayerInput attackerInput = brawlerTestInputs::make({
+                .aimDirection       = aim,
+                .attackLeft         = pressing,
+                .moveStick          = stick,
+                .moveDirectionWorld = pressing ? moveWorld : glm::vec3(0.f) });
+
+            const simulatableBrawler::PlayerInput targetInput =
+                brawlerTestInputs::make({ .aimDirection = aim });
+
+            const SimulationTimeStep step(tick, false, false, false, kDt);
+            brawler(0u).integrate(step, attackerInput, phys, query, staticData);
+            brawler(1u).integrate(step, targetInput, phys, query, staticData);
+            detection.postIntegrate(step, view(), staticData);
+            system.postIntegrate(step, view(), staticData);
+
+            // THE ENGINE STEP. Nothing inside integrate advances a body; the generic
+            // captureBodyStatesAll pass does, and an engine-free rig has to stand in for it.
+            // [task 20] It runs BEFORE the reduction over this tick, as physics step t runs
+            // before preIntegrate(t+1) in production.
+            glm::vec3 targetPositionAfterStep(0.f);
+            {
+                auto& ms = brawler(1u).editAllState().editState()
+                    .edit<brawlerMovementSimulation::State>();
+                ms.bodyState.position += ms.velocity * kDt;
+                targetPositionAfterStep = ms.bodyState.position;
+            }
+
+            // The reduction over tick t: detection + routing in preIntegrate(t+1).
+            reduce(tick + 1u);
+
+            const auto& radialDerived = brawler(0u).getAllState().getDerivedState()
+                .get<dAttackRadialSimulation::DerivedState>();
+            const auto& targetState = brawler(1u).getAllState().getState();
+
+            TickSample sample{};
+            sample.tick           = tick;
+            sample.radialSequence = brawler(0u).getAllState().getState()
+                .get<dAttackRadialSimulation::State>().currenSequenceId;
+            {
+                const auto& ledger = brawler(0u).getAllState().getState()
+                    .get<dAttackRadialSimulation::State>().hitTargets;
+                sample.ledgerTargets = static_cast<std::size_t>(std::count_if(ledger.begin(), ledger.end(),
+                    [](SimCharacterId id) { return id != SimCharacterId::None; }));
+            }
+            sample.hitsThisTick   = radialDerived.getHitsThisTick().size();
+            sample.wasHitThisTick = brawler(1u).getAllState().getDerivedState()
+                .get<brawlerInboundHit::DerivedState>().wasHitThisTick;
+            sample.hitDirectionXY = brawler(1u).getAllState().getDerivedState()
+                .get<brawlerInboundHit::DerivedState>().hitDirectionXY;
+            sample.reactionKind   = brawler(1u).getAllState().getDerivedState()
+                .get<brawlerInboundHit::DerivedState>().reactionKind;
+            sample.knockbackSpeed = brawler(1u).getAllState().getDerivedState()
+                .get<brawlerInboundHit::DerivedState>().knockbackSpeed;
+            sample.targetMachine  = targetState.get<dAttackMachineSimulation::State>().m_currentState;
+            sample.attackerMachine = brawler(0u).getAllState().getState()
+                .get<dAttackMachineSimulation::State>().m_currentState;
+            sample.targetVelocity = targetState.get<brawlerMovementSimulation::State>().velocity;
+
+            sample.targetPosition = targetPositionAfterStep;
+
+            // [movement-sim task 86] A FRESH SWING re-hangs the overlap schedule, and a swing
+            // that ENDED closes it. The radial writes currenSequenceId in the same integrate the
+            // machine started the swing in, so the open fires on the swing's FIRST tick --
+            // including tick 0's, which is why the gate above starts closed.
+            if (!isRealAttackSequence(sample.radialSequence))
+                swingStartTick = -1;
+            else if (sample.radialSequence != lastSequence)
+                swingStartTick = t;
+            lastSequence = sample.radialSequence;
+
+            samples.push_back(sample);
+        }
+    }
+
+    std::size_t hitTickCount() const
+    {
+        std::size_t n = 0;
+        for (const TickSample& s : samples) if (s.wasHitThisTick) ++n;
+        return n;
+    }
+
+    std::string trace(std::size_t from, std::size_t to) const
+    {
+        std::string text;
+        for (std::size_t i = from; i < to && i < samples.size(); ++i)
+        {
+            const TickSample& s = samples[i];
+            text += std::to_string(s.tick) + ":led" + std::to_string(s.ledgerTargets)
+                  + "/tick" + std::to_string(s.hitsThisTick)
+                  + "/hit" + (s.wasHitThisTick ? "1" : "0") + " ";
+        }
+        return text;
+    }
+};
+
+} // namespace endToEnd
+
+} // namespace
+} // namespace hitRoutingTests
+
+// ---------------------------------------------------------------------------
+// ⭐⭐ THE TABLE IS AUTHORITATIVE, ROW BY ROW. The user's experiment, 2026-09-12: "left and
+// right hits knock back while the overhead/forward hit stuns", and the other attack's hit stuns. Each row
+// is driven through the real system with the attacker's WIRE sequence id as the only thing that
+// changes -- which is what makes this a statement about the table rather than about a branch.
+// [movement-sim task 27]
+// ---------------------------------------------------------------------------
+TEST_CASE("HitRouting.PerAttackReactionTableIsAuthoritative",
+          "[SimulatableBrawler][HitRouting]")
+{
+    using namespace hitRoutingTests;
+
+    FRoutingRig rig;
+
+    // PREMISE: the table covers the sequence list, which is the constructor's own assertion
+    // restated as a measurement -- an out-of-range row is an out-of-range read in the resolver.
+    REQUIRE(rig.staticData.m_hitReactions.size() == rig.staticData.m_attackSequences.size());
+    REQUIRE(rig.staticData.m_hitReactions.size() == 5u);
+
+    struct Row { unsigned int sequenceId; HitReactionKind kind; const char* what; };
+    const Row rows[] = {
+        { dAttackDirection::kRightSequenceId, HitReactionKind::Knockback, "right"        },
+        { dAttackDirection::kLeftSequenceId,  HitReactionKind::Knockback, "left"         },
+        { 2u,                                 HitReactionKind::Knockback, "left->left"   },
+        { 3u,                                 HitReactionKind::Knockback, "right->right" },
+        { dAttackDirection::kForwardSequenceId, HitReactionKind::Stun,    "forward"      },
+    };
+
+    for (const Row& row : rows)
+    {
+        rig.clearRadialHits(0u);
+        rig.setPosition(0u, glm::vec3(0.f, 0.f, 0.f));
+        rig.setPosition(1u, glm::vec3(0.f, 0.f, -1.f));
+        rig.setSequence(0u, row.sequenceId);
+        rig.raiseRadialHit(0u, 1u);
+        rig.route(7u);
+
+        const HitReactionSpec& spec = rig.staticData.m_hitReactions[row.sequenceId].reaction;
+        const brawlerInboundHit::DerivedState& slice = rig.inbound(1u);
+        INFO(row.what << " (seq " << row.sequenceId << "): kind=" << int(slice.reactionKind)
+             << " speed=" << slice.knockbackSpeed << " dwell=" << slice.flinchDuration
+             << " dir=(" << slice.hitDirectionXY.x << ", " << slice.hitDirectionXY.y << ")");
+
+        REQUIRE(slice.wasHitThisTick);
+        REQUIRE(slice.reactionKind == row.kind);
+        REQUIRE(slice.reactionKind == spec.kind);
+
+        if (row.kind == HitReactionKind::Knockback)
+        {
+            REQUIRE(slice.knockbackSpeed == Catch::Approx(spec.knockbackSpeed).margin(1e-6f));
+            // ⭐⭐ THE DWELL IS DERIVED HERE, FROM THE SAME STATIC DATA. This is the row the
+            // whole ownership argument exists for: `knockbackSpeed / launchDecel`, floored by the
+            // authored lockout, computed by the actor that sees both numbers.
+            REQUIRE(slice.flinchDuration
+                    == Catch::Approx(glm::max(spec.lockoutDuration,
+                                              spec.knockbackSpeed / rig.launchDecel()))
+                           .margin(1e-6f));
+            REQUIRE(slice.flinchDuration == Catch::Approx(0.5f).margin(1e-6f));
+            REQUIRE(glm::length(slice.hitDirectionXY) == Catch::Approx(1.f).margin(1e-4f));
+        }
+        else
+        {
+            // A stun carries NO speed and NO direction -- the movement sim would otherwise have a
+            // live direction sitting under a reaction that must not move the body.
+            REQUIRE(slice.knockbackSpeed == 0.f);
+            REQUIRE(slice.hitDirectionXY == glm::vec2(0.f));
+            REQUIRE(slice.flinchDuration == Catch::Approx(spec.lockoutDuration).margin(1e-6f));
+            // ⛔ [movement-sim task 86] THE ABSOLUTE PIN, and it is deliberately NOT a
+            // computed expression. The stun is a HAND-AUTHORED tuning knob; this line is
+            // what forces a human to edit a test on purpose whenever that number moves.
+            // Raised 0.3f -> 0.65f in task 86 so a forward/overhead hit outlasts the
+            // attacker's own recovery (see impl/design_stun_followup_window.md). Raised
+            // 0.65f -> 0.72f by the user (og-brawler b8f6086, "so that a follow up side swipe
+            // cannot be blocked"); retyped here by og-netcode-v2-field-defects task 28.
+            REQUIRE(slice.flinchDuration == Catch::Approx(0.72f).margin(1e-6f));
+        }
+
+        // THE ATTACKER IS NOT HIT BY ITS OWN SWING (D5, pointer identity).
+        REQUIRE_FALSE(rig.inbound(0u).wasHitThisTick);
+    }
+
+    // ⛔ AND THE RESET CLEARS EVERY NEW FIELD, not only the two bools. A tick with no hit must
+    // leave nothing of the last one behind: a stale direction under a stale kind is the trap the
+    // architect's review named (section 2.6), and it is harmless only for exactly as long as every
+    // reader remembers to gate on `wasHitThisTick`.
+    rig.clearRadialHits(0u);
+    rig.route(8u);
+    const brawlerInboundHit::DerivedState& cleared = rig.inbound(1u);
+    REQUIRE_FALSE(cleared.wasHitThisTick);
+    REQUIRE_FALSE(cleared.wasGuardBlockedThisTick);   // [og-attackstatetransition-cleanup task 4] was the other attack's blocked bit, which left the slice
+    REQUIRE(cleared.reactionKind == HitReactionKind::Stun);
+    REQUIRE(cleared.knockbackSpeed == 0.f);
+    REQUIRE(cleared.flinchDuration == 0.f);
+    REQUIRE(cleared.hitDirectionXY == glm::vec2(0.f));
+}
+
+// ---------------------------------------------------------------------------
+// The direction is computed ONCE, from two positions that are both ON THE WIRE, so both peers
+// resolve the same shove. The coincident-position fallback is the attacker's wire aim.
+// [movement-sim task 27]
+//
+// ⚠ [movement-sim task 83] WHAT THIS CASE MEASURES HAS MOVED ONE LEVEL DOWN, and the case is
+// left standing rather than rewritten because the arithmetic it pins did not change. The
+// PRIMARY direction is now the swing tangent (see KnockbackDirectionIsTheSwingTangentWithFallback
+// below); away-from-attacker is what the resolver falls back to when the tangent's XY
+// projection is degenerate, and the rig raises hits with a ZERO tangent, so every arm here is
+// now an arm of that fallback -- including its own coincident-position and degenerate-aim
+// fallbacks, which are unchanged and still the last two lines of defence against a NaN
+// velocity.
+// ---------------------------------------------------------------------------
+TEST_CASE("HitRouting.KnockbackDirectionFromPositionsWithAimFallback",
+          "[SimulatableBrawler][HitRouting]")
+{
+    using namespace hitRoutingTests;
+
+    // 1. AWAY FROM THE ATTACKER, in XY, normalised. The Z separation is deliberately large and
+    //    must not appear anywhere in the answer: the knockback is XY-only by ruling.
+    {
+        FRoutingRig rig;
+        rig.setPosition(0u, glm::vec3(0.2f, 0.f, -0.1f));
+        rig.setPosition(1u, glm::vec3(0.6f, 5.f, -0.4f));
+        rig.setSequence(0u, dAttackDirection::kRightSequenceId);
+        rig.raiseRadialHit(0u, 1u);
+        rig.route(3u);
+
+        const glm::vec2 expected = glm::normalize(glm::vec2(30.f, -40.f));
+        const glm::vec2 actual = rig.inbound(1u).hitDirectionXY;
+        INFO("expected (" << expected.x << ", " << expected.y << ")  actual ("
+             << actual.x << ", " << actual.y << ")");
+        REQUIRE(actual.x == Catch::Approx(expected.x).margin(1e-5f));
+        REQUIRE(actual.y == Catch::Approx(expected.y).margin(1e-5f));
+        REQUIRE(glm::length(actual) == Catch::Approx(1.f).margin(1e-5f));
+    }
+
+    // 2. THE COINCIDENT FALLBACK. Two capsules at the same XY is not hypothetical -- it is what a
+    //    spawn overlap or a solver mid-separation frame looks like -- and `normalize` of a zero
+    //    vector is a NaN that would ride into `velocityUV` and stay there forever.
+    for (const float axisZ : { 1.f, -1.f })
+    {
+        FRoutingRig rig;
+        rig.setPosition(0u, glm::vec3(0.05f, 0.f, -0.05f));
+        rig.setPosition(1u, glm::vec3(0.05f, 0.9f, -0.05f));   // identical XY, different height
+        rig.setSequence(0u, dAttackDirection::kRightSequenceId);
+        rig.setAim(0u, glm::radians(30.f), axisZ);
+        rig.raiseRadialHit(0u, 1u);
+        rig.route(4u);
+
+        const glm::vec2 actual = rig.inbound(1u).hitDirectionXY;
+        const glm::vec2 expected(glm::cos(glm::radians(30.f)),
+                                 -axisZ * glm::sin(glm::radians(30.f)));
+        INFO("aim 30 deg about z=" << axisZ << ": expected (" << expected.x << ", "
+             << expected.y << ")  actual (" << actual.x << ", " << actual.y << ")");
+        REQUIRE(glm::length(actual) == Catch::Approx(1.f).margin(1e-5f));
+        REQUIRE(actual.x == Catch::Approx(expected.x).margin(1e-4f));
+        REQUIRE(actual.y == Catch::Approx(expected.y).margin(1e-4f));
+        // ...and it is not a NaN, which a bare normalize would have produced. `x == x` is false
+        // for a NaN and this is the cheapest honest statement of it.
+        REQUIRE(actual.x == actual.x);
+        REQUIRE(actual.y == actual.y);
+    }
+
+    // 3. A DEGENERATE AIM still resolves. A character that has never swung carries
+    //    `initialAimRotationAxis == (0,0,0)`, and `glm::rotate` normalises its axis -- so the
+    //    unguarded spelling is a NaN matrix. +X is the resolver's last resort.
+    {
+        FRoutingRig rig;
+        rig.setPosition(0u, glm::vec3(0.f));
+        rig.setPosition(1u, glm::vec3(0.f));
+        rig.setSequence(0u, dAttackDirection::kRightSequenceId);
+        rig.raiseRadialHit(0u, 1u);
+        rig.route(5u);
+
+        const glm::vec2 actual = rig.inbound(1u).hitDirectionXY;
+        INFO("degenerate aim -> (" << actual.x << ", " << actual.y << ")");
+        REQUIRE(actual.x == actual.x);
+        REQUIRE(actual.y == actual.y);
+        REQUIRE(glm::length(actual) == Catch::Approx(1.f).margin(1e-5f));
+    }
+}
+
+// ===========================================================================
+// ⭐⭐ [movement-sim task 83] A RADIAL HIT FIRES ONCE. THIS IS THE USER'S BUG.
+//
+// The per-SWING dedup container was used as the per-TICK signal. The ledger accumulates
+// across a whole swing and is cleared only in `deactivate()`; routing branch 2 iterated it on
+// every post-integrate, so ONE hit re-fired on EVERY remaining tick of the swing.
+//
+// RED BEFORE THE FIX: `wasHitThisTick` true on every tick from the hit until the swing ended,
+// not on one.
+// ===========================================================================
+TEST_CASE("HitRouting.RadialHitFiresOnceAcrossTheSwing", "[SimulatableBrawler][HitRouting]")
+{
+    using namespace hitRoutingTests;
+    using namespace hitRoutingTests::endToEnd;
+
+    FEndToEndRig rig;
+    rig.run(60);
+
+    // --- PREMISES. Without these a "fires once" reading could be a swing that never
+    //     connected, or one that ended early and took the signal with it. ---
+    std::size_t ledgerPeak = 0;
+    std::size_t swingTicks = 0;
+    for (const TickSample& s : rig.samples)
+    {
+        ledgerPeak = std::max(ledgerPeak, s.ledgerTargets);
+        if (isRealAttackSequence(s.radialSequence)) ++swingTicks;
+    }
+    INFO("trace " << rig.trace(kHitTick - 1u, kHitTick + 30u));
+    INFO("ledger peak " << ledgerPeak << ", swing ran for " << swingTicks << " ticks");
+
+    // The swing connected, and its dedup ledger held exactly ONE entry -- unchanged by this
+    // task, and the thing that was being misread as a per-tick signal.
+    REQUIRE(ledgerPeak == 1u);
+    // ...and it held it for many ticks after the hit. That span IS the defect's window: it is
+    // how many times routing used to fire.
+    REQUIRE(swingTicks > 20u);
+
+    std::size_t ledgerLiveTicks = 0;
+    for (const TickSample& s : rig.samples) if (s.ledgerTargets == 1u) ++ledgerLiveTicks;
+    INFO("the ledger was non-empty on " << ledgerLiveTicks << " ticks");
+    REQUIRE(ledgerLiveTicks > 20u);
+
+    // --- THE OBSERVABLE. One hit, one firing. ---
+    INFO("wasHitThisTick was true on " << rig.hitTickCount() << " tick(s)");
+    REQUIRE(rig.hitTickCount() == 1u);
+    REQUIRE(rig.samples[kHitTick].wasHitThisTick);
+    REQUIRE(rig.samples[kHitTick].hitsThisTick == 1u);
+    // The tick after, the signal is gone even though the ledger still holds the entry. That
+    // asymmetry is the whole fix, stated as an assertion.
+    // [og-netcode-v2-field-defects task 27] The synced ledger records the hit on integrate(kHitTick+1),
+    // so it is first visible in sample kHitTick+1, the tick after the one that detected it.
+    REQUIRE(rig.samples[kHitTick].ledgerTargets == 0u);
+    REQUIRE(rig.samples[kHitTick + 1u].ledgerTargets == 1u);
+    REQUIRE(rig.samples[kHitTick + 1u].hitsThisTick == 0u);
+    REQUIRE_FALSE(rig.samples[kHitTick + 1u].wasHitThisTick);
+}
+
+// ===========================================================================
+// ⭐⭐ [movement-sim task 83] THE USER'S TWELVE METRES, MEASURED.
+//
+// "the knockback is much further than 5 meters, it's closer to 12 meters." One cause, three
+// symptoms: the velocity is RE-ASSIGNED at full launch speed on every tick of the swing (so
+// it never decays while the swing lasts), the lockout timer restarts every tick, and the
+// direction is re-resolved every tick.
+//
+// RED BEFORE THE FIX: roughly 13 m of travel with HitFlinch exiting around 1.2 s.
+// AFTER: the discrete closed form, 516.667 cm, and a 0.5 s lockout from the hit.
+//
+// ⚠ THE EXPECTATIONS ARE DERIVED FROM THE SHIPPED CONSTANTS, never restated: the travel from
+// knockbackSpeed and launchDecel, the dwell from the resolver's own max(lockout, v/a).
+// ===========================================================================
+TEST_CASE("HitRouting.KnockbackTravelThroughRoutingIsTheClosedForm",
+          "[SimulatableBrawler][HitRouting][BrawlerMovement]")
+{
+    using namespace hitRoutingTests;
+    using namespace hitRoutingTests::endToEnd;
+
+    FEndToEndRig rig;
+    rig.run(140);
+
+    // --- PREMISES: the shipped reaction for this sequence really is a knockback, and the
+    //     closed form really is the 5 m the user was promised. ---
+    const HitReactionSpec& spec =
+        rig.staticData.m_hitReactions[dAttackDirection::kRightSequenceId].reaction;
+    REQUIRE(spec.kind == HitReactionKind::Knockback);
+    INFO("knockbackSpeed " << rig.knockbackSpeed() << ", launchDecel " << rig.launchDecel()
+         << " -> closed form " << (rig.knockbackSpeed() * rig.knockbackSpeed()
+                                   / (2.f * rig.launchDecel())) << " m");
+    REQUIRE(rig.knockbackSpeed() * rig.knockbackSpeed() / (2.f * rig.launchDecel())
+            == Catch::Approx(5.f).margin(1.0000001e-5f));
+
+    // --- WHAT HAPPENED, read off the trace. ---
+    const glm::vec3 start = rig.samples[kHitTick].targetPosition;
+    glm::vec3 end = start;
+    int enteredFlinchAt = -1;
+    int leftFlinchAt    = -1;
+    for (const TickSample& s : rig.samples)
+    {
+        end = s.targetPosition;
+        if (s.tick <= kHitTick) continue;
+        if (enteredFlinchAt < 0 && s.targetMachine == DAttackState::HitFlinch)
+            enteredFlinchAt = int(s.tick);
+        if (enteredFlinchAt >= 0 && leftFlinchAt < 0
+            && s.targetMachine != DAttackState::HitFlinch)
+            leftFlinchAt = int(s.tick);
+    }
+    const glm::vec2 displacement = simFrame::forwardRight(end) - simFrame::forwardRight(start);
+    const float travel = glm::length(displacement);
+
+    INFO("travel " << travel << " m; direction ("
+         << (travel > 0.f ? displacement.x / travel : 0.f) << ", "
+         << (travel > 0.f ? displacement.y / travel : 0.f) << ")");
+    INFO("HitFlinch entered at tick " << enteredFlinchAt << " (" << (enteredFlinchAt * kDt)
+         << " s), left at tick " << leftFlinchAt << " (" << (leftFlinchAt * kDt) << " s)");
+    INFO("routing fired on " << rig.hitTickCount() << " tick(s)");
+
+    REQUIRE(enteredFlinchAt > 0);
+    REQUIRE(leftFlinchAt > enteredFlinchAt);
+
+    // 1. THE TRAVEL IS THE DISCRETE CLOSED FORM. 516.667 cm, and the 1 cm margin is tight
+    //    enough that 13 m cannot hide inside it.
+    //
+    // ⭐ THE MARGIN IS DOING ONE PIECE OF REAL WORK AND IT IS WORTH NAMING, because it is a
+    //    hand-off this rig can see and task 27's could not. The measured value is 517.222 cm,
+    //    0.556 cm over the closed form. The LOCKOUT ends one tick BEFORE the slide does: the
+    //    machine leaves HitFlinch on the first tick where its timer exceeds the 0.5 s dwell,
+    //    which is thirty ticks after it entered, while the launchDecel ramp needs thirty-ONE
+    //    (2000 / (4000/60) is 30 exactly in real arithmetic but 4000*(1/60) is 66.666664 in
+    //    float, so a thirty-first tick is required to reach zero -- the same float note task 27
+    //    pinned as zeroAtTick == 32). On that last tick the character is no longer Launched, so
+    //    the ordinary braking model carries the remaining 66.667 cm/s down instead of
+    //    launchDecel, and it travels 0.556 cm doing it. 0.1 % of the throw, and REPORTED rather
+    //    than tuned away: whether the lockout should outlast the slide is the user's knob.
+    //    ⛔ Task 27's rig could not see this at all -- it holds HitFlinch by hand for as long as
+    //    the case ticks, so the hand-off never happens there.
+    REQUIRE(travel == Catch::Approx(rig.closedFormTravel()).margin(0.01f));
+
+    // 2. THE LOCKOUT IS 0.5 s FROM THE HIT, not 0.5 s from the end of the swing. The dwell is
+    //    the resolver's own max(lockoutDuration, knockbackSpeed / launchDecel), read from the
+    //    same static data the resolver was handed. The machine leaves HitFlinch on the first
+    //    tick where its timer EXCEEDS the dwell, and it entered one tick after the hit, so
+    //    the honest bound is the dwell plus two ticks of quantisation.
+    const float dwell = glm::max(spec.lockoutDuration, rig.knockbackSpeed() / rig.launchDecel());
+    const float flinchSpan = float(leftFlinchAt - int(kHitTick)) * kDt;
+    INFO("dwell required " << dwell << " s; measured from the hit tick " << flinchSpan << " s");
+    REQUIRE(dwell == Catch::Approx(0.5f).margin(1e-6f));
+    REQUIRE(flinchSpan >= dwell);
+    REQUIRE(flinchSpan <= dwell + 3.f * kDt);
+
+    // 3. AND IT FIRED ONCE -- the cause, restated where the symptom is measured, so a future
+    //    change that fixes the distance by some other means cannot leave the cause standing.
+    REQUIRE(rig.hitTickCount() == 1u);
+}
+
+// ===========================================================================
+// [movement-sim task 83] THE SAME CAUSE, ON THE STUN SIDE. A forward hit (sequence 4) is
+// authored as a stun with no knockback (0.3 s when task 83 was written, 0.65 s since task 86,
+// 0.72 s since the user's og-brawler b8f6086); re-firing it every tick made the stun last for the rest of the swing plus that dwell.
+//
+// RED BEFORE THE FIX.
+//
+// ⭐ [movement-sim task 86] AND IT NOW CARRIES THE FOLLOW-UP CLAIM TOO -- block 2 below. The
+// authored 0.72 s exists so that a forward/overhead hit outlasts the ATTACKER's own recovery,
+// and that is a statement about ticks in the real simulation, not about a literal. It is
+// measured here, on this rig, rather than asserted in a document.
+// ===========================================================================
+TEST_CASE("HitRouting.StunHitFiresOnce", "[SimulatableBrawler][HitRouting]")
+{
+    using namespace hitRoutingTests;
+    using namespace hitRoutingTests::endToEnd;
+
+    FEndToEndRig rig;
+    // A ZERO stick classifies FORWARD, which is sequence 4 -- the stun row of the table.
+    rig.attackerStick = glm::vec2(0.f);
+    rig.run(120);
+
+    const HitReactionSpec& spec =
+        rig.staticData.m_hitReactions[dAttackDirection::kForwardSequenceId].reaction;
+    REQUIRE(spec.kind == HitReactionKind::Stun);
+
+    int enteredFlinchAt = -1;
+    int leftFlinchAt    = -1;
+    for (const TickSample& s : rig.samples)
+    {
+        if (s.tick <= kHitTick) continue;
+        if (enteredFlinchAt < 0 && s.targetMachine == DAttackState::HitFlinch)
+            enteredFlinchAt = int(s.tick);
+        if (enteredFlinchAt >= 0 && leftFlinchAt < 0
+            && s.targetMachine != DAttackState::HitFlinch)
+            leftFlinchAt = int(s.tick);
+    }
+
+    INFO("trace " << rig.trace(kHitTick - 1u, kHitTick + 24u));
+    INFO("routing fired on " << rig.hitTickCount() << " tick(s); HitFlinch " << enteredFlinchAt
+         << " -> " << leftFlinchAt);
+
+    // The premise: the forward swing connected. Sequence 4 rotates about +Y and its plane
+    // contains the world X axis, so the same target is on its swing plane too.
+    REQUIRE(enteredFlinchAt > 0);
+    REQUIRE(leftFlinchAt > enteredFlinchAt);
+
+    // THE OBSERVABLE: one firing, and a dwell of 0.72 s measured FROM THE HIT TICK.
+    REQUIRE(rig.hitTickCount() == 1u);
+    const float stunSpan = float(leftFlinchAt - int(kHitTick)) * kDt;
+    INFO("stun span from the hit tick " << stunSpan << " s against an authored "
+         << spec.lockoutDuration << " s");
+    // ⛔ [movement-sim task 86] THE SECOND ABSOLUTE PIN. Same reason as the one in
+    // HitRouting.ReactionTableIsAuthoritative: the stun duration is hand-authored, so the
+    // only acceptable coupling to it is a line a human has to retype. ⛔ Do NOT replace this
+    // with anything derived from getDuration(), swingTickCount() or a keyframe time.
+    // Retyped 0.65f -> 0.72f for the user's b8f6086 (og-netcode-v2-field-defects task 28).
+    REQUIRE(spec.lockoutDuration == Catch::Approx(0.72f).margin(1e-6f));
+    REQUIRE(stunSpan >= spec.lockoutDuration);
+    REQUIRE(stunSpan <= spec.lockoutDuration + 3.f * kDt);
+
+    // A stun carries no speed and no direction, and the body does not move.
+    for (const TickSample& s : rig.samples)
+    {
+        INFO("tick " << s.tick);
+        REQUIRE(glm::length(simFrame::forwardRight(s.targetVelocity))
+                == Catch::Approx(0.f).margin(1e-6f));
+    }
+
+    // =======================================================================
+    // ⭐⭐ [movement-sim task 86] THE FOLLOW-UP WINDOW, MEASURED IN TICKS.
+    //
+    // THE CLAIM the authored 0.72 s exists to make: *a forward/overhead hit leaves the
+    // attacker time to land a left/right before the defender recovers.*
+    //
+    // ⛔ A forward/overhead CANNOT CHAIN. The queue gate admits attackLeft only while the
+    // active sequence is 0 or 2 and attackRight only while it is 1 or 3; sequence 4 matches
+    // NEITHER. So the follow-up costs the whole recovery: finish sequence 4, drop to Idle,
+    // start a FRESH sequence 0/1, and wait out ITS wind-up. That is what this block drives,
+    // and every tick below is READ OFF THE SIMULATION -- nothing here recomputes it.
+    //
+    // ⛔⛔ AND THAT IS THE POINT. The stun duration is HAND-AUTHORED (user ruling
+    // 2026-09-21) and must never be derived from getDuration(), swingTickCount() or a
+    // keyframe time. The coupling is a TRIPWIRE, not a formula: retune any sequence and this
+    // block goes RED and tells a human to re-choose the stun by hand. It never auto-updates.
+    //
+    // ⭐⭐ THE MEASURED TIMELINE, read off THIS rig's own INFO lines (not derived):
+    //     tick 18  the hit; the defender enters HitFlinch on 19
+    //     tick 33  the attacker is back in Idle  (sequence 4 ran to completion)
+    //     tick 34  the held button starts a FRESH sequence 0
+    //     tick 52  that swing's first damaging tick -- the follow-up CONNECTS
+    //   ⇒ the window the stun must cover is 52 - 18 = 34 ticks = 0.567 s.
+    //   The flinch starts on 19 and holds ceil(dwell * 60) ticks, so it ends on
+    //   19 + ceil(dwell * 60): 0.65 s -> 19 + 39 = 58 (margin SIX ticks, task 86);
+    //   ⭐ 0.72 s (the user's b8f6086) -> 19 + ceil(43.2) = 63, so the margin is ELEVEN ticks
+    //   (0.183 s), measured 2026-09-26 (og-netcode-v2-field-defects task 28). The user's
+    //   intent -- the follow-up side swipe lands while the target is still stunned -- holds.
+    //
+    // ⚠ 0.55 s DOES NOT SUFFICE, and it was witnessed failing: it ends the flinch on
+    //   tick 52 exactly, i.e. on the very tick the follow-up lands, and the REQUIRE below
+    //   reads Idle instead of HitFlinch. One tick short. ⛔ That is why the number is
+    //   0.65 and not the 0.55 an earlier draft of the design proposed.
+    //
+    // ⛔ sequence 4's getDuration() is 0.52 s, NOT the 0.42 s of its last authored
+    //   keyframe: DAttackRadialSequence APPENDS a zero-velocity point at
+    //   +timeToReachZeroVelocity. An earlier hand derivation used 0.42 and came out six
+    //   ticks early (tick 46 / 0.467 s). The simulation is the authority here, not the
+    //   keyframe table.
+    // =======================================================================
+    {
+        FEndToEndRig followUpRig;
+        // A ZERO stick on tick 0 classifies FORWARD -- sequence 4, the stun row, as above.
+        followUpRig.attackerStick = glm::vec2(0.f);
+        // ...then the attacker HOLDS attack from tick 20, which is AFTER the hit at tick 18 and
+        // while sequence 4 is still swinging. The hold cannot queue anything (the gate rejects
+        // sequence 4), so the machine decides entirely on its own when the fresh swing starts.
+        followUpRig.followUpHoldFromTick = 20;
+        followUpRig.followUpStick        = glm::vec2(0.f, -1.f);   // -> kRightSequenceId
+        followUpRig.run(120);
+
+        int           idleAt        = -1;   // attacker back in Idle after sequence 4
+        int           followUpAt    = -1;   // attacker Attacking again, from that Idle
+        unsigned int  followUpSeq   = InvalidAttackSequenceId;
+        int           followUpHitAt = -1;   // the follow-up's first DAMAGING tick -- it connects
+        for (const TickSample& s : followUpRig.samples)
+        {
+            if (s.tick <= kHitTick) continue;
+            if (idleAt < 0 && s.attackerMachine == DAttackState::Idle)
+                idleAt = int(s.tick);
+            if (idleAt >= 0 && followUpAt < 0 && s.attackerMachine == DAttackState::Attacking)
+            {
+                followUpAt  = int(s.tick);
+                followUpSeq = s.radialSequence;
+            }
+            if (followUpAt >= 0 && followUpHitAt < 0 && s.wasHitThisTick)
+                followUpHitAt = int(s.tick);
+        }
+
+        INFO("follow-up trace " << followUpRig.trace(kHitTick - 1u, kHitTick + 40u));
+        INFO("sequence 4 getDuration() "
+             << followUpRig.staticData.m_attackSequences[dAttackDirection::kForwardSequenceId]
+                    .getDuration()
+             << " s (the LAST keyframe is 0.42 s; the constructor APPENDS a zero-velocity "
+                "point at +timeToReachZeroVelocity)");
+        INFO("hit at tick " << kHitTick << "; attacker Idle at " << idleAt
+             << "; fresh swing at " << followUpAt << " (sequence " << followUpSeq
+             << "); its first damaging tick " << followUpHitAt
+             << "; the stun measured above ended at tick " << leftFlinchAt);
+
+        // THE PATH: sequence 4 ran to completion, the machine dropped to Idle, and the held
+        // button started a FRESH swing there -- not a chain out of sequence 4.
+        REQUIRE(idleAt > int(kHitTick));
+        REQUIRE(followUpAt > idleAt);
+        REQUIRE(isRealAttackSequence(followUpSeq));
+        REQUIRE(followUpSeq != dAttackDirection::kForwardSequenceId);
+        REQUIRE(followUpSeq == dAttackDirection::kRightSequenceId);
+
+        // ...and the fresh swing CONNECTED, so `followUpHitAt` is its first damaging tick as
+        // the simulation produced it, not as this file computed it.
+        REQUIRE(followUpHitAt > followUpAt);
+
+        // ⭐⭐ THE ASSERTION THE WHOLE TASK EXISTS FOR: on the tick the follow-up lands, the
+        // defender is STILL STUNNED. `targetMachine` is sampled after that tick's integrate,
+        // which consumed the PREVIOUS tick's inbound slice, so this reads the dwell of the
+        // FIRST hit and cannot be contaminated by the second.
+        REQUIRE(followUpRig.samples[std::size_t(followUpHitAt)].targetMachine == DAttackState::HitFlinch);
+
+        // ...and the same statement as a NUMBER, so the margin is visible when it shrinks.
+        // `leftFlinchAt` is the tick the stun ends, measured on the rig above -- which has no
+        // follow-up, so nothing re-stuns the defender there and the span is the pure dwell.
+        INFO("slack = " << (leftFlinchAt - followUpHitAt) << " tick(s)");
+        REQUIRE(followUpHitAt < leftFlinchAt);
+    }
+}
+
+// ===========================================================================
+// ⭐ [movement-sim task 83] THE DIRECTION IS THE SWING TANGENT -- the user's first point.
+//
+// RED BEFORE THE FIX: the routed direction was away from the attacker, (1,0) for a target
+// straight out along +X. The tangent for the right swing at that hit is cross(+Z, +X) = +Y.
+// The two are ORTHOGONAL here, deliberately: no margin can confuse them.
+// ===========================================================================
+TEST_CASE("HitRouting.KnockbackDirectionIsTheSwingTangentWithFallback",
+          "[SimulatableBrawler][HitRouting]")
+{
+    using namespace hitRoutingTests;
+    using namespace hitRoutingTests::endToEnd;
+
+    // 1. THE RIGHT SWING throws along +Y, and the target is straight out along +X, so the
+    //    away-from-attacker answer this replaces is exactly +X.
+    {
+        FEndToEndRig rig;
+        rig.run(24);
+        const TickSample& hit = rig.samples[kHitTick];
+        INFO("right swing routed direction (" << hit.hitDirectionXY.x << ", "
+             << hit.hitDirectionXY.y << ")  [away-from-attacker would be (1, 0)]");
+        REQUIRE(hit.wasHitThisTick);
+        REQUIRE(hit.hitDirectionXY.x == Catch::Approx(0.f).margin(1e-4f));
+        REQUIRE(hit.hitDirectionXY.y == Catch::Approx(-1.f).margin(1e-4f));
+        REQUIRE(glm::length(hit.hitDirectionXY) == Catch::Approx(1.f).margin(1e-4f));
+    }
+
+    // 2. THE LEFT SWING MIRRORS IT. Same geometry, opposite authored angular velocity, so the
+    //    same tangent with the other sign -- which is the property the user will read as "it
+    //    throws the way the weapon was going" rather than as a lookup table.
+    {
+        FEndToEndRig rig;
+        rig.attackerStick = glm::vec2(0.f, 1.f);   // (0,+1) against aim (1,0,0) -> left swing
+        rig.run(24);
+        const TickSample& hit = rig.samples[kHitTick];
+        INFO("left swing routed direction (" << hit.hitDirectionXY.x << ", "
+             << hit.hitDirectionXY.y << ")");
+        REQUIRE(hit.wasHitThisTick);
+        REQUIRE(hit.hitDirectionXY.x == Catch::Approx(0.f).margin(1e-4f));
+        REQUIRE(hit.hitDirectionXY.y == Catch::Approx(1.f).margin(1e-4f));
+    }
+
+    // 3. THE DEGENERATE FALLBACK, on the posed rig because the geometry that produces it is
+    //    not reachable through the shipped table: a swing whose axis is horizontal has a
+    //    VERTICAL tangent, and the only such sequence stuns rather than knocking back. The
+    //    resolver must still answer, and it must answer with the shipped away-from-attacker
+    //    rule instead of a NaN -- which a bare normalize of a zero XY would have produced.
+    {
+        FRoutingRig rig;
+        rig.setPosition(0u, glm::vec3(0.f, 0.f, 0.f));
+        rig.setPosition(1u, glm::vec3(4.f, 0.f, -3.f));
+        rig.setSequence(0u, dAttackDirection::kRightSequenceId);
+        rig.raiseRadialHit(0u, 1u, /*swingTangent*/ glm::vec3(0.f, 1.f, -0.f));
+        rig.route(9u);
+
+        const glm::vec2 actual = rig.inbound(1u).hitDirectionXY;
+        const glm::vec2 expected = glm::normalize(glm::vec2(300.f, -400.f));
+        INFO("vertical tangent -> (" << actual.x << ", " << actual.y << "); expected the "
+             << "away-from-attacker (" << expected.x << ", " << expected.y << ")");
+        REQUIRE(actual.x == Catch::Approx(expected.x).margin(1e-5f));
+        REQUIRE(actual.y == Catch::Approx(expected.y).margin(1e-5f));
+        REQUIRE(actual.x == actual.x);
+        REQUIRE(actual.y == actual.y);
+    }
+}
+
+namespace hitRoutingTests
+{
+// [og-brawler-feature-separation A12b rework 1] Every field of the slice at its reset value: no
+// reaction, no direction, no guard-block flag.
+inline void requireNoReaction(const brawlerInboundHit::DerivedState& slice)
+{
+    REQUIRE_FALSE(slice.wasHitThisTick);
+    REQUIRE_FALSE(slice.wasGuardBlockedThisTick);
+    REQUIRE(slice.reactionKind == HitReactionKind::Stun);
+    REQUIRE(slice.knockbackSpeed == 0.f);
+    REQUIRE(slice.flinchDuration == 0.f);
+    REQUIRE(slice.hitDirectionXY == glm::vec2(0.f));
+    REQUIRE(slice.hitDirectionWorld == glm::vec3(0.f));
+}
+} // namespace hitRoutingTests
+
+// ---------------------------------------------------------------------------
+// [og-brawler-feature-separation A12b rework 1] A RADIAL HIT POSED ON THE ATTACKER'S OWN ROOT BODY
+// REACHES NO ONE. Two skips stand in its way: the radial report's `target == &attacker` and
+// routing's own self-hit filter. Each backs the other up, so this case fails only when both are
+// gone. Detection raises no such hit today; this pin keeps the property from resting on that.
+// ---------------------------------------------------------------------------
+TEST_CASE("HitRouting.SelfHitReachesNoOne", "[SimulatableBrawler][HitRouting]")
+{
+    using namespace hitRoutingTests;
+
+    FRoutingRig rig;
+    rig.setPosition(0u, glm::vec3(0.f, 0.f, 0.f));
+    rig.setPosition(1u, glm::vec3(0.f, 0.f, -1.f));
+    rig.setSequence(0u, dAttackDirection::kRightSequenceId);
+
+    // CONTROL: the same swing posed on the other character reacts, so the row and the pass are live.
+    rig.raiseRadialHit(0u, 1u);
+    rig.route(7u);
+    REQUIRE(rig.inbound(1u).wasHitThisTick);
+    REQUIRE_FALSE(rig.inbound(0u).wasHitThisTick);
+
+    // THE CASE: the attacker's own root body.
+    rig.clearRadialHits(0u);
+    rig.raiseRadialHit(0u, 0u);
+    REQUIRE(rig.brawler(0u).getAllState().getDerivedState()
+                .get<dAttackRadialSimulation::DerivedState>().getHitsThisTick().size() == 1u);
+    rig.route(8u);
+    for (const unsigned int id : { 0u, 1u })
+    {
+        INFO("character " << id);
+        requireNoReaction(rig.inbound(id));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// [og-brawler-feature-separation A12b rework 1] A RADIAL HIT POSED ON A ROOT BODY NO CHARACTER OWNS
+// REACHES NO ONE, AND DOES NOT CRASH. The radial report finds no target for it and skips it
+// (`target == nullptr`); without that skip it would read the missing target's position. Detection
+// drops such a hit today (RadialHitDetection.h G-10); this pin keeps the report from resting on that.
+// ---------------------------------------------------------------------------
+TEST_CASE("HitRouting.HitOnABodyNoCharacterOwnsReachesNoOne", "[SimulatableBrawler][HitRouting]")
+{
+    using namespace hitRoutingTests;
+
+    FRoutingRig rig;
+    rig.setPosition(0u, glm::vec3(0.f, 0.f, 0.f));
+    rig.setPosition(1u, glm::vec3(0.f, 0.f, -1.f));
+    rig.setSequence(0u, dAttackDirection::kRightSequenceId);
+
+    const BodyId unowned{ 99u };
+    REQUIRE_FALSE(unowned == rig.rootBodyId(0u));
+    REQUIRE_FALSE(unowned == rig.rootBodyId(1u));
+
+    dAttackRadialSimulation::DAttackHit hit{};
+    hit.position = glm::vec3(0.f);
+    hit.hitRootBodyId = unowned;
+    hit.swingTangent = glm::vec3(0.f);
+    hit.targetId = SimCharacterId::None;
+    rig.brawler(0u).editAllState().editDerivedState()
+        .edit<dAttackRadialSimulation::DerivedState>().editHitsThisTick().push_back(hit);
+    rig.route(7u);
+    for (const unsigned int id : { 0u, 1u })
+    {
+        INFO("character " << id);
+        requireNoReaction(rig.inbound(id));
+    }
+}
+
+#endif // WITH_LOW_LEVEL_TESTS

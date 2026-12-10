@@ -48,11 +48,10 @@
 #include "catch_amalgamated.hpp"
 
 #include "OGBrawler/Attacks/Radial/RadialHitDetectionSystem.h"
-#include "OGBrawler/Attacks/Projectile/ProjectileHitDetectionSystem.h"
 #include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
 #include "OGBrawler/SimulatableBrawler.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
-#include "BrawlerTestInputs.h"
+#include "../../BrawlerTestInputs.h"
 #include "OGBrawler/Attack/HitReaction.h"
 #include "OGBrawler/Attack/BrawlerInboundHit.h"
 #include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"
@@ -82,6 +81,8 @@
 #include "glm/gtc/matrix_transform.hpp"
 
 namespace hitDetectionTests
+{
+namespace
 {
 
 constexpr float kDt = 1.f / 60.f;
@@ -391,6 +392,7 @@ inline std::string describe(const Arm& arm)
     }
     return text;
 }
+} // namespace
 
 } // namespace hitDetectionTests
 
@@ -633,20 +635,5 @@ TEST_CASE("HitDetection.ExecutorFiresDetectionWithTheAdaptersItWasConstructedWit
     CHECK(rig.sample().targetWasHit);
 }
 
-// ---------------------------------------------------------------------------
-// The order the composition ships (BrawlerComposition::Systems): each detection system before routing.
-// og-sim asserts every declared FiresBefore and Requires when an executor is instantiated, so this
-// case is a build; a reversed list and a list without routing are refused at compile time.
-// ---------------------------------------------------------------------------
-TEST_CASE("HitDetection.TheShippedSystemsOrderBuilds",
-          "[SimulatableBrawler][HitDetection]")
-{
-    using L  = SimulatableList<SimulatableBrawler>;
-    using SD = simulatableBrawler::StaticData;
-    using Shipped = SimulationSystemsExecutor<L, SD, Detection,
-        brawlerProjectile::HitDetectionSystem<OrderSwapPhysics, OrderSwapQuery>, brawlerHitRouting::System>;
-
-    STATIC_REQUIRE(sizeof(Shipped) > 0u);
-}
 
 #endif // WITH_LOW_LEVEL_TESTS

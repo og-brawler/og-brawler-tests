@@ -608,7 +608,7 @@ TEST_CASE("BrawlerProjectile.DamageOnGuardBack", "[BrawlerProjectile]")
 
 // ---------------------------------------------------------------------------
 // T31 — Test: projectile hits a GUARD body whose forward axis is ~pi/4 off the
-// incoming projectile direction. This is INSIDE the radial's old outer cone
+// incoming projectile direction. This is INSIDE the swing's old outer cone
 // (pi/4 < pi/2) but OUTSIDE the new MIDDLE section (pi/4 > 0.25 rad). With the
 // projectile block threshold narrowed to the middle section, the guard no longer
 // covers this angle → DAMAGE hit, not a block.

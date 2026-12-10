@@ -17,4 +17,4 @@ How the list was recorded, and where the pass's list is cut into groups: `Presen
 ## 2. Seen failing
 
 With the two A27 faults (an arc of the aim circle dropped, the arrow drawn outside the indicator frame), this case stays
-green: neither touches the projectile's calls, and the cut after the radial's group follows the radial's own count.
+green: neither touches the projectile's calls, and the cut after the other attack's group follows that group's own count.

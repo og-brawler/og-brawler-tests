@@ -26,7 +26,7 @@ their own.
 
 ## 2. The rig
 
-The rig is a parameterised copy of the one in `BrawlerHitDetectionBehaviourTest.cpp`, with the same
+The rig is a parameterised copy of the one in `RadialHitDetectionBehaviourTest.cpp`, with the same
 geometry, aims and swing timing (press at tick 16, contact on tick 40). It differs in one way: every
 storage key and engine handle comes from a `Handles` value, so that two rigs can model two peers.
 The original hard-codes keys 0/1 and bodies 30-33. That file is still in the old comment
@@ -39,7 +39,7 @@ convention, so extracting its rig into a shared header would have meant converti
   also its guard while the guard shape is enabled. The guard sub-simulation enables the shape
   whenever the target's machine is `Idle` (`DAttackGuardSimulation.h`, the shape toggle at the end
   of its integrate). So "guard dropped" in this file means the guard is **turned away** from the
-  attacker, as in `BrawlerHitDetectionBehaviourTest.cpp` (`turnedAwayAim`). It does not mean the
+  attacker, as in `RadialHitDetectionBehaviourTest.cpp` (`turnedAwayAim`). It does not mean the
   shape is disabled.
 * Storage keys start at 1 because task 25 reserves `SimCharacterId` 0 for "no character". A
   `static_assert` enforces this.

@@ -15,7 +15,7 @@ does, so the four scenes' `goldenTraceData` never meet), and four cases.
 |---|---|---|
 | `BrawlerJoltCoreGoldenTrace.ScriptCoversEveryTickOnce` | `[GoldenTrace]` | every character has exactly one script row on every tick (`ticksNotCoveredOnce` is 0) |
 | `BrawlerJoltCoreGoldenTrace.MatchesTheRecordedTrace` | `[GoldenTrace]` | runs the scene and compares it with the recording (`requireMatchesTheRecordedTrace`): exact by default or with `OG_GOLDEN_MODE=exact`, within the envelope with `bounds` |
-| `BrawlerJoltCoreGoldenTrace.SceneHoldsItsEvents` | `[GoldenTrace]` | runs the event log (`observe`), prints it, and checks that floorWalkTicks, rampTicks, plateauTicks and guardHeldTicks are above 0, deaths and respawns at least 1; and the forbidden inputs never occur: attackButtonTicks, actionIdTicks and heldProjectilePressTicks are 0, as are the swing starts and the Hadouken launches |
+| `BrawlerJoltCoreGoldenTrace.SceneHoldsItsEvents` | `[GoldenTrace]` | runs the event log (`observe`), prints it, and checks that floorWalkTicks, rampTicks, plateauTicks and frozenTicks are above 0 (the scene has no attack, so its frozen ticks are a held guard's), deaths and respawns at least 1; and the forbidden inputs never occur: attackButtonTicks, actionIdTicks and heldProjectilePressTicks are 0, as are the swing starts and the Hadouken launches |
 | `BrawlerJoltCoreGoldenTrace.Record` | `[.GoldenRecord]` | hidden; writes the two `.inl` files to `OG_GOLDEN_OUT` (`recordGoldenAndEnvelope`) and prints the event log |
 
 The self-check runs the scene a second time rather than reading the recording, so it fails on today's code, not on
