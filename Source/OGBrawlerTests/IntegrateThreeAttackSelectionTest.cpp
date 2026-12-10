@@ -471,8 +471,8 @@ TEST_CASE("DAttack.Integrate3.InboundHitTransitionsToHitFlinch", "[DAttack][HitF
 // "No, and it should also block guarding."
 //
 // ⭐⭐ WHY THIS LIVES IN THE MACHINE AND NOT BEHIND A MOVEMENT FLAG, and it is the
-// architecture that decides it rather than taste: `ExecutionOrder` is machine -> guard -> radial
-// -> projectile -> movement LAST, and movement declares `ExternalDeps<const machine::State&>`, so
+// architecture that decides it rather than taste: `ExecutionOrder` is machine -> guard -> projectile
+// -> radial -> ring-out -> movement LAST, and movement declares `ExternalDeps<const machine::State&>`, so
 // the machine CANNOT read movement without `findFirstViolation` rejecting it. A lockout that gates
 // attacking AND guarding AND the body has to live where all three can see it. `HitFlinch` already
 // is that state: the veto sits ahead of the switch so attack input is refused, and
