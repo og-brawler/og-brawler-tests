@@ -11,7 +11,11 @@
 Source: `BrawlerJoltSlopeGoldenTraceTest.cpp`. This file has no guards document: nothing in it needs a `⛔` tag. The
 scenario is in `GoldenTraceSlopeScenario-rationale.md`, the harness in `GoldenTraceScene-rationale.md`, the format in
 `GoldenTraceFormat-rationale.md`. The test runs the slope scenario through `goldenTraceScene::Scene` and compares it
-with `BrawlerJoltSlopeGolden.inl` and `BrawlerJoltSlopeGoldenEnvelope.inl`. They were recorded at og-ground-aligned-attacks
+with one stored trace per owner, `BrawlerJoltSlopeGoldenCore.inl`, `BrawlerJoltSlopeGoldenRadial.inl` and
+`BrawlerJoltSlopeGoldenProjectile.inl` and their envelopes, recorded by og-brawler-feature-separation task A25b
+(2026-12-10) when it split the stored trace by owner and moved the test to `Attacks/Interaction/`
+(`GoldenTraceScene-rationale.md` §7). The unsplit trace, `BrawlerJoltSlopeGolden.inl` and its envelope, stays in
+`GoldenTrace/` until task G2 for the union check; the history below is that recording's. It was recorded at og-ground-aligned-attacks
 task 3 as the baseline with the attacks built horizontally, re-recorded at task 3b, when the convex crease pair moved
 (`GoldenTraceSlopeScenario-rationale.md` §5), and re-recorded at task 10, the flip that turned the ground-aligned attacks
 on (the initiative's compile-time knob; task 14 deleted it and the recording stayed exact), and again at task 13b, which gave the movement the attack's ground rule
@@ -25,17 +29,18 @@ describes the crease reach sweep in `CreaseReachTest.cpp`, which chose the creas
 The writer (`goldenTrace::writeGoldenInl`, `goldenTrace::writeEnvelopeInl`) puts every golden in the namespaces
 `goldenTraceData` and `goldenTraceEnvelopeData`, as `inline constexpr` arrays. An inline variable has one definition per
 program, and the flat test includes its own files with the same names: two different definitions of one inline variable
-break the one-definition rule, and the linker keeps one of them without a diagnostic. So this test includes its two
-files inside `namespace slopeGoldenData`, which makes every name distinct; the files stay exactly as the writer wrote
-them. `recordedSlopeGolden` and `recordedSlopeEnvelope` view them; when either file is absent (`__has_include`), the
-compare case fails at its first `REQUIRE`.
+break the one-definition rule, and the linker keeps one of them without a diagnostic. So this test includes each
+owner's two files inside a namespace of its own (`slopeGoldenCoreData`, `slopeGoldenRadialData`,
+`slopeGoldenProjectileData`), which makes every name distinct; the files stay exactly as the writer wrote them. One
+golden view and one envelope view per owner read them; when either of an owner's files is absent (`__has_include`),
+that owner's compare case fails at its first `REQUIRE`. Each record case passes the writer the docs pointer line `// ../../GoldenTrace/docs/GoldenTraceFormat-rationale.md`, the path to the format's docs from this folder, so every stored file here carries a pointer that resolves (`GoldenTraceFormat-rationale.md` §3).
 
 ## 2. The cases
 
 | case | tag | what it does |
 |---|---|---|
 | `ScriptCoversEveryTickOnce` | `[GoldenTrace]` | every one of the seven characters has exactly one input row on every tick |
-| `MatchesTheRecordedTrace` | `[GoldenTrace]` | runs the scenario and compares it with the golden in the mode `OG_GOLDEN_MODE` names, as the flat case does (`goldenTraceScene::requireMatchesTheRecordedTrace`, `BrawlerJoltGoldenTraceTest-rationale.md` §2) |
+| `MatchesTheRecordedCoreTrace`, `MatchesTheRecordedRadialTrace`, `MatchesTheRecordedProjectileTrace` | `[GoldenTrace]` | each runs the scenario with one owner and compares it with that owner's stored trace in the mode `OG_GOLDEN_MODE` names, as the flat cases do (`goldenTraceScene::requireMatchesTheRecordedTrace`, `BrawlerJoltGoldenTraceTest-rationale.md` §2) |
 | `PrintsTheSlopeMeasurements` | `[GoldenTrace]` | prints one `[GoldenTrace.slope]` line (§3) |
 | `PrintsTheSlopeMeasurementsUnderLegacy` | `[GoldenTrace]` | the same measurement with the movement's support law set to Legacy, and how far that run is from the recording (§2.1); task 37 deleted it with the Legacy law |
 | `SwingsFollowTheGround` | `[GoldenTrace]` | every swing's plane at its start and through the swing (§7) |
@@ -43,7 +48,7 @@ compare case fails at its first `REQUIRE`.
 | `GuardsBlockInTheGroundPlane` | `[GoldenTrace]` | B's guard blocks A's overhead, C's guard each side swing (§7) |
 | `ProjectilesFollowTheSlope` | `[GoldenTrace]` | both shots keep their height above the face, and C's guard blocks A's (§7) |
 | `KnockbacksFollowTheAttackersSwing` | `[GoldenTrace]` | same-face slides, crease launches and entries, the overhead's stun (§7) |
-| `Record` | `[.GoldenRecord]` | hidden: records the golden and its envelope (28 nudged runs: 7 characters, 2 components, 2 directions) into `OG_GOLDEN_OUT` |
+| `RecordCore`, `RecordRadial`, `RecordProjectile` | `[.GoldenRecord]` | hidden: each records one owner's golden and its envelope (28 nudged runs: 7 characters, 2 components, 2 directions) into `OG_GOLDEN_OUT` |
 
 The full names are `BrawlerJoltSlopeGoldenTrace.` followed by the case name.
 
@@ -247,9 +252,10 @@ rationale §3 and §4), so its numbers compare with the flip's only where those 
 From the project root, after building OGBrawlerTests:
 
     mkdir -p "$TMP/golden" && OG_GOLDEN_OUT="$TMP/golden" OG_GOLDEN_SOURCE="<repo and submodule HEADs>" \
-      Binaries/Win64/OGBrawlerTests/OGBrawlerTests.exe "BrawlerJoltSlopeGoldenTrace.Record"
+      Binaries/Win64/OGBrawlerTests/OGBrawlerTests.exe "BrawlerJoltSlopeGoldenTrace.RecordCore"
 
-Then copy the two files it wrote, unedited, into `GoldenTrace/`, touch `BrawlerJoltSlopeGoldenTraceTest.cpp` (the
+and the same for `RecordRadial` and `RecordProjectile`. Then copy the files they wrote, unedited, into
+`Attacks/Interaction/`, touch `BrawlerJoltSlopeGoldenTraceTest.cpp` (the
 golden is included through `__has_include`, `BrawlerJoltGoldenTraceTest-rationale.md` §3), rebuild, and run
 `"[GoldenTrace]"` twice. At task 3 the recording printed `samples=537 fields=420 values=451080` (3.8 MB of golden),
 and the envelope's largest position metric was 0.0041 cm with no discrete divergence. Task 3b's re-recording printed
@@ -262,7 +268,9 @@ source string. Task 36's printed the same counts, `goldenBytes=3931012 envelopeB
 (position 0.0041 cm, planar 5.96e-8) and no discrete divergence. og-input-latency task 20's (`/fp:precise`) printed the
 same counts, `goldenBytes=3920482 envelopeBytes=39209`, the same two maxima and no discrete divergence. Task 22's
 (`simTrig`) printed the same counts, `goldenBytes=3920730 envelopeBytes=39287` and the same two maxima. A one-ULP edit of
-one recorded value fails exact mode at that value's first sample.
+one recorded value fails exact mode at that value's first sample. Task A25b's three per-owner recordings printed
+537 samples each: the core's 133 fields (`values=154119`), the radial's 112 (`values=101493`) and the projectile's 175
+(`values=195468`); together 420 fields and 451080 values, the unsplit recording's counts.
 
 Re-record when a change alters the slope behaviour on purpose or the recorded fields change. Never edit either file by
 hand.

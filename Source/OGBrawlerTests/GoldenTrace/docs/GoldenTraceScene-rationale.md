@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
+<!-- lint-external-ref: BrawlerJoltGoldenTrace.MatchesTheRecordedTrace -- a RETIRED Catch2 case -- og-brawler-feature-separation task A25b split it by owner into MatchesTheRecordedCoreTrace, …RadialTrace and …ProjectileTrace; §3 records task 3's run of it -->
 # GoldenTraceScene — rationale
 
 Source: `GoldenTraceScene.h`. This file has no guards document: nothing in it needs a `⛔` tag. It holds the
@@ -115,19 +116,20 @@ it replaced (the order the flat envelope's `kEnvelopeNudges` records).
 
 The two cases every golden needs are shared:
 
-- `goldenTraceScene::requireMatchesTheRecordedTrace` is the body of a `MatchesTheRecordedTrace` case: the mode from
+- `goldenTraceScene::requireMatchesTheRecordedTrace` is the body of a `MatchesTheRecorded<Owner>Trace` case: the mode from
   `OG_GOLDEN_MODE`, the header checks, the comparison and its printed lines
   (`BrawlerJoltGoldenTraceTest-rationale.md` §2).
-- `goldenTraceScene::recordGoldenAndEnvelope` is the body of a `Record` case: it runs the base scenario twice and
+- `goldenTraceScene::recordGoldenAndEnvelope` is the body of a `Record<Owner>` case: it runs the base scenario twice and
   requires the runs to agree bit for bit, runs the nudges, and writes the golden and the envelope under the given file
-  names into `OG_GOLDEN_OUT` (`BrawlerJoltGoldenTraceTest-rationale.md` §3). It returns the base trace, which the flat
-  test passes to its coverage count.
+  names into `OG_GOLDEN_OUT` (`BrawlerJoltGoldenTraceTest-rationale.md` §3). Its third parameter is the docs pointer
+  line both files carry, `goldenTrace::kFormatDocsPointerLine` by default (`GoldenTraceFormat-rationale.md` §3); a
+  test outside `GoldenTrace/` passes the path from its own folder. It returns the base trace.
 
 ## 6. Field owners
 
 **Provenance.** og-brawler-feature-separation task A25a (2026-12-10), the recorder split by owner. Until then the scene
-recorded every field itself, in one member function; that function's body is now the unsplit owner
-(`UnsplitGoldenRecorder-rationale.md`).
+recorded every field itself, in one member function; A25a kept that body as an unsplit owner for the six golden
+tests, and task A25b retired it when each scene's stored trace was split by owner (§7).
 
 `goldenTraceScene::Scene` takes, after its scenario, a list of field owners: `Scene<ScenarioT, Owners...>`. An owner is
 a type with `template <class SceneT> static void record(const SceneT& scene, goldenTrace::Recorder& recorder, const
@@ -151,10 +153,32 @@ The owners today:
 
 | owner | file | its fields |
 |---|---|---|
-| `goldenTraceUnsplit::UnsplitRecorder` | `UnsplitGoldenRecorder.h` | every field, with indexed body names: the six golden tests' recorder |
 | `goldenTraceCore::CoreGoldenFields` | `CoreGoldenFields.h` | the core's (`CoreGoldenFields-rationale.md`) |
 | `radialGolden::RadialGoldenFields` | `Attacks/Radial/RadialGoldenFields.h` | the radial's |
 | `projectileGolden::ProjectileGoldenFields` | `Attacks/Projectile/ProjectileGoldenFields.h` | the projectile's |
 
-The three split owners together record the unsplit owner's fields under the body-name mapping; the union check proves
-it for every scene (`GoldenUnionCheckTest-rationale.md`).
+The three owners together record the fields of the unsplit traces task A0c stored, under the body-name mapping; the
+union check proves it for every scene from the stored traces (`GoldenUnionCheckTest-rationale.md`).
+
+## 7. One stored trace per owner
+
+**Provenance.** og-brawler-feature-separation task A25b (2026-12-10), by the lead's ruling 1.
+
+Each golden scene stores one trace, a golden and its envelope, per owner it stores. A trace's files are named by the
+unsplit file's name up to its golden suffix, then the owner: `BrawlerJoltRadialGoldenCore.inl` and
+`BrawlerJoltRadialGoldenCoreEnvelope.inl` are the radial scene's core trace. Two rules place them:
+
+- a scene stores the trace of every owner with a field that moves in the scene's unsplit trace;
+- a trace and its test live in the folder named by the features of the scene's script and of the trace's owner
+  together: `GoldenTrace/` for none, `Attacks/Radial/` or `Attacks/Projectile/` for one, `Attacks/Interaction/` for both.
+
+| scene | stored owners | where |
+|---|---|---|
+| core | core; radial | `GoldenTrace/`; `Attacks/Radial/` |
+| radial | core, radial | `Attacks/Radial/` |
+| projectile | core, projectile; radial | `Attacks/Projectile/`; `Attacks/Interaction/` |
+| interaction, flat, slope | core, radial, projectile | `Attacks/Interaction/` |
+
+That is 16 traces. The core and radial scenes store no projectile trace: every projectile field holds one value through
+them, which the union check proves from the stored data. The unsplit traces stay in `GoldenTrace/` until task G2,
+for the union check only.

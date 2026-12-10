@@ -495,7 +495,8 @@ void requireMatchesTheRecordedTrace(bool recorded, const goldenTrace::GoldenView
 }
 
 template <Scenario ScenarioT, typename... Owners>
-goldenTrace::Trace recordGoldenAndEnvelope(const std::string& goldenFileName, const std::string& envelopeFileName)
+goldenTrace::Trace recordGoldenAndEnvelope(const std::string& goldenFileName, const std::string& envelopeFileName,
+    std::string_view docsPointerLine = goldenTrace::kFormatDocsPointerLine)
 {
     static_assert(sizeof...(Owners) > 0u,
         "goldenTraceScene::recordGoldenAndEnvelope: name at least one field owner, recordGoldenAndEnvelope<ScenarioT, Owners...>");
@@ -520,8 +521,8 @@ goldenTrace::Trace recordGoldenAndEnvelope(const std::string& goldenFileName, co
     const std::vector<goldenTrace::EnvelopeRow> envelope = goldenTrace::envelopeOf(base, nudgedRuns);
 
     const std::string golden = goldenTrace::writeGoldenInl(base, ScenarioT::kDtSeconds, ScenarioT::kScenarioTicks, source,
-        ScenarioT::kGenerator);
-    const std::string envelopeText = goldenTrace::writeEnvelopeInl(base.ticks, envelope, nudges, source);
+        ScenarioT::kGenerator, docsPointerLine);
+    const std::string envelopeText = goldenTrace::writeEnvelopeInl(base.ticks, envelope, nudges, source, docsPointerLine);
     const std::string directory = *outDirectory + "/";
     REQUIRE(writeBytes(directory + goldenFileName, golden));
     REQUIRE(writeBytes(directory + envelopeFileName, envelopeText));

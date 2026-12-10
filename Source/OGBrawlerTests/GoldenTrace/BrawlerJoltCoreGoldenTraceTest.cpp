@@ -4,53 +4,50 @@
 
 #include "catch_amalgamated.hpp"
 
-#include "GoldenTraceFormat.h"
+#include "CoreGoldenFields.h"
 #include "GoldenTraceCoreScenario.h"
+#include "GoldenTraceFormat.h"
 #include "GoldenTraceReferenceScene.h"
 #include "GoldenTraceScene.h"
-#include "UnsplitGoldenRecorder.h"
 
-#include <iterator>
+#include <string_view>
 
-#if __has_include("BrawlerJoltCoreGolden.inl") && __has_include("BrawlerJoltCoreGoldenEnvelope.inl")
-namespace coreGoldenData
+#if __has_include("BrawlerJoltCoreGoldenCore.inl") && __has_include("BrawlerJoltCoreGoldenCoreEnvelope.inl")
+namespace coreGoldenCoreData
 {
-#include "BrawlerJoltCoreGolden.inl"
-#include "BrawlerJoltCoreGoldenEnvelope.inl"
-} // namespace coreGoldenData
+#include "BrawlerJoltCoreGoldenCore.inl"
+#include "BrawlerJoltCoreGoldenCoreEnvelope.inl"
+} // namespace coreGoldenCoreData
 
 namespace
 {
-inline constexpr bool kGoldenRecorded = true;
+inline constexpr bool kCoreRecorded = true;
 
-goldenTrace::GoldenView recordedGolden()
+goldenTrace::GoldenView recordedCoreGolden()
 {
-    using namespace coreGoldenData;
+    using namespace coreGoldenCoreData;
     static_assert(goldenTrace::everyFieldHasABound(goldenTraceData::kGoldenFields),
-        "BrawlerJoltCoreGolden.inl: every recorded field has a bound class (a 'p' field's last name segment is position, linearVelocity "
+        "BrawlerJoltCoreGoldenCore.inl: every recorded field has a bound class (a 'p' field's last name segment is position, linearVelocity "
         "or velocity, and no field is 'd')");
-    return goldenTrace::GoldenView{ &goldenTraceData::kGoldenHeader, goldenTraceData::kGoldenFields,
-        std::size(goldenTraceData::kGoldenFields), goldenTraceData::kGoldenTicks, std::size(goldenTraceData::kGoldenTicks),
-        goldenTraceData::kGoldenValues, std::size(goldenTraceData::kGoldenValues) };
+    return goldenTrace::goldenViewOf(goldenTraceData::kGoldenHeader, goldenTraceData::kGoldenFields, goldenTraceData::kGoldenTicks,
+        goldenTraceData::kGoldenValues);
 }
 
-goldenTrace::EnvelopeView recordedEnvelope()
+goldenTrace::EnvelopeView recordedCoreEnvelope()
 {
-    using namespace coreGoldenData;
+    using namespace coreGoldenCoreData;
     static_assert(sizeof(goldenTraceEnvelopeData::kEnvelopeTagOrder) - 1u == goldenTrace::kTagCount,
-        "BrawlerJoltCoreGoldenEnvelope.inl stores one envelope column per golden tag");
-    return goldenTrace::EnvelopeView{ &goldenTraceEnvelopeData::kEnvelopeHeader, goldenTraceEnvelopeData::kEnvelopeNudges,
-        std::size(goldenTraceEnvelopeData::kEnvelopeNudges), goldenTraceEnvelopeData::kEnvelopeTicks,
-        std::size(goldenTraceEnvelopeData::kEnvelopeTicks), goldenTraceEnvelopeData::kEnvelopeValues,
-        std::size(goldenTraceEnvelopeData::kEnvelopeValues) };
+        "BrawlerJoltCoreGoldenCoreEnvelope.inl stores one envelope column per golden tag");
+    return goldenTrace::envelopeViewOf(goldenTraceEnvelopeData::kEnvelopeHeader, goldenTraceEnvelopeData::kEnvelopeNudges,
+        goldenTraceEnvelopeData::kEnvelopeTicks, goldenTraceEnvelopeData::kEnvelopeValues);
 }
 } // namespace
 #else
 namespace
 {
-inline constexpr bool kGoldenRecorded = false;
-goldenTrace::GoldenView recordedGolden() { return {}; }
-goldenTrace::EnvelopeView recordedEnvelope() { return {}; }
+inline constexpr bool kCoreRecorded = false;
+goldenTrace::GoldenView recordedCoreGolden() { return {}; }
+goldenTrace::EnvelopeView recordedCoreEnvelope() { return {}; }
 } // namespace
 #endif
 
@@ -60,9 +57,10 @@ TEST_CASE("BrawlerJoltCoreGoldenTrace.ScriptCoversEveryTickOnce", "[GoldenTrace]
     REQUIRE(goldenTraceReferenceScene::ticksNotCoveredOnce(kScript, kCharacters, kSceneTicks) == 0u);
 }
 
-TEST_CASE("BrawlerJoltCoreGoldenTrace.MatchesTheRecordedTrace", "[GoldenTrace]")
+TEST_CASE("BrawlerJoltCoreGoldenTrace.MatchesTheRecordedCoreTrace", "[GoldenTrace]")
 {
-    goldenTraceScene::requireMatchesTheRecordedTrace<goldenTraceCoreScenario::Scenario, goldenTraceUnsplit::UnsplitRecorder>(kGoldenRecorded, recordedGolden(), recordedEnvelope());
+    goldenTraceScene::requireMatchesTheRecordedTrace<goldenTraceCoreScenario::Scenario, goldenTraceCore::CoreGoldenFields>(kCoreRecorded, recordedCoreGolden(),
+        recordedCoreEnvelope());
 }
 
 TEST_CASE("BrawlerJoltCoreGoldenTrace.SceneHoldsItsEvents", "[GoldenTrace]")
@@ -82,9 +80,10 @@ TEST_CASE("BrawlerJoltCoreGoldenTrace.SceneHoldsItsEvents", "[GoldenTrace]")
     CHECK(events.hadoukenLaunches == 0u);
 }
 
-TEST_CASE("BrawlerJoltCoreGoldenTrace.Record", "[.GoldenRecord]")
+TEST_CASE("BrawlerJoltCoreGoldenTrace.RecordCore", "[.GoldenRecord]")
 {
-    goldenTraceScene::recordGoldenAndEnvelope<goldenTraceCoreScenario::Scenario, goldenTraceUnsplit::UnsplitRecorder>("BrawlerJoltCoreGolden.inl", "BrawlerJoltCoreGoldenEnvelope.inl");
+    goldenTraceScene::recordGoldenAndEnvelope<goldenTraceCoreScenario::Scenario, goldenTraceCore::CoreGoldenFields>("BrawlerJoltCoreGoldenCore.inl",
+        "BrawlerJoltCoreGoldenCoreEnvelope.inl");
     goldenTraceReferenceScene::printEvents("core", goldenTraceReferenceScene::observe<goldenTraceCoreScenario::Scenario>());
 }
 

@@ -4,10 +4,12 @@
 
 #include "catch_amalgamated.hpp"
 
-#include "GoldenTraceFormat.h"
-#include "GoldenTraceScene.h"
-#include "GoldenTraceSlopeScenario.h"
-#include "UnsplitGoldenRecorder.h"
+#include "../../GoldenTrace/CoreGoldenFields.h"
+#include "../../GoldenTrace/GoldenTraceFormat.h"
+#include "../../GoldenTrace/GoldenTraceScene.h"
+#include "../../GoldenTrace/GoldenTraceSlopeScenario.h"
+#include "../Projectile/ProjectileGoldenFields.h"
+#include "../Radial/RadialGoldenFields.h"
 
 #include "glm/gtc/matrix_transform.hpp"
 #include "glm/gtc/quaternion.hpp"
@@ -31,51 +33,132 @@
 #include <limits>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 #include <vector>
 
-#if __has_include("BrawlerJoltSlopeGolden.inl") && __has_include("BrawlerJoltSlopeGoldenEnvelope.inl")
-namespace slopeGoldenData
+#if __has_include("BrawlerJoltSlopeGoldenCore.inl") && __has_include("BrawlerJoltSlopeGoldenCoreEnvelope.inl")
+namespace slopeGoldenCoreData
 {
-#include "BrawlerJoltSlopeGolden.inl"
-#include "BrawlerJoltSlopeGoldenEnvelope.inl"
-} // namespace slopeGoldenData
+#include "BrawlerJoltSlopeGoldenCore.inl"
+#include "BrawlerJoltSlopeGoldenCoreEnvelope.inl"
+} // namespace slopeGoldenCoreData
 
 namespace
 {
-inline constexpr bool kSlopeGoldenRecorded = true;
+inline constexpr bool kCoreRecorded = true;
 
-goldenTrace::GoldenView recordedSlopeGolden()
+goldenTrace::GoldenView recordedCoreGolden()
 {
-    using namespace slopeGoldenData;
+    using namespace slopeGoldenCoreData;
     static_assert(goldenTrace::everyFieldHasABound(goldenTraceData::kGoldenFields),
-        "BrawlerJoltSlopeGolden.inl: every recorded field has a bound class (a 'p' field's last name segment is position, "
-        "linearVelocity or velocity, and no field is 'd')");
-    return goldenTrace::GoldenView{ &goldenTraceData::kGoldenHeader, goldenTraceData::kGoldenFields,
-        std::size(goldenTraceData::kGoldenFields), goldenTraceData::kGoldenTicks, std::size(goldenTraceData::kGoldenTicks),
-        goldenTraceData::kGoldenValues, std::size(goldenTraceData::kGoldenValues) };
+        "BrawlerJoltSlopeGoldenCore.inl: every recorded field has a bound class (a 'p' field's last name segment is position, linearVelocity "
+        "or velocity, and no field is 'd')");
+    return goldenTrace::goldenViewOf(goldenTraceData::kGoldenHeader, goldenTraceData::kGoldenFields, goldenTraceData::kGoldenTicks,
+        goldenTraceData::kGoldenValues);
 }
 
-goldenTrace::EnvelopeView recordedSlopeEnvelope()
+goldenTrace::EnvelopeView recordedCoreEnvelope()
 {
-    using namespace slopeGoldenData;
+    using namespace slopeGoldenCoreData;
     static_assert(sizeof(goldenTraceEnvelopeData::kEnvelopeTagOrder) - 1u == goldenTrace::kTagCount,
-        "BrawlerJoltSlopeGoldenEnvelope.inl stores one envelope column per golden tag");
-    return goldenTrace::EnvelopeView{ &goldenTraceEnvelopeData::kEnvelopeHeader, goldenTraceEnvelopeData::kEnvelopeNudges,
-        std::size(goldenTraceEnvelopeData::kEnvelopeNudges), goldenTraceEnvelopeData::kEnvelopeTicks,
-        std::size(goldenTraceEnvelopeData::kEnvelopeTicks), goldenTraceEnvelopeData::kEnvelopeValues,
-        std::size(goldenTraceEnvelopeData::kEnvelopeValues) };
+        "BrawlerJoltSlopeGoldenCoreEnvelope.inl stores one envelope column per golden tag");
+    return goldenTrace::envelopeViewOf(goldenTraceEnvelopeData::kEnvelopeHeader, goldenTraceEnvelopeData::kEnvelopeNudges,
+        goldenTraceEnvelopeData::kEnvelopeTicks, goldenTraceEnvelopeData::kEnvelopeValues);
 }
 } // namespace
 #else
 namespace
 {
-inline constexpr bool kSlopeGoldenRecorded = false;
-goldenTrace::GoldenView recordedSlopeGolden() { return {}; }
-goldenTrace::EnvelopeView recordedSlopeEnvelope() { return {}; }
+inline constexpr bool kCoreRecorded = false;
+goldenTrace::GoldenView recordedCoreGolden() { return {}; }
+goldenTrace::EnvelopeView recordedCoreEnvelope() { return {}; }
 } // namespace
 #endif
+
+#if __has_include("BrawlerJoltSlopeGoldenRadial.inl") && __has_include("BrawlerJoltSlopeGoldenRadialEnvelope.inl")
+namespace slopeGoldenRadialData
+{
+#include "BrawlerJoltSlopeGoldenRadial.inl"
+#include "BrawlerJoltSlopeGoldenRadialEnvelope.inl"
+} // namespace slopeGoldenRadialData
+
+namespace
+{
+inline constexpr bool kRadialRecorded = true;
+
+goldenTrace::GoldenView recordedRadialGolden()
+{
+    using namespace slopeGoldenRadialData;
+    static_assert(goldenTrace::everyFieldHasABound(goldenTraceData::kGoldenFields),
+        "BrawlerJoltSlopeGoldenRadial.inl: every recorded field has a bound class (a 'p' field's last name segment is position, linearVelocity "
+        "or velocity, and no field is 'd')");
+    return goldenTrace::goldenViewOf(goldenTraceData::kGoldenHeader, goldenTraceData::kGoldenFields, goldenTraceData::kGoldenTicks,
+        goldenTraceData::kGoldenValues);
+}
+
+goldenTrace::EnvelopeView recordedRadialEnvelope()
+{
+    using namespace slopeGoldenRadialData;
+    static_assert(sizeof(goldenTraceEnvelopeData::kEnvelopeTagOrder) - 1u == goldenTrace::kTagCount,
+        "BrawlerJoltSlopeGoldenRadialEnvelope.inl stores one envelope column per golden tag");
+    return goldenTrace::envelopeViewOf(goldenTraceEnvelopeData::kEnvelopeHeader, goldenTraceEnvelopeData::kEnvelopeNudges,
+        goldenTraceEnvelopeData::kEnvelopeTicks, goldenTraceEnvelopeData::kEnvelopeValues);
+}
+} // namespace
+#else
+namespace
+{
+inline constexpr bool kRadialRecorded = false;
+goldenTrace::GoldenView recordedRadialGolden() { return {}; }
+goldenTrace::EnvelopeView recordedRadialEnvelope() { return {}; }
+} // namespace
+#endif
+
+#if __has_include("BrawlerJoltSlopeGoldenProjectile.inl") && __has_include("BrawlerJoltSlopeGoldenProjectileEnvelope.inl")
+namespace slopeGoldenProjectileData
+{
+#include "BrawlerJoltSlopeGoldenProjectile.inl"
+#include "BrawlerJoltSlopeGoldenProjectileEnvelope.inl"
+} // namespace slopeGoldenProjectileData
+
+namespace
+{
+inline constexpr bool kProjectileRecorded = true;
+
+goldenTrace::GoldenView recordedProjectileGolden()
+{
+    using namespace slopeGoldenProjectileData;
+    static_assert(goldenTrace::everyFieldHasABound(goldenTraceData::kGoldenFields),
+        "BrawlerJoltSlopeGoldenProjectile.inl: every recorded field has a bound class (a 'p' field's last name segment is position, linearVelocity "
+        "or velocity, and no field is 'd')");
+    return goldenTrace::goldenViewOf(goldenTraceData::kGoldenHeader, goldenTraceData::kGoldenFields, goldenTraceData::kGoldenTicks,
+        goldenTraceData::kGoldenValues);
+}
+
+goldenTrace::EnvelopeView recordedProjectileEnvelope()
+{
+    using namespace slopeGoldenProjectileData;
+    static_assert(sizeof(goldenTraceEnvelopeData::kEnvelopeTagOrder) - 1u == goldenTrace::kTagCount,
+        "BrawlerJoltSlopeGoldenProjectileEnvelope.inl stores one envelope column per golden tag");
+    return goldenTrace::envelopeViewOf(goldenTraceEnvelopeData::kEnvelopeHeader, goldenTraceEnvelopeData::kEnvelopeNudges,
+        goldenTraceEnvelopeData::kEnvelopeTicks, goldenTraceEnvelopeData::kEnvelopeValues);
+}
+} // namespace
+#else
+namespace
+{
+inline constexpr bool kProjectileRecorded = false;
+goldenTrace::GoldenView recordedProjectileGolden() { return {}; }
+goldenTrace::EnvelopeView recordedProjectileEnvelope() { return {}; }
+} // namespace
+#endif
+
+namespace
+{
+inline constexpr std::string_view kTraceDocsPointerLine = "// ../../GoldenTrace/docs/GoldenTraceFormat-rationale.md";
+} // namespace
 
 namespace
 {
@@ -741,10 +824,22 @@ TEST_CASE("BrawlerJoltSlopeGoldenTrace.ScriptCoversEveryTickOnce", "[GoldenTrace
     REQUIRE(coveredTicks == uint32_t(SlopeScenario::characters().size()) * SlopeScenario::kScenarioTicks);
 }
 
-TEST_CASE("BrawlerJoltSlopeGoldenTrace.MatchesTheRecordedTrace", "[GoldenTrace]")
+TEST_CASE("BrawlerJoltSlopeGoldenTrace.MatchesTheRecordedCoreTrace", "[GoldenTrace]")
 {
-    goldenTraceScene::requireMatchesTheRecordedTrace<SlopeScenario, goldenTraceUnsplit::UnsplitRecorder>(kSlopeGoldenRecorded, recordedSlopeGolden(),
-        recordedSlopeEnvelope());
+    goldenTraceScene::requireMatchesTheRecordedTrace<SlopeScenario, goldenTraceCore::CoreGoldenFields>(kCoreRecorded, recordedCoreGolden(),
+        recordedCoreEnvelope());
+}
+
+TEST_CASE("BrawlerJoltSlopeGoldenTrace.MatchesTheRecordedRadialTrace", "[GoldenTrace]")
+{
+    goldenTraceScene::requireMatchesTheRecordedTrace<SlopeScenario, radialGolden::RadialGoldenFields>(kRadialRecorded, recordedRadialGolden(),
+        recordedRadialEnvelope());
+}
+
+TEST_CASE("BrawlerJoltSlopeGoldenTrace.MatchesTheRecordedProjectileTrace", "[GoldenTrace]")
+{
+    goldenTraceScene::requireMatchesTheRecordedTrace<SlopeScenario, projectileGolden::ProjectileGoldenFields>(kProjectileRecorded, recordedProjectileGolden(),
+        recordedProjectileEnvelope());
 }
 
 TEST_CASE("BrawlerJoltSlopeGoldenTrace.PrintsTheSlopeMeasurements", "[GoldenTrace]")
@@ -887,9 +982,22 @@ TEST_CASE("BrawlerJoltSlopeGoldenTrace.KnockbacksFollowTheAttackersSwing", "[Gol
     CHECK(stun.horizontalTravel < 0.01);
 }
 
-TEST_CASE("BrawlerJoltSlopeGoldenTrace.Record", "[.GoldenRecord]")
+TEST_CASE("BrawlerJoltSlopeGoldenTrace.RecordCore", "[.GoldenRecord]")
 {
-    goldenTraceScene::recordGoldenAndEnvelope<SlopeScenario, goldenTraceUnsplit::UnsplitRecorder>("BrawlerJoltSlopeGolden.inl", "BrawlerJoltSlopeGoldenEnvelope.inl");
+    goldenTraceScene::recordGoldenAndEnvelope<SlopeScenario, goldenTraceCore::CoreGoldenFields>("BrawlerJoltSlopeGoldenCore.inl",
+        "BrawlerJoltSlopeGoldenCoreEnvelope.inl", kTraceDocsPointerLine);
+}
+
+TEST_CASE("BrawlerJoltSlopeGoldenTrace.RecordRadial", "[.GoldenRecord]")
+{
+    goldenTraceScene::recordGoldenAndEnvelope<SlopeScenario, radialGolden::RadialGoldenFields>("BrawlerJoltSlopeGoldenRadial.inl",
+        "BrawlerJoltSlopeGoldenRadialEnvelope.inl", kTraceDocsPointerLine);
+}
+
+TEST_CASE("BrawlerJoltSlopeGoldenTrace.RecordProjectile", "[.GoldenRecord]")
+{
+    goldenTraceScene::recordGoldenAndEnvelope<SlopeScenario, projectileGolden::ProjectileGoldenFields>("BrawlerJoltSlopeGoldenProjectile.inl",
+        "BrawlerJoltSlopeGoldenProjectileEnvelope.inl", kTraceDocsPointerLine);
 }
 
 #endif

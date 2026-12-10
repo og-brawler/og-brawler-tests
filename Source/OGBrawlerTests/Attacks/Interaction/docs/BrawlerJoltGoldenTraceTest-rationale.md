@@ -17,9 +17,18 @@ slope golden (`BrawlerJoltSlopeGoldenTraceTest-rationale.md`) runs through the s
 
 - `FlatScenario`, which hands the scene the flat scenario of `GoldenTraceScenario.h` (characters A and B, spawn slots 0
   and 1 at `kSpawnA` and `kRespawnB`, no scripted teleports, generator `BrawlerJoltGoldenTrace.Record`);
-- the recorded golden's views (`recordedGolden`, `recordedEnvelope`) over `BrawlerJoltGolden.inl` and
-  `BrawlerJoltGoldenEnvelope.inl`;
-- the coverage count (`coverageOf`) and the four cases below.
+- the stored traces' views, one golden and one envelope per owner (`recordedCoreGolden`, `recordedCoreEnvelope` and
+  the radial's and the projectile's), over `BrawlerJoltGoldenCore.inl`, `BrawlerJoltGoldenRadial.inl` and
+  `BrawlerJoltGoldenProjectile.inl` and their envelopes, each pair inside its own namespace (`flatGoldenCoreData`,
+  `flatGoldenRadialData`, `flatGoldenProjectileData`);
+- the coverage count (`coverageOf`) and the cases below.
+
+Task A25b (2026-12-10) split the stored trace by owner (`GoldenTraceScene-rationale.md` §7) and moved the test to
+`Attacks/Interaction/`: the scene's script uses both attacks. The scene stores all three owners' traces. The unsplit
+trace of task A0c and before stays in `GoldenTrace/` as `BrawlerJoltGolden.inl` until task G2, for the union check.
+Its field names index the bodies (`A.body5.CharacterCapsule.position`); the per-owner traces name them by declaration
+(`A.body.CharacterCapsule.position`), and so does the coverage count. The measurements below quote the field names of
+the recording they were made on. Each record case passes the writer the docs pointer line `// ../../GoldenTrace/docs/GoldenTraceFormat-rationale.md`, the path to the format's docs from this folder, so every stored file here carries a pointer that resolves (`GoldenTraceFormat-rationale.md` §3).
 
 The move changed no recorded value: the two `.inl` files are byte-unchanged and the case passes in exact mode
 (`GoldenTraceScene-rationale.md` §3).
@@ -29,10 +38,12 @@ The move changed no recorded value: the two `.inl` files are byte-unchanged and 
 | case | tag | what it does |
 |---|---|---|
 | `ScriptCoversEveryTickOnce` | `[GoldenTrace]` | every character has exactly one input row on every tick |
-| `MatchesTheRecordedTrace` | `[GoldenTrace]` | runs the scenario and compares it with the committed golden, in the mode named by `OG_GOLDEN_MODE`: `exact` (the default) or `bounds`; any other value fails the case |
-| `ScenarioCoversEveryScriptedMechanic` | `[GoldenTrace]` | counts, from the live trace in the legacy frame, every mechanic the scenario must reach, and requires each |
+| `MatchesTheRecordedCoreTrace` | `[GoldenTrace]` | runs the scenario with the core's owner and compares it with the core's stored trace, in the mode named by `OG_GOLDEN_MODE`: `exact` (the default) or `bounds`; any other value fails the case |
+| `MatchesTheRecordedRadialTrace` | `[GoldenTrace]` | the same, with the radial's owner and trace |
+| `MatchesTheRecordedProjectileTrace` | `[GoldenTrace]` | the same, with the projectile's owner and trace |
+| `ScenarioCoversEveryScriptedMechanic` | `[GoldenTrace]` | counts, from the live trace of the three owners in the legacy frame, every mechanic the scenario must reach, and requires each |
 | `PrintsTheCoverageUnderLegacy` | `[GoldenTrace]` | runs `FlatScenarioUnderLegacy` (the flat scenario with the movement's support law set to Legacy by its `configureStaticData`), prints its `[GoldenTrace.coverage] legacy …` line and one `[GoldenTrace.legacyAgainstTheRecording] scenario=flat …` line (the exact compare with the recording, which does not fail the case), and requires only that the schemas match. Task 35 wrote it as the V2 print (PrintsTheCoverageUnderV2), while Legacy was the default; task 36 made it the Legacy print, and task 37 deleted it with the Legacy law |
-| `Record` | `[.GoldenRecord]` | hidden: records the golden and the envelope into the folder named by `OG_GOLDEN_OUT` |
+| `RecordCore`, `RecordRadial`, `RecordProjectile` | `[.GoldenRecord]` | hidden: each records one owner's golden and envelope into the folder named by `OG_GOLDEN_OUT` |
 
 The coverage count reads the trace in the legacy (canonical) frame, whose values the recorder has already
 converted, so its thresholds are canonical centimetres too. `kWalkSpeedFloorCmPerS`,
@@ -45,7 +56,7 @@ most 8e-5 cm (for example `kStepEdge` is 2179.99992 cm, not 2180); the coverage 
 `[GoldenTrace]` is in og-brawler-tests' `[@og]` whitelist (`OgTagAliases.cpp`); `[.GoldenRecord]` is hidden
 and runs only when named.
 
-`MatchesTheRecordedTrace` prints one `[GoldenTrace.compare]` line (mode, the golden's and the build's frame codes, samples, fields,
+Each `MatchesTheRecorded…Trace` case prints one `[GoldenTrace.compare]` line (mode, the golden's and the build's frame codes, samples, fields,
 mismatching fields, samples passed before the first mismatch) and the largest metric per tag. In exact
 mode it then prints the `[GoldenTrace.signedZero]` line (`GoldenTraceFormat-rationale.md` §5). In bounds
 mode it prints one `[GoldenTrace.bound]` line per bound class (`class=`, the largest metric `max=`, the
@@ -56,24 +67,27 @@ Exact mode refuses a golden recorded in another frame or unit (its `axisFrame` a
 `goldenTrace::kSimulationAxisFrame` and `kSimulationUnitsPerMetre`). Bounds mode runs whatever the codes, so it is
 the mode for a golden recorded before a flip.
 
-When the two files are absent (`__has_include`), the case fails at its first `REQUIRE`, so a missing golden
-can never pass.
+When an owner's two files are absent (`__has_include`), that owner's case fails at its first `REQUIRE`, so a missing
+golden can never pass.
 
 ## 3. Recording and re-recording
 
 From the project root, after building OGBrawlerTests:
 
     mkdir -p "$TMP/golden" && OG_GOLDEN_OUT="$TMP/golden" OG_GOLDEN_SOURCE="<repo and submodule HEADs>" \
-      Binaries/Win64/OGBrawlerTests/OGBrawlerTests.exe "BrawlerJoltGoldenTrace.Record"
+      Binaries/Win64/OGBrawlerTests/OGBrawlerTests.exe "BrawlerJoltGoldenTrace.RecordCore"
 
-Then copy the two files it wrote, unedited, into `GoldenTrace/`, rebuild, and run `"[GoldenTrace]"` twice. The
+and the same for `RecordRadial` and `RecordProjectile` (or set `OG_GOLDEN_OUT` to this folder). Then copy the files
+they wrote, unedited, into `Attacks/Interaction/`, rebuild, and run `"[GoldenTrace]"` twice. The
 golden is included through `__has_include`: on a first recording the files did not exist at the last build, so the
 build's dependency list does not name them. Touch the including test `.cpp` before that rebuild, or the binary still has
 no golden (seen at task 3 with the slope golden: the first rebuild after the copy compiled nothing, and its
-`MatchesTheRecordedTrace` failed at the recorded-golden check).
+compare case failed at the recorded-golden check).
 The recorder runs the base scenario twice and requires the two runs to agree bit for bit before it writes
 anything; it prints the sample, field and value counts, both file sizes, the envelope maximum per tag, the
-first tick at which a nudge changed a discrete value, and the recorded coverage counts.
+first tick at which a nudge changed a discrete value. Until task A25b it also printed the recorded coverage counts;
+the coverage reads all three owners' fields and a record case records one, so the counts are now printed only by
+`ScenarioCoversEveryScriptedMechanic` (`[GoldenTrace.coverage] live …`).
 
 Re-record when a change alters behaviour on purpose (a units or axis flip, once the flipped build passes
 in bounds mode), or when the recorded fields change. Never edit either file by hand: a hand edit is exactly what exact mode is

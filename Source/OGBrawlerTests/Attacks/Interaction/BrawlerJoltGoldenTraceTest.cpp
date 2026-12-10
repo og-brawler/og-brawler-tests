@@ -4,10 +4,12 @@
 
 #include "catch_amalgamated.hpp"
 
-#include "GoldenTraceFormat.h"
-#include "GoldenTraceScenario.h"
-#include "GoldenTraceScene.h"
-#include "UnsplitGoldenRecorder.h"
+#include "../../GoldenTrace/CoreGoldenFields.h"
+#include "../../GoldenTrace/GoldenTraceFormat.h"
+#include "../../GoldenTrace/GoldenTraceScenario.h"
+#include "../../GoldenTrace/GoldenTraceScene.h"
+#include "../Projectile/ProjectileGoldenFields.h"
+#include "../Radial/RadialGoldenFields.h"
 
 #include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
@@ -20,43 +22,129 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 
-#if __has_include("BrawlerJoltGolden.inl") && __has_include("BrawlerJoltGoldenEnvelope.inl")
-#include "BrawlerJoltGolden.inl"
-#include "BrawlerJoltGoldenEnvelope.inl"
+#if __has_include("BrawlerJoltGoldenCore.inl") && __has_include("BrawlerJoltGoldenCoreEnvelope.inl")
+namespace flatGoldenCoreData
+{
+#include "BrawlerJoltGoldenCore.inl"
+#include "BrawlerJoltGoldenCoreEnvelope.inl"
+} // namespace flatGoldenCoreData
 
 namespace
 {
-inline constexpr bool kGoldenRecorded = true;
+inline constexpr bool kCoreRecorded = true;
 
-goldenTrace::GoldenView recordedGolden()
+goldenTrace::GoldenView recordedCoreGolden()
 {
+    using namespace flatGoldenCoreData;
     static_assert(goldenTrace::everyFieldHasABound(goldenTraceData::kGoldenFields),
-        "BrawlerJoltGolden.inl: every recorded field has a bound class (a 'p' field's last name segment is position, linearVelocity "
+        "BrawlerJoltGoldenCore.inl: every recorded field has a bound class (a 'p' field's last name segment is position, linearVelocity "
         "or velocity, and no field is 'd')");
-    return goldenTrace::GoldenView{ &goldenTraceData::kGoldenHeader, goldenTraceData::kGoldenFields,
-        std::size(goldenTraceData::kGoldenFields), goldenTraceData::kGoldenTicks, std::size(goldenTraceData::kGoldenTicks),
-        goldenTraceData::kGoldenValues, std::size(goldenTraceData::kGoldenValues) };
+    return goldenTrace::goldenViewOf(goldenTraceData::kGoldenHeader, goldenTraceData::kGoldenFields, goldenTraceData::kGoldenTicks,
+        goldenTraceData::kGoldenValues);
 }
 
-goldenTrace::EnvelopeView recordedEnvelope()
+goldenTrace::EnvelopeView recordedCoreEnvelope()
 {
+    using namespace flatGoldenCoreData;
     static_assert(sizeof(goldenTraceEnvelopeData::kEnvelopeTagOrder) - 1u == goldenTrace::kTagCount,
-        "BrawlerJoltGoldenEnvelope.inl stores one envelope column per golden tag");
-    return goldenTrace::EnvelopeView{ &goldenTraceEnvelopeData::kEnvelopeHeader, goldenTraceEnvelopeData::kEnvelopeNudges,
-        std::size(goldenTraceEnvelopeData::kEnvelopeNudges), goldenTraceEnvelopeData::kEnvelopeTicks,
-        std::size(goldenTraceEnvelopeData::kEnvelopeTicks), goldenTraceEnvelopeData::kEnvelopeValues,
-        std::size(goldenTraceEnvelopeData::kEnvelopeValues) };
+        "BrawlerJoltGoldenCoreEnvelope.inl stores one envelope column per golden tag");
+    return goldenTrace::envelopeViewOf(goldenTraceEnvelopeData::kEnvelopeHeader, goldenTraceEnvelopeData::kEnvelopeNudges,
+        goldenTraceEnvelopeData::kEnvelopeTicks, goldenTraceEnvelopeData::kEnvelopeValues);
 }
 } // namespace
 #else
 namespace
 {
-inline constexpr bool kGoldenRecorded = false;
-goldenTrace::GoldenView recordedGolden() { return {}; }
-goldenTrace::EnvelopeView recordedEnvelope() { return {}; }
+inline constexpr bool kCoreRecorded = false;
+goldenTrace::GoldenView recordedCoreGolden() { return {}; }
+goldenTrace::EnvelopeView recordedCoreEnvelope() { return {}; }
 } // namespace
 #endif
+
+#if __has_include("BrawlerJoltGoldenRadial.inl") && __has_include("BrawlerJoltGoldenRadialEnvelope.inl")
+namespace flatGoldenRadialData
+{
+#include "BrawlerJoltGoldenRadial.inl"
+#include "BrawlerJoltGoldenRadialEnvelope.inl"
+} // namespace flatGoldenRadialData
+
+namespace
+{
+inline constexpr bool kRadialRecorded = true;
+
+goldenTrace::GoldenView recordedRadialGolden()
+{
+    using namespace flatGoldenRadialData;
+    static_assert(goldenTrace::everyFieldHasABound(goldenTraceData::kGoldenFields),
+        "BrawlerJoltGoldenRadial.inl: every recorded field has a bound class (a 'p' field's last name segment is position, linearVelocity "
+        "or velocity, and no field is 'd')");
+    return goldenTrace::goldenViewOf(goldenTraceData::kGoldenHeader, goldenTraceData::kGoldenFields, goldenTraceData::kGoldenTicks,
+        goldenTraceData::kGoldenValues);
+}
+
+goldenTrace::EnvelopeView recordedRadialEnvelope()
+{
+    using namespace flatGoldenRadialData;
+    static_assert(sizeof(goldenTraceEnvelopeData::kEnvelopeTagOrder) - 1u == goldenTrace::kTagCount,
+        "BrawlerJoltGoldenRadialEnvelope.inl stores one envelope column per golden tag");
+    return goldenTrace::envelopeViewOf(goldenTraceEnvelopeData::kEnvelopeHeader, goldenTraceEnvelopeData::kEnvelopeNudges,
+        goldenTraceEnvelopeData::kEnvelopeTicks, goldenTraceEnvelopeData::kEnvelopeValues);
+}
+} // namespace
+#else
+namespace
+{
+inline constexpr bool kRadialRecorded = false;
+goldenTrace::GoldenView recordedRadialGolden() { return {}; }
+goldenTrace::EnvelopeView recordedRadialEnvelope() { return {}; }
+} // namespace
+#endif
+
+#if __has_include("BrawlerJoltGoldenProjectile.inl") && __has_include("BrawlerJoltGoldenProjectileEnvelope.inl")
+namespace flatGoldenProjectileData
+{
+#include "BrawlerJoltGoldenProjectile.inl"
+#include "BrawlerJoltGoldenProjectileEnvelope.inl"
+} // namespace flatGoldenProjectileData
+
+namespace
+{
+inline constexpr bool kProjectileRecorded = true;
+
+goldenTrace::GoldenView recordedProjectileGolden()
+{
+    using namespace flatGoldenProjectileData;
+    static_assert(goldenTrace::everyFieldHasABound(goldenTraceData::kGoldenFields),
+        "BrawlerJoltGoldenProjectile.inl: every recorded field has a bound class (a 'p' field's last name segment is position, linearVelocity "
+        "or velocity, and no field is 'd')");
+    return goldenTrace::goldenViewOf(goldenTraceData::kGoldenHeader, goldenTraceData::kGoldenFields, goldenTraceData::kGoldenTicks,
+        goldenTraceData::kGoldenValues);
+}
+
+goldenTrace::EnvelopeView recordedProjectileEnvelope()
+{
+    using namespace flatGoldenProjectileData;
+    static_assert(sizeof(goldenTraceEnvelopeData::kEnvelopeTagOrder) - 1u == goldenTrace::kTagCount,
+        "BrawlerJoltGoldenProjectileEnvelope.inl stores one envelope column per golden tag");
+    return goldenTrace::envelopeViewOf(goldenTraceEnvelopeData::kEnvelopeHeader, goldenTraceEnvelopeData::kEnvelopeNudges,
+        goldenTraceEnvelopeData::kEnvelopeTicks, goldenTraceEnvelopeData::kEnvelopeValues);
+}
+} // namespace
+#else
+namespace
+{
+inline constexpr bool kProjectileRecorded = false;
+goldenTrace::GoldenView recordedProjectileGolden() { return {}; }
+goldenTrace::EnvelopeView recordedProjectileEnvelope() { return {}; }
+} // namespace
+#endif
+
+namespace
+{
+inline constexpr std::string_view kTraceDocsPointerLine = "// ../../GoldenTrace/docs/GoldenTraceFormat-rationale.md";
+} // namespace
 
 namespace
 {
@@ -145,8 +233,8 @@ Coverage coverageOf(const goldenTrace::Trace& trace)
 {
     const TraceReader read{ trace };
     Coverage coverage;
-    const std::string capsuleA = "A.body5.CharacterCapsule.position";
-    const std::string capsuleB = "B.body5.CharacterCapsule.position";
+    const std::string capsuleA = "A.body.CharacterCapsule.position";
+    const std::string capsuleB = "B.body.CharacterCapsule.position";
     std::optional<double> restHeightA;
     for (std::size_t sample = 0; sample < trace.ticks.size(); ++sample)
     {
@@ -220,7 +308,7 @@ Coverage coverageOf(const goldenTrace::Trace& trace)
         }
 
         const double bx = read.at(sample, capsuleB, 0u);
-        const double bvz = read.at(sample, "B.body5.CharacterCapsule.linearVelocity", 2u);
+        const double bvz = read.at(sample, "B.body.CharacterCapsule.linearVelocity", 2u);
         const double bvx = read.at(sample, "B.movement.velocity", 0u);
         const double bvy = read.at(sample, "B.movement.velocity", 1u);
         if (std::hypot(bvx, bvy) > kKnockbackSpeedFloorCmPerS)
@@ -268,14 +356,28 @@ TEST_CASE("BrawlerJoltGoldenTrace.ScriptCoversEveryTickOnce", "[GoldenTrace]")
     REQUIRE(coveredTicks == 2u * kScenarioTicks);
 }
 
-TEST_CASE("BrawlerJoltGoldenTrace.MatchesTheRecordedTrace", "[GoldenTrace]")
+TEST_CASE("BrawlerJoltGoldenTrace.MatchesTheRecordedCoreTrace", "[GoldenTrace]")
 {
-    goldenTraceScene::requireMatchesTheRecordedTrace<FlatScenario, goldenTraceUnsplit::UnsplitRecorder>(kGoldenRecorded, recordedGolden(), recordedEnvelope());
+    goldenTraceScene::requireMatchesTheRecordedTrace<FlatScenario, goldenTraceCore::CoreGoldenFields>(kCoreRecorded, recordedCoreGolden(),
+        recordedCoreEnvelope());
+}
+
+TEST_CASE("BrawlerJoltGoldenTrace.MatchesTheRecordedRadialTrace", "[GoldenTrace]")
+{
+    goldenTraceScene::requireMatchesTheRecordedTrace<FlatScenario, radialGolden::RadialGoldenFields>(kRadialRecorded, recordedRadialGolden(),
+        recordedRadialEnvelope());
+}
+
+TEST_CASE("BrawlerJoltGoldenTrace.MatchesTheRecordedProjectileTrace", "[GoldenTrace]")
+{
+    goldenTraceScene::requireMatchesTheRecordedTrace<FlatScenario, projectileGolden::ProjectileGoldenFields>(kProjectileRecorded, recordedProjectileGolden(),
+        recordedProjectileEnvelope());
 }
 
 TEST_CASE("BrawlerJoltGoldenTrace.ScenarioCoversEveryScriptedMechanic", "[GoldenTrace]")
 {
-    const Coverage coverage = coverageOf(goldenTraceScene::runScenario<FlatScenario, goldenTraceUnsplit::UnsplitRecorder>());
+    const Coverage coverage = coverageOf(goldenTraceScene::runScenario<FlatScenario, goldenTraceCore::CoreGoldenFields, radialGolden::RadialGoldenFields,
+        projectileGolden::ProjectileGoldenFields>());
     printCoverage("live", coverage);
     CHECK(coverage.walkTicks > 0u);
     CHECK(coverage.rampTicks > 0u);
@@ -300,11 +402,22 @@ TEST_CASE("BrawlerJoltGoldenTrace.ScenarioCoversEveryScriptedMechanic", "[Golden
     CHECK(coverage.detectedProjectileBlocks >= 1u);
 }
 
-TEST_CASE("BrawlerJoltGoldenTrace.Record", "[.GoldenRecord]")
+TEST_CASE("BrawlerJoltGoldenTrace.RecordCore", "[.GoldenRecord]")
 {
-    const goldenTrace::Trace base
-        = goldenTraceScene::recordGoldenAndEnvelope<FlatScenario, goldenTraceUnsplit::UnsplitRecorder>("BrawlerJoltGolden.inl", "BrawlerJoltGoldenEnvelope.inl");
-    printCoverage("recorded", coverageOf(base));
+    goldenTraceScene::recordGoldenAndEnvelope<FlatScenario, goldenTraceCore::CoreGoldenFields>("BrawlerJoltGoldenCore.inl",
+        "BrawlerJoltGoldenCoreEnvelope.inl", kTraceDocsPointerLine);
+}
+
+TEST_CASE("BrawlerJoltGoldenTrace.RecordRadial", "[.GoldenRecord]")
+{
+    goldenTraceScene::recordGoldenAndEnvelope<FlatScenario, radialGolden::RadialGoldenFields>("BrawlerJoltGoldenRadial.inl",
+        "BrawlerJoltGoldenRadialEnvelope.inl", kTraceDocsPointerLine);
+}
+
+TEST_CASE("BrawlerJoltGoldenTrace.RecordProjectile", "[.GoldenRecord]")
+{
+    goldenTraceScene::recordGoldenAndEnvelope<FlatScenario, projectileGolden::ProjectileGoldenFields>("BrawlerJoltGoldenProjectile.inl",
+        "BrawlerJoltGoldenProjectileEnvelope.inl", kTraceDocsPointerLine);
 }
 
 #endif

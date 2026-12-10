@@ -452,6 +452,20 @@ struct EnvelopeView
     std::size_t valueCount = 0;
 };
 
+template <std::size_t FieldCount, std::size_t TickCount, std::size_t ValueCount>
+constexpr GoldenView goldenViewOf(const GoldenHeader& header, const FieldRecord (&fields)[FieldCount], const uint32_t (&ticks)[TickCount],
+    const double (&values)[ValueCount])
+{
+    return GoldenView{ &header, fields, FieldCount, ticks, TickCount, values, ValueCount };
+}
+
+template <std::size_t NudgeCount, std::size_t TickCount, std::size_t ValueCount>
+constexpr EnvelopeView envelopeViewOf(const EnvelopeHeader& header, const NudgeRecord (&nudges)[NudgeCount],
+    const uint32_t (&ticks)[TickCount], const double (&values)[ValueCount])
+{
+    return EnvelopeView{ &header, nudges, NudgeCount, ticks, TickCount, values, ValueCount };
+}
+
 enum class Mode : uint8_t
 {
     Exact,
@@ -736,12 +750,34 @@ inline void appendLine(std::string& out, const std::string& line)
     out += "\r\n";
 }
 
-inline std::string writeGoldenInl(const Trace& trace, float dtSeconds, uint32_t scenarioTicks, const std::string& sourceCommit,
-    const char* generator)
+inline constexpr std::string_view kFormatDocsPointerLine = "// docs/GoldenTraceFormat-rationale.md";
+
+constexpr bool isFormatDocsPointerLine(std::string_view line)
 {
+    constexpr std::string_view prefix = "// ";
+    constexpr std::string_view target = "docs/GoldenTraceFormat-rationale.md";
+    if (!line.starts_with(prefix) || !line.ends_with(target))
+        return false;
+    const std::string_view path = line.substr(prefix.size());
+    return path.size() == target.size() || path[path.size() - target.size() - 1u] == '/';
+}
+
+static_assert(isFormatDocsPointerLine(kFormatDocsPointerLine)
+        && isFormatDocsPointerLine("// ../../GoldenTrace/docs/GoldenTraceFormat-rationale.md")
+        && !isFormatDocsPointerLine("// docs/GoldenTraceScene-rationale.md")
+        && !isFormatDocsPointerLine("docs/GoldenTraceFormat-rationale.md")
+        && !isFormatDocsPointerLine("// ../xdocs/GoldenTraceFormat-rationale.md"),
+    "goldenTrace::isFormatDocsPointerLine: a written file's docs pointer is '// ' and a path that ends in the folder docs/ and "
+    "GoldenTraceFormat-rationale.md");
+
+inline std::string writeGoldenInl(const Trace& trace, float dtSeconds, uint32_t scenarioTicks, const std::string& sourceCommit,
+    const char* generator, std::string_view docsPointerLine = kFormatDocsPointerLine)
+{
+    OG_CHECK(isFormatDocsPointerLine(docsPointerLine),
+        "goldenTrace::writeGoldenInl: the docs pointer line is '// <path>docs/GoldenTraceFormat-rationale.md', a path that resolves from the written file's folder");
     std::string out;
     appendLine(out, "// SPDX-License-Identifier: BUSL-1.1");
-    appendLine(out, "// docs/GoldenTraceFormat-rationale.md");
+    appendLine(out, std::string(docsPointerLine));
     appendLine(out, "");
     appendLine(out, "#pragma once");
     appendLine(out, "");
@@ -806,11 +842,13 @@ inline std::string writeGoldenInl(const Trace& trace, float dtSeconds, uint32_t 
 }
 
 inline std::string writeEnvelopeInl(const std::vector<uint32_t>& ticks, const std::vector<EnvelopeRow>& envelope,
-    const std::vector<Nudge>& nudges, const std::string& sourceCommit)
+    const std::vector<Nudge>& nudges, const std::string& sourceCommit, std::string_view docsPointerLine = kFormatDocsPointerLine)
 {
+    OG_CHECK(isFormatDocsPointerLine(docsPointerLine),
+        "goldenTrace::writeEnvelopeInl: the docs pointer line is '// <path>docs/GoldenTraceFormat-rationale.md', a path that resolves from the written file's folder");
     std::string out;
     appendLine(out, "// SPDX-License-Identifier: BUSL-1.1");
-    appendLine(out, "// docs/GoldenTraceFormat-rationale.md");
+    appendLine(out, std::string(docsPointerLine));
     appendLine(out, "");
     appendLine(out, "#pragma once");
     appendLine(out, "");

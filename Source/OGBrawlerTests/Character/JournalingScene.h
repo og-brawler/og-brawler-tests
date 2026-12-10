@@ -5,9 +5,9 @@
 #include "JournalingAdapter.h"
 
 #include "../GoldenTrace/GoldenTraceCoreScenario.h"
-#include "../GoldenTrace/GoldenTraceInteractionScenario.h"
-#include "../GoldenTrace/GoldenTraceProjectileScenario.h"
-#include "../GoldenTrace/GoldenTraceRadialScenario.h"
+#include "../Attacks/Interaction/GoldenTraceInteractionScenario.h"
+#include "../Attacks/Projectile/GoldenTraceProjectileScenario.h"
+#include "../Attacks/Radial/GoldenTraceRadialScenario.h"
 #include "../GoldenTrace/GoldenTraceScenario.h"
 #include "../GoldenTrace/GoldenTraceScene.h"
 #include "../GoldenTrace/GoldenTraceSlopeScenario.h"

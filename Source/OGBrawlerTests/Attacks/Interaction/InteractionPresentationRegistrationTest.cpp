@@ -6,9 +6,9 @@
 
 #include "catch_amalgamated.hpp"
 
-#include "../../GoldenTrace/GoldenTraceInteractionScenario.h"
-#include "../../GoldenTrace/GoldenTraceProjectileScenario.h"
-#include "../../GoldenTrace/GoldenTraceRadialScenario.h"
+#include "GoldenTraceInteractionScenario.h"
+#include "../Projectile/GoldenTraceProjectileScenario.h"
+#include "../Radial/GoldenTraceRadialScenario.h"
 #include "../../GoldenTrace/GoldenTraceScene.h"
 
 #include "OGBrawler/Attack/AttackId.h"

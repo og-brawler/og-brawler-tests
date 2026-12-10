@@ -5,9 +5,9 @@
 #include <cstdint>
 #include <span>
 
-#include "GoldenTraceReferenceScene.h"
-#include "GoldenTraceScenario.h"
-#include "GoldenTraceScene.h"
+#include "../../GoldenTrace/GoldenTraceReferenceScene.h"
+#include "../../GoldenTrace/GoldenTraceScenario.h"
+#include "../../GoldenTrace/GoldenTraceScene.h"
 
 namespace goldenTraceProjectileScenario
 {

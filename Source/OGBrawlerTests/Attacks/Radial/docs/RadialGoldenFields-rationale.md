@@ -18,7 +18,8 @@ Source: `RadialGoldenFields.h`. This file has no guards document: nothing in it 
   `hit.lastMeleeTarget`, `hit.guardBlocks`, `hit.lastGuardBlockTick`.
 
 That is 16 fields per character. Every field except the body keeps the unsplit owner's name, tag and read
-(`UnsplitGoldenRecorder-rationale.md` §1 in `GoldenTrace/docs/`).
+(the unsplit trace's, stored by task A0c; its recorder was retired by task A25b); the union check pins it
+(`GoldenUnionCheckTest-rationale.md`).
 
 The counters are the scene's: the scene notes them each tick, before integration, and this owner only reads them. Task
 A25c moves the noting into the owners.

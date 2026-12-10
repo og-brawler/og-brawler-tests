@@ -18,7 +18,8 @@ when either attack feature is removed. For each character, each field name start
 - the inbound hit: `hit.inboundHit`, `hit.inboundGuardBlocked`, `hit.inboundDirection`.
 
 That is 19 fields per character. Every field except the bodies keeps the unsplit owner's name, tag and read
-(`UnsplitGoldenRecorder-rationale.md` §1); the union check pins it (`GoldenUnionCheckTest-rationale.md`).
+(the unsplit trace's, stored by task A0c; its recorder was retired by task A25b); the union check pins it
+(`GoldenUnionCheckTest-rationale.md`).
 
 The inbound hit belongs to the core: it is the character's own record of being struck, written by hit routing for
 either attack. The machine is the core's attack machine; its fields hold the active sequence, not the feature that

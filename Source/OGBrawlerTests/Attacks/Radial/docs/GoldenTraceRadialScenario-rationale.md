@@ -8,8 +8,9 @@ The shared script form, input path and event log are in `GoldenTraceReferenceSce
 ## 1. What the scene holds
 
 The radial scene is melee only: an opening swing of each direction class, one follow-up chain, one dual press, one
-swing that hits and one the guard blocks. **No Hadouken input and no held-projectile press**: no row holds the right
-button with a back stick, and no stick history makes a quarter arc. 400 ticks (`kSceneTicks`), the flat rig's A and
+swing that hits and one the guard blocks. **The radial's input only**: no row holds the right button with a back
+stick, and no stick history makes a quarter arc (the other attack's events, all 0, are in
+`InteractionJoltRadialGoldenTraceTest-rationale.md`). 400 ticks (`kSceneTicks`), the flat rig's A and
 B, no teleports. Only A attacks.
 
 | tick | A presses | what follows |
@@ -25,5 +26,5 @@ B, no teleports. Only A attacks.
 ## 2. The events, as recorded
 
 `swingStarts(0,1,2,3,4)=(3,1,0,0,1)`, `followUpChains=1`, `dualPressRestarts=1`, `dualPressQueues=0`,
-`meleeHits=1`, `meleeGuardBlocks=2`; `actionIdTicks=0`, `heldProjectilePressTicks=0`, `hadoukenLaunches=0`,
-`projectileSpawns=0`.
+`meleeHits=1`, `meleeGuardBlocks=2`; `actionIdTicks=0`. The other attack's counters are 0
+(`InteractionJoltRadialGoldenTraceTest-rationale.md`).
