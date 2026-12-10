@@ -38,7 +38,10 @@ which is still in the old comment convention.
 * **A projectile block** (task 4). Setting `blockLiveShotOnNextTick` makes the next `tick` pose what
   the detector reports for a guard block: the newest live slot (spawned before this tick) gets the
   `BlockedByGuard` outcome in the projectile `DerivedState::detectedThisTick`, and the routing system's
-  `preIntegrate` runs on that step before the integrate, as in production. The outcome is cleared after
+  `preIntegrate` runs on that step before the integrate, as in production. Since og-brawler-feature-separation task A12b
+the rig calls `brawlerProjectile::reportHits` for the shooter first, as the projectile detection system does at the
+end of its pass, so routing applies what the report gives it; a block reports no event, and routing writes nothing
+for it. The outcome is cleared after
   the tick, as the detector's next pass would. `blockedSlot()` is a copy of the blocked slot taken right
   after that tick's integrate (a later shot may reuse the slot). The injection point is the detector's
   output, so the same case compiled on the code before task 4, where routing turned the block into the

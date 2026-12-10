@@ -184,6 +184,7 @@ struct FRoutingRig
     // integrate reads the slice. The tick is incidental to every branch since task 17.
     void route(std::uint32_t tick)
     {
+        reportPosedHits();
         system.preIntegrate(SimulationTimeStep(tick, false, false, false, kDt),
                             view(), staticData);
     }
@@ -191,7 +192,23 @@ struct FRoutingRig
     // The same pass for an explicit step (a Skip, a Stall, a resim step).
     void routeStep(const SimulationTimeStep& step)
     {
+        reportPosedHits();
         system.preIntegrate(step, view(), staticData);
+    }
+
+    // [og-brawler-feature-separation A12b] Routing applies only the hits the attacks REPORTED. In
+    // production each attack's detection system reports them in its preIntegrate, after its
+    // detection; this rig poses the detections by hand, so it reports them by hand before routing.
+    void reportPosedHits()
+    {
+        const auto sorted = view().sortedById<SimulatableBrawler>();
+        const brawlerAttack::HitTargets targets(sorted);
+        for (const auto& [id, attacker] : sorted)
+            brawlerRadial::reportHits(*attacker, targets, staticData,
+                attacker->editAllState().editDerivedState().edit<brawlerAttack::ReportedHits>());
+        for (const auto& [id, attacker] : sorted)
+            brawlerProjectile::reportHits(*attacker, targets, staticData,
+                attacker->editAllState().editDerivedState().edit<brawlerAttack::ReportedHits>());
     }
 
     // Pose the shooter's projectile slot 1 BLOCKED by a guard, the way the detector's projectile
@@ -1872,6 +1889,90 @@ TEST_CASE("HitRouting.ProjectileOnStunnedTargetLaunchesEndToEnd", "[SimulatableB
     REQUIRE(after.targetMachine == DAttackState::HitFlinch);
     REQUIRE(simFrame::forwardRight(after.targetVelocity).x == Catch::Approx(onFlinchSpeed).margin(0.01f));
     REQUIRE(simFrame::forwardRight(after.targetVelocity).y == Catch::Approx(0.f).margin(1.0000001e-5f));
+}
+
+namespace hitRoutingTests
+{
+// [og-brawler-feature-separation A12b rework 1] Every field of the slice at its reset value: no
+// reaction, no direction, no guard-block flag.
+inline void requireNoReaction(const brawlerInboundHit::DerivedState& slice)
+{
+    REQUIRE_FALSE(slice.wasHitThisTick);
+    REQUIRE_FALSE(slice.wasGuardBlockedThisTick);
+    REQUIRE(slice.reactionKind == HitReactionKind::Stun);
+    REQUIRE(slice.knockbackSpeed == 0.f);
+    REQUIRE(slice.flinchDuration == 0.f);
+    REQUIRE(slice.hitDirectionXY == glm::vec2(0.f));
+    REQUIRE(slice.hitDirectionWorld == glm::vec3(0.f));
+}
+} // namespace hitRoutingTests
+
+// ---------------------------------------------------------------------------
+// [og-brawler-feature-separation A12b rework 1] A RADIAL HIT POSED ON THE ATTACKER'S OWN ROOT BODY
+// REACHES NO ONE. Two skips stand in its way: the radial report's `target == &attacker` and
+// routing's own self-hit filter. Each backs the other up, so this case fails only when both are
+// gone. Detection raises no such hit today; this pin keeps the property from resting on that.
+// ---------------------------------------------------------------------------
+TEST_CASE("HitRouting.SelfHitReachesNoOne", "[SimulatableBrawler][HitRouting]")
+{
+    using namespace hitRoutingTests;
+
+    FRoutingRig rig;
+    rig.setPosition(0u, glm::vec3(0.f, 0.f, 0.f));
+    rig.setPosition(1u, glm::vec3(0.f, 0.f, -1.f));
+    rig.setSequence(0u, dAttackDirection::kRightSequenceId);
+
+    // CONTROL: the same swing posed on the other character reacts, so the row and the pass are live.
+    rig.raiseRadialHit(0u, 1u);
+    rig.route(7u);
+    REQUIRE(rig.inbound(1u).wasHitThisTick);
+    REQUIRE_FALSE(rig.inbound(0u).wasHitThisTick);
+
+    // THE CASE: the attacker's own root body.
+    rig.clearRadialHits(0u);
+    rig.raiseRadialHit(0u, 0u);
+    REQUIRE(rig.brawler(0u).getAllState().getDerivedState()
+                .get<dAttackRadialSimulation::DerivedState>().getHitsThisTick().size() == 1u);
+    rig.route(8u);
+    for (const unsigned int id : { 0u, 1u })
+    {
+        INFO("character " << id);
+        requireNoReaction(rig.inbound(id));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// [og-brawler-feature-separation A12b rework 1] A RADIAL HIT POSED ON A ROOT BODY NO CHARACTER OWNS
+// REACHES NO ONE, AND DOES NOT CRASH. The radial report finds no target for it and skips it
+// (`target == nullptr`); without that skip it would read the missing target's position. Detection
+// drops such a hit today (RadialHitDetection.h G-10); this pin keeps the report from resting on that.
+// ---------------------------------------------------------------------------
+TEST_CASE("HitRouting.HitOnABodyNoCharacterOwnsReachesNoOne", "[SimulatableBrawler][HitRouting]")
+{
+    using namespace hitRoutingTests;
+
+    FRoutingRig rig;
+    rig.setPosition(0u, glm::vec3(0.f, 0.f, 0.f));
+    rig.setPosition(1u, glm::vec3(0.f, 0.f, -1.f));
+    rig.setSequence(0u, dAttackDirection::kRightSequenceId);
+
+    const BodyId unowned{ 99u };
+    REQUIRE_FALSE(unowned == rig.rootBodyId(0u));
+    REQUIRE_FALSE(unowned == rig.rootBodyId(1u));
+
+    dAttackRadialSimulation::DAttackHit hit{};
+    hit.position = glm::vec3(0.f);
+    hit.hitRootBodyId = unowned;
+    hit.swingTangent = glm::vec3(0.f);
+    hit.targetId = SimCharacterId::None;
+    rig.brawler(0u).editAllState().editDerivedState()
+        .edit<dAttackRadialSimulation::DerivedState>().editHitsThisTick().push_back(hit);
+    rig.route(7u);
+    for (const unsigned int id : { 0u, 1u })
+    {
+        INFO("character " << id);
+        requireNoReaction(rig.inbound(id));
+    }
 }
 
 #endif // WITH_LOW_LEVEL_TESTS

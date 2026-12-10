@@ -535,6 +535,9 @@ TEST_CASE("DAttack.SimulatableBrawler.DerivedStateIsOffWire", "[DAttack][Simulat
     STATIC_REQUIRE_FALSE(Serializable<brawlerProjectileSimulation::DerivedState>);
     STATIC_REQUIRE_FALSE(Serializable<brawlerMovementSimulation::DerivedState>);
     STATIC_REQUIRE_FALSE(Serializable<brawlerInboundHit::DerivedState>);
+    //    [og-brawler-feature-separation A12b] And the reported-hits slice (a sixth and seventh since
+    //    ringout task 2 and A12b; the heading above counts the first five).
+    STATIC_REQUIRE_FALSE(Serializable<brawlerAttack::ReportedHits>);
 
     // 2. ANTI-VACUITY. `Serializable` is not simply false for everything in sight:
     //    the State SLICES in the same TU satisfy it.
@@ -566,7 +569,8 @@ TEST_CASE("DAttack.SimulatableBrawler.DerivedStateIsOffWire", "[DAttack][Simulat
                                           brawlerProjectileSimulation::DerivedState,
                                           brawlerMovementSimulation::DerivedState,
                                           brawlerInboundHit::DerivedState,
-                                          brawlerRingout::DerivedState>);
+                                          brawlerRingout::DerivedState,
+                                          brawlerAttack::ReportedHits>);
     STATIC_REQUIRE_FALSE(BrawlerDerivedNameable<dAttackRadialSimulation::DerivedState,
                                                 dAttackGuardSimulation::DerivedState,
                                                 brawlerProjectileSimulation::DerivedState,
@@ -593,6 +597,9 @@ TEST_CASE("DAttack.SimulatableBrawler.DerivedStateIsOffWire", "[DAttack][Simulat
     //    [ringout task 2, 2026-09-13] Sixth element: `brawlerRingout::DerivedState`, APPENDED.
     //    DerivedState never rides the wire, so unlike the State composite this order carries
     //    no byte offsets and appending is a convention here rather than a requirement.
+    //    [og-brawler-feature-separation A12b] Seventh element: `brawlerAttack::ReportedHits`, APPENDED:
+    //    each attack's hit events of the tick, written by its detection system and applied and
+    //    cleared by routing in the same pre-integrate pass.
     STATIC_REQUIRE(std::is_same_v<
         simulatableBrawler::DerivedState,
         SimulationDerivedComposite<dAttackRadialSimulation::DerivedState,
@@ -600,7 +607,8 @@ TEST_CASE("DAttack.SimulatableBrawler.DerivedStateIsOffWire", "[DAttack][Simulat
                                    brawlerProjectileSimulation::DerivedState,
                                    brawlerMovementSimulation::DerivedState,
                                    brawlerInboundHit::DerivedState,
-                                   brawlerRingout::DerivedState>>);
+                                   brawlerRingout::DerivedState,
+                                   brawlerAttack::ReportedHits>>);
 
     // 5. THE COPY STILL CARRIES THE SCRATCH. AllState is copied wholesale every
     //    render step by OGBrawlerSimulatableComponent's updateVizState(), and the viz

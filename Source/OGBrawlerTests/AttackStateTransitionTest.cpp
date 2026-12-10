@@ -13,6 +13,8 @@
 #include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"
 #include "OGBrawler/Attack/BrawlerInboundHit.h"
 #include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
+#include "OGBrawler/Attack/HitTargets.h"
+#include "OGBrawler/Attacks/Projectile/ProjectileHitReport.h"
 #include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSequence.h"
@@ -261,6 +263,9 @@ struct FAttackRig
         detected.struckRootBodyId   = BodyId{ 2 };
         detected.targetRootPosition = slot.spawnPos + slot.spawnDir * 3.f;
         detected.objectPosition     = detected.targetRootPosition - slot.spawnDir * 0.4f;
+        const auto sorted = view().sortedById<SimulatableBrawler>();
+        brawlerProjectile::reportHits(character, brawlerAttack::HitTargets(sorted), staticData,
+            character.editAllState().editDerivedState().edit<brawlerAttack::ReportedHits>());
         routing.preIntegrate(step, view(), staticData);
     }
 

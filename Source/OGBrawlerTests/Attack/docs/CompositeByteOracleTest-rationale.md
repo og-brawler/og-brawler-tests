@@ -38,7 +38,7 @@ deliberate layout change re-pins it, and the notes of that task say why.
 
 ## 3. The replay round trip
 
-`DAttack.CompositeByteOracle.ReplayWithASwingAndAHadoukenIsBitEqual` follows `SimulatableBrawlerTest.cpp:882`: an authority
+`DAttack.CompositeByteOracle.ReplayWithASwingAndAHadoukenIsBitEqual` follows `SimulatableBrawlerTest.cpp:890`: an authority
 and a client, each a `SimulatableBrawler` on mock adapters, run the same inputs to tick 12, mid-swing. The client's attack
 slices (machine, radial IC and State, projectile IC and State) are then overwritten with wrong values, the authority's State
 is adopted through the correction buffer (`correctionStateBuffer::write` and `readInto`, buffer pre-filled with `0xCD`), and

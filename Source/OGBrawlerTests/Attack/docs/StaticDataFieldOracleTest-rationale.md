@@ -25,7 +25,11 @@ holding its path, its kind and its bits, so a failure prints the field's path wi
 
 The record was taken on the tree before A7's move (og-brawler-unreal `a2da384`) and is not re-recorded by A7.
 Task A12a re-recorded it once, with the same source line, for a layout change of the reaction rows (§2); every record
-the old layout and the new one share kept its line.
+the old layout and the new one share kept its line. Task A12b re-recorded it once more, with the same source line,
+for a value change: the projectile's two rows became `SameTickPrecedence::Overriding`, so exactly two records
+changed, `m_projectileHitReaction.sameTickPrecedence` and `m_projectileHitOnFlinchReaction.sameTickPrecedence`,
+`e 0` to `e 1`; the field count stays 392. A12b's arm 1 (the two rows back at `Normal`) fails this case on exactly
+those two records.
 
 ## 2. The fields
 
