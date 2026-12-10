@@ -7,11 +7,12 @@ capsule's body transform, so where they attach depends on whether movement has a
 
 ## 1. The edges
 
-`SimulatableBrawler::integrate` runs its blocks in a fixed order: machine, guard, projectile, radial, ring-out, movement
-(`SimulatableBrawler.h:123`, `:136`, `:146`, `:161`, `:201`, `:217`). The guard reads the capsule's transform
-(`DAttackGuardSimulation.h:258`) and writes its own body (`:329`); the radial does the same for the weapon
-(`DAttackRadialSimulation.h:429`, `:434`). Movement writes the capsule: on a teleport tick it writes the teleport pose
-(`BrawlerMovementSimulation.h:773`, `:784`), and on every tick where it drives the body it writes the integrated pose (`:941`).
+`SimulatableBrawler::integrate` runs its six sub-simulations in a fixed order, each through `integrateSubSimulation` since
+task A22: machine, guard, projectile, radial, ring-out, movement (`SimulatableBrawler.h:129`, `:130`, `:131`, `:132`,
+`:151`, `:158`). The guard reads the capsule's transform (`DAttackGuardSimulation.h:260`) and writes its own body
+(`:331`); the radial does the same for the weapon (`DAttackRadialSimulation.h:444`, `:448`). Movement writes the capsule:
+on a teleport tick it writes the teleport pose (`BrawlerMovementSimulation.h:780`), and on every tick where it drives the
+body it writes the integrated pose (`:924`).
 A ring-out respawn is a teleport: when `respawnIsDue`, the ring-out block writes the spawn point into movement's initial
 conditions (`BrawlerRingoutSimulation.h:257`, `:264`), and movement consumes it in the same tick.
 
