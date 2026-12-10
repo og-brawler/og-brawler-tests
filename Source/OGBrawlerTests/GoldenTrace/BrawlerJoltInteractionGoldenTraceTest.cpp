@@ -8,6 +8,7 @@
 #include "GoldenTraceInteractionScenario.h"
 #include "GoldenTraceReferenceScene.h"
 #include "GoldenTraceScene.h"
+#include "UnsplitGoldenRecorder.h"
 
 #include <iterator>
 
@@ -61,7 +62,7 @@ TEST_CASE("BrawlerJoltInteractionGoldenTrace.ScriptCoversEveryTickOnce", "[Golde
 
 TEST_CASE("BrawlerJoltInteractionGoldenTrace.MatchesTheRecordedTrace", "[GoldenTrace]")
 {
-    goldenTraceScene::requireMatchesTheRecordedTrace<goldenTraceInteractionScenario::Scenario>(kGoldenRecorded, recordedGolden(), recordedEnvelope());
+    goldenTraceScene::requireMatchesTheRecordedTrace<goldenTraceInteractionScenario::Scenario, goldenTraceUnsplit::UnsplitRecorder>(kGoldenRecorded, recordedGolden(), recordedEnvelope());
 }
 
 TEST_CASE("BrawlerJoltInteractionGoldenTrace.SceneHoldsItsEvents", "[GoldenTrace]")
@@ -79,7 +80,7 @@ TEST_CASE("BrawlerJoltInteractionGoldenTrace.SceneHoldsItsEvents", "[GoldenTrace
 
 TEST_CASE("BrawlerJoltInteractionGoldenTrace.Record", "[.GoldenRecord]")
 {
-    goldenTraceScene::recordGoldenAndEnvelope<goldenTraceInteractionScenario::Scenario>("BrawlerJoltInteractionGolden.inl", "BrawlerJoltInteractionGoldenEnvelope.inl");
+    goldenTraceScene::recordGoldenAndEnvelope<goldenTraceInteractionScenario::Scenario, goldenTraceUnsplit::UnsplitRecorder>("BrawlerJoltInteractionGolden.inl", "BrawlerJoltInteractionGoldenEnvelope.inl");
     goldenTraceReferenceScene::printEvents("interaction", goldenTraceReferenceScene::observe<goldenTraceInteractionScenario::Scenario>());
 }
 

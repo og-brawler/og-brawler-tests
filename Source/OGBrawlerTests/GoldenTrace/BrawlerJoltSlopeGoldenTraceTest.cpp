@@ -7,6 +7,7 @@
 #include "GoldenTraceFormat.h"
 #include "GoldenTraceScene.h"
 #include "GoldenTraceSlopeScenario.h"
+#include "UnsplitGoldenRecorder.h"
 
 #include "glm/gtc/matrix_transform.hpp"
 #include "glm/gtc/quaternion.hpp"
@@ -742,7 +743,7 @@ TEST_CASE("BrawlerJoltSlopeGoldenTrace.ScriptCoversEveryTickOnce", "[GoldenTrace
 
 TEST_CASE("BrawlerJoltSlopeGoldenTrace.MatchesTheRecordedTrace", "[GoldenTrace]")
 {
-    goldenTraceScene::requireMatchesTheRecordedTrace<SlopeScenario>(kSlopeGoldenRecorded, recordedSlopeGolden(),
+    goldenTraceScene::requireMatchesTheRecordedTrace<SlopeScenario, goldenTraceUnsplit::UnsplitRecorder>(kSlopeGoldenRecorded, recordedSlopeGolden(),
         recordedSlopeEnvelope());
 }
 
@@ -888,7 +889,7 @@ TEST_CASE("BrawlerJoltSlopeGoldenTrace.KnockbacksFollowTheAttackersSwing", "[Gol
 
 TEST_CASE("BrawlerJoltSlopeGoldenTrace.Record", "[.GoldenRecord]")
 {
-    goldenTraceScene::recordGoldenAndEnvelope<SlopeScenario>("BrawlerJoltSlopeGolden.inl", "BrawlerJoltSlopeGoldenEnvelope.inl");
+    goldenTraceScene::recordGoldenAndEnvelope<SlopeScenario, goldenTraceUnsplit::UnsplitRecorder>("BrawlerJoltSlopeGolden.inl", "BrawlerJoltSlopeGoldenEnvelope.inl");
 }
 
 #endif

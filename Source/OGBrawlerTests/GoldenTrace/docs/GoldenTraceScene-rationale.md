@@ -2,9 +2,11 @@
 # GoldenTraceScene — rationale
 
 Source: `GoldenTraceScene.h`. This file has no guards document: nothing in it needs a `⛔` tag. It holds the
-headless brawler-on-Jolt harness that both golden traces run: the flat one (`BrawlerJoltGoldenTraceTest.cpp`,
-scenario `GoldenTraceScenario.h`) and the slope one (`BrawlerJoltSlopeGoldenTraceTest.cpp`, scenario
-`GoldenTraceSlopeScenario.h`). The trace format, the metrics and the envelope are in `GoldenTraceFormat-rationale.md`.
+headless brawler-on-Jolt harness that every golden trace runs: the flat one (`BrawlerJoltGoldenTraceTest.cpp`,
+scenario `GoldenTraceScenario.h`), the slope one (`BrawlerJoltSlopeGoldenTraceTest.cpp`, scenario
+`GoldenTraceSlopeScenario.h`) and the four reference scenes (`GoldenTraceReferenceScene-rationale.md`). The trace
+format, the metrics and the envelope are in `GoldenTraceFormat-rationale.md`. Which fields a sample holds is decided by
+the field owners the scene is given (§6).
 
 The harness was moved here from `BrawlerJoltGoldenTraceTest.cpp` by og-ground-aligned-attacks task 3, so that a second
 scenario could run through the same code. The flat golden's two `.inl` files and its field names did not change, and the
@@ -81,8 +83,8 @@ inside the same tick, so they read empty after the step. `Scene::noteDetections`
 last tick and target (`DetectionLog`). It only reads, so the run is unchanged. Cumulative counts also
 survive the sparse sampling, where a one-tick event would otherwise fall between samples.
 
-`Scene::record` writes one sample: `Scene::recordCharacter` for every character, in character-list order, each field
-name starting with the character's prefix.
+`Scene::record` writes one sample: for every character, in character-list order, each field owner's `record`, in the
+order the owners are named (§6), each field name starting with the character's prefix.
 
 ## 3. The flat golden is unchanged by the move
 
@@ -105,7 +107,8 @@ attacking, not in a hit lockout).
 
 ## 5. Runs, nudges and the shared cases
 
-`goldenTraceScene::runScenario` builds a scene, records tick 0, steps every tick and records the sample ticks.
+`goldenTraceScene::runScenario` builds a scene with the owners it is given (§6), records tick 0, steps every tick and
+records the sample ticks.
 `goldenTraceScene::envelopeNudges` lists the envelope runs: for each character in list order, spawn component 0 then 1,
 one ULP up then down. For the flat scenario that is the same eight nudges, in the same order, as the hand-written list
 it replaced (the order the flat envelope's `kEnvelopeNudges` records).
@@ -119,3 +122,39 @@ The two cases every golden needs are shared:
   requires the runs to agree bit for bit, runs the nudges, and writes the golden and the envelope under the given file
   names into `OG_GOLDEN_OUT` (`BrawlerJoltGoldenTraceTest-rationale.md` §3). It returns the base trace, which the flat
   test passes to its coverage count.
+
+## 6. Field owners
+
+**Provenance.** og-brawler-feature-separation task A25a (2026-12-10), the recorder split by owner. Until then the scene
+recorded every field itself, in one member function; that function's body is now the unsplit owner
+(`UnsplitGoldenRecorder-rationale.md`).
+
+`goldenTraceScene::Scene` takes, after its scenario, a list of field owners: `Scene<ScenarioT, Owners...>`. An owner is
+a type with `template <class SceneT> static void record(const SceneT& scene, goldenTrace::Recorder& recorder, const
+std::string& prefix, unsigned int id)`; `goldenTraceScene::FieldOwner` is that requirement, and a `static_assert` in
+`Scene::record` states it in its message. For each character, `Scene::record` calls every owner's `record` in the
+order the owners are named, with the character's prefix and id. An owner reads the scene through `scene`: the storage,
+the systems (the ring-out score) and the hit detections the scene notes each tick (§2).
+
+**A scene with no owner records nothing.** `Scene<ScenarioT>` still compiles, so the tests that step a scene and read
+its state without recording build it that way. A recording call cannot: `Scene::record`, `runScenario`,
+`requireMatchesTheRecordedTrace` and `recordGoldenAndEnvelope` each refuse an empty owner list with a `static_assert`.
+
+**A body is named by its declaration.** `goldenTraceScene::recordBodiesOf<SubSimulationT>` records each body that the
+sub-simulation's `PhysicsDeclarations` list declares, in list order, as `<prefix>body.<name>.position`, `.rotation`,
+`.linearVelocity` and `.angularVelocity`, where `<name>` is the declaration's `name` (each body's name is unique in the
+composite). The value is the declaration's `bodyStateOf`, read from the state, with the same tags as the unsplit
+owner's bodies.
+The name carries no index in the composite, so it does not change when a feature's bodies leave the composite.
+
+The owners today:
+
+| owner | file | its fields |
+|---|---|---|
+| `goldenTraceUnsplit::UnsplitRecorder` | `UnsplitGoldenRecorder.h` | every field, with indexed body names: the six golden tests' recorder |
+| `goldenTraceCore::CoreGoldenFields` | `CoreGoldenFields.h` | the core's (`CoreGoldenFields-rationale.md`) |
+| `radialGolden::RadialGoldenFields` | `Attacks/Radial/RadialGoldenFields.h` | the radial's |
+| `projectileGolden::ProjectileGoldenFields` | `Attacks/Projectile/ProjectileGoldenFields.h` | the projectile's |
+
+The three split owners together record the unsplit owner's fields under the body-name mapping; the union check proves
+it for every scene (`GoldenUnionCheckTest-rationale.md`).

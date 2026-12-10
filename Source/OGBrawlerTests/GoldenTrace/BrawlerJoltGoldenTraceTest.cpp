@@ -7,6 +7,7 @@
 #include "GoldenTraceFormat.h"
 #include "GoldenTraceScenario.h"
 #include "GoldenTraceScene.h"
+#include "UnsplitGoldenRecorder.h"
 
 #include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
@@ -269,12 +270,12 @@ TEST_CASE("BrawlerJoltGoldenTrace.ScriptCoversEveryTickOnce", "[GoldenTrace]")
 
 TEST_CASE("BrawlerJoltGoldenTrace.MatchesTheRecordedTrace", "[GoldenTrace]")
 {
-    goldenTraceScene::requireMatchesTheRecordedTrace<FlatScenario>(kGoldenRecorded, recordedGolden(), recordedEnvelope());
+    goldenTraceScene::requireMatchesTheRecordedTrace<FlatScenario, goldenTraceUnsplit::UnsplitRecorder>(kGoldenRecorded, recordedGolden(), recordedEnvelope());
 }
 
 TEST_CASE("BrawlerJoltGoldenTrace.ScenarioCoversEveryScriptedMechanic", "[GoldenTrace]")
 {
-    const Coverage coverage = coverageOf(goldenTraceScene::runScenario<FlatScenario>());
+    const Coverage coverage = coverageOf(goldenTraceScene::runScenario<FlatScenario, goldenTraceUnsplit::UnsplitRecorder>());
     printCoverage("live", coverage);
     CHECK(coverage.walkTicks > 0u);
     CHECK(coverage.rampTicks > 0u);
@@ -302,7 +303,7 @@ TEST_CASE("BrawlerJoltGoldenTrace.ScenarioCoversEveryScriptedMechanic", "[Golden
 TEST_CASE("BrawlerJoltGoldenTrace.Record", "[.GoldenRecord]")
 {
     const goldenTrace::Trace base
-        = goldenTraceScene::recordGoldenAndEnvelope<FlatScenario>("BrawlerJoltGolden.inl", "BrawlerJoltGoldenEnvelope.inl");
+        = goldenTraceScene::recordGoldenAndEnvelope<FlatScenario, goldenTraceUnsplit::UnsplitRecorder>("BrawlerJoltGolden.inl", "BrawlerJoltGoldenEnvelope.inl");
     printCoverage("recorded", coverageOf(base));
 }
 
