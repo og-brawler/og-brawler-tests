@@ -713,7 +713,7 @@ inline EntryResult classify(const std::vector<Entry>& order, float targetGuardHe
         bindings[i].queryVolumeIds = { QueryVolumeId{ i } };
     }
     DerivedState derived;
-    brawlerHitDetection::detectProjectileHits(projectileDetectionTests::kDt, kEntrySpawnTick, sd, state, bindings, derived, physics, query);
+    brawlerProjectile::detectProjectileHits(projectileDetectionTests::kDt, kEntrySpawnTick, sd, state, bindings, derived, physics, query);
 
     const SlotDetection& d = derived.detectedThisTick[0];
     return EntryResult{ d.outcome, d.struckRootBodyId.value, d.targetRootPosition };

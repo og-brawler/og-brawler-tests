@@ -191,7 +191,7 @@ static std::size_t radialBodyHits(float planarX,
     // reduces the band test to the old three comparisons widened by 1e-6 m, far inside every margin here
     // (`measureHitDistance` reads the on-plane distance minus 1e-6 m, inside its 1e-5 m tolerance).
     // The site under test (the signed axial distance and its `glm::abs`) moved into the band test with them.
-    constexpr brawlerHitDetection::TargetCapsule pointTarget{ 1e-6f, 1e-6f };
+    constexpr brawlerMovement::TargetCapsule pointTarget{ 1e-6f, 1e-6f };
     brawlerHitDetection::detectRadialHits(kDt, staticData, pointTarget, composite.get<InitialConditions>(),
         composite.get<State>(), bindings, derived, physics, query,
         [](BodyId root) { return root == BodyId{ 5u } ? SimCharacterId{ 5u } : SimCharacterId::None; });

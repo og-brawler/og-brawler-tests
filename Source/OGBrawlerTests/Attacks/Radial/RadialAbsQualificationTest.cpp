@@ -228,7 +228,7 @@ static RadialTickResult radialTick(float hitHeight, float halfThickness)
     // hands the detector a POINT capsule: radius 1e-6 m and halfHeight equal to it (no segment), which
     // reduces the band test to the old three comparisons widened by 1e-6 m, far inside every margin here.
     // The site under test (`glm::abs` on the axial distance) moved into the band test with them.
-    constexpr brawlerHitDetection::TargetCapsule pointTarget{ 1e-6f, 1e-6f };
+    constexpr brawlerMovement::TargetCapsule pointTarget{ 1e-6f, 1e-6f };
     brawlerHitDetection::detectRadialHits(kDt, staticData, pointTarget, composite.get<InitialConditions>(),
         composite.get<State>(), bindings, derived, physics, query,
         [](BodyId root) { return root == BodyId{ 5u } ? SimCharacterId{ 5u } : SimCharacterId::None; });

@@ -273,7 +273,7 @@ Reach reachOf(const simulatableBrawler::StaticData& staticData, const glm::vec3&
     const glm::vec3 hitDirectionOnRotationPlane = hitDirection - signedDistanceAlongRotationAxis * worldSequenceRotationAxis;
     reach.alongAxisM = signedDistanceAlongRotationAxis;
     reach.onPlaneM = glm::length(hitDirectionOnRotationPlane);
-    const brawlerHitDetection::TargetCapsule capsule{ staticData.m_movementStaticData.capsuleRadius,
+    const brawlerMovement::TargetCapsule capsule{ staticData.m_movementStaticData.capsuleRadius,
         staticData.m_movementStaticData.capsuleHalfHeight };
     if (!brawlerHitDetection::capsuleOverlapsAttackBand(rootTranslation, worldSequenceRotationAxis, radial.getAttackCircle(), target,
             capsule))

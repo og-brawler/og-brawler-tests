@@ -32,6 +32,7 @@
 #include "OGSimulation/SpatialQueryAdapter.h"
 #include "OGSimulation/SpatialQueryResult.h"
 #include "OGSimulation/SimulationFrame.h"
+#include "Character/CoreWireBytes.h"
 
 // ---------------------------------------------------------------------------
 // brawlerRingout — the kill-plane / respawn sub-simulation [ringout task 1].
@@ -1017,7 +1018,7 @@ template <typename... Ts> struct FRingoutSpawnPointsCompositeWireSize<Simulation
 
 TEST_CASE("Ringout.SpawnPoints.ReadingTheLevelCostsTheCompositeNothing", "[BrawlerRingout]")
 {
-    static_assert(FRingoutSpawnPointsCompositeWireSize<simulatableBrawler::State>::value == 325u,
+    static_assert(FRingoutSpawnPointsCompositeWireSize<simulatableBrawler::State>::value == kCoreBytes + dAttackRadialSimulation::wireSyncSize() + brawlerProjectileSimulation::wireSyncSize(),
         "simulatableBrawler::State moved. Task 9 adds NO state - it replaces a compiled-in "
         "spawn table with one read off the level's APlayerStart actors, and StaticData has "
         "never been on the wire. If this fires, something else added a field: re-price the "
@@ -1032,7 +1033,7 @@ TEST_CASE("Ringout.SpawnPoints.ReadingTheLevelCostsTheCompositeNothing", "[Brawl
         "either: brawlerProjectileSimulation::ProjectileSlot lost hitRootBodyId (4 B x 3 slots), "
         "kWireFormatVersion 4 -> 5, headroom 38 -> 50 B. "
         "[og-netcode-v2-field-defects task 27, 2026-09-26] 326 -> 325 B, and not this file's task either: dAttackRadialSimulation lost the dead InitialConditions activeRootBodyId (4 B) and its State gained the 3 B hitTargets ledger, kWireFormatVersion 5 -> 6, headroom 50 -> 51 B.");
-    REQUIRE(FRingoutSpawnPointsCompositeWireSize<simulatableBrawler::State>::value == 325u);
+    REQUIRE(FRingoutSpawnPointsCompositeWireSize<simulatableBrawler::State>::value == kCoreBytes + dAttackRadialSimulation::wireSyncSize() + brawlerProjectileSimulation::wireSyncSize());
 
     // And the slice that DOES ride the wire is untouched at 4 B: the point is level data, the
     // index is network data, and task 9 moved only the first of those.
@@ -1752,7 +1753,7 @@ template <typename... Ts> struct FRingoutResimCompositeWireSize<SimulationCompos
 
 TEST_CASE("Ringout.Resim.TheResimTestsCostTheCompositeNothing", "[BrawlerRingout]")
 {
-    static_assert(FRingoutResimCompositeWireSize<simulatableBrawler::State>::value == 325u,
+    static_assert(FRingoutResimCompositeWireSize<simulatableBrawler::State>::value == kCoreBytes + dAttackRadialSimulation::wireSyncSize() + brawlerProjectileSimulation::wireSyncSize(),
         "simulatableBrawler::State moved. Task 7 adds NO state - it is a test task. If this "
         "fires as part of a resim change, a field has been added to the composite; re-price the "
         "wire fences in SimulatableBrawlerTest.cpp and RoundVsPacketBudgetTest.cpp, and budget "
@@ -1767,7 +1768,7 @@ TEST_CASE("Ringout.Resim.TheResimTestsCostTheCompositeNothing", "[BrawlerRingout
         "either: brawlerProjectileSimulation::ProjectileSlot lost hitRootBodyId (4 B x 3 slots), "
         "kWireFormatVersion 4 -> 5, headroom 38 -> 50 B. "
         "[og-netcode-v2-field-defects task 27, 2026-09-26] 326 -> 325 B, and not this file's task either: dAttackRadialSimulation lost the dead InitialConditions activeRootBodyId (4 B) and its State gained the 3 B hitTargets ledger, kWireFormatVersion 5 -> 6, headroom 50 -> 51 B.");
-    REQUIRE(FRingoutResimCompositeWireSize<simulatableBrawler::State>::value == 325u);
+    REQUIRE(FRingoutResimCompositeWireSize<simulatableBrawler::State>::value == kCoreBytes + dAttackRadialSimulation::wireSyncSize() + brawlerProjectileSimulation::wireSyncSize());
 
     // ⭐ AND THE FIVE BYTES CASE 3 IS ABOUT ARE STILL ON THE WIRE. This is what makes the
     // mid-countdown case's premise machine-checked rather than assumed: `respawnAtTick` and the

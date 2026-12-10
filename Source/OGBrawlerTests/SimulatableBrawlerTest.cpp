@@ -23,6 +23,7 @@
 #include "OGSimulation/QueryGeometry.h"
 #include "OGSimulation/SpatialQueryResult.h"
 #include "OGSimulation/SimulationFrame.h"
+#include "Character/CoreWireBytes.h"
 
 // ---------------------------------------------------------------------------
 // Mock physics body adapter — satisfies PhysicsBodyAdapter concept.
@@ -342,14 +343,22 @@ TEST_CASE("DAttack.SimulatableBrawler.WireFootprint", "[DAttack][SimulatableBraw
     //    the composite's FIRST slice, so every later offset moved. Measured: this static_assert
     //    compiled at 325 on the tree after the change (it fired at 326). Both radial slices are
     //    pinned in section 2 below.
-    static_assert(FCompositeWireSize<simulatableBrawler::State>::value == 325u,
+    //
+    //    [og-brawler-feature-separation A24c, 2026-12-10] 325 B, unchanged, now written as its
+    //    three owners' sizes: the core's kCoreBytes (111, pinned by
+    //    DAttack.SimulatableBrawler.CoreWireBytes below) plus each attack feature's wireSyncSize()
+    //    (83 and 131, pinned in the features' own test folders). The radial and projectile slices
+    //    that the dated blocks above say are "pinned in section 2 below" moved with those pins:
+    //    RadialWireSizeTest.cpp and ProjectileWireSizeTest.cpp.
+    static_assert(FCompositeWireSize<simulatableBrawler::State>::value
+                      == kCoreBytes + dAttackRadialSimulation::wireSyncSize() + brawlerProjectileSimulation::wireSyncSize(),
         "The simulatableBrawler::State wire footprint moved. That is a WIRE FORMAT "
         "CHANGE: re-measure it, re-price RoundVsPacketBudgetTest.cpp, and bump the brawler's "
         "state version (SimulationStateVersion<simulatableBrawler::State> in "
         "SimulatableBrawlerTypes.h) if the layout moved OR if a whole "
         "sub-simulation entered or left the composite - an append that only grows an "
         "EXISTING slice is the one case that does not need the bump.");
-    REQUIRE(kComposite == 325u);
+    REQUIRE(kComposite == kCoreBytes + dAttackRadialSimulation::wireSyncSize() + brawlerProjectileSimulation::wireSyncSize());
 
     // 2. WHICH SLICE, so a break says what moved rather than only that something did.
     //
@@ -391,21 +400,9 @@ TEST_CASE("DAttack.SimulatableBrawler.WireFootprint", "[DAttack][SimulatableBraw
     // task 27 immediately above, and the same declined version bump for the same reason.
     REQUIRE(syncSize<dAttackMachineSimulation::State>() == 25u);
 
-    // [og-netcode-v2-field-defects task 9, 2026-09-23] THE RADIAL SLICE, first pinned here, one
-    // byte smaller than it was: `hasHitGuard` left it (see section 1). 61 -> 60 B, measured on the
-    // tree after the removal (a probe pin's failure expansion read `60 == 1`), not derived.
-    //
-    // [og-netcode-v2-field-defects task 27, 2026-09-26] 60 -> 63 B: `hitTargets`, 3 x 1 B, appended.
-    // The InitialConditions half is pinned here for the first time, at 20 B (4 + 12 + 4) after
-    // `activeRootBodyId` (4 B) left it.
-    REQUIRE(syncSize<dAttackRadialSimulation::State>() == 63u);
-    REQUIRE(syncSize<dAttackRadialSimulation::InitialConditions>() == 20u);
-
-    // [og-netcode-v2-field-defects task 17, 2026-09-24] THE PROJECTILE SLICE, first pinned here:
-    // 4 (SIM_VECTOR count) + 3 slots x 33 B = 103 B, down from 115 B (3 x 37) when each slot
-    // still carried hitRootBodyId. The per-slot footprint is pinned beside the type, in
-    // BrawlerProjectileSimulationTest.cpp "BrawlerProjectile.WireFootprint".
-    REQUIRE(syncSize<brawlerProjectileSimulation::State>() == 103u);
+    // [og-brawler-feature-separation A24c, 2026-12-10] The attack features' slices are pinned in
+    // their own test folders, each beside its wireSyncSize(); their pins and comments moved there
+    // verbatim. This section keeps the core's slices, which sum to kCoreBytes.
 
     // [movement-sim task 29] The guard slice, both halves, at zero. This is the term
     // the -56 B came out of, and pinning it HERE — beside the total — is what makes a
@@ -478,6 +475,32 @@ TEST_CASE("DAttack.SimulatableBrawler.WireFootprint", "[DAttack][SimulatableBraw
          << " task 9 for the radial's hasHitGuard), buffer used="
          << kBufferUsed << "/" << kStateSyncBufferBytes << " B, headroom="
          << (kStateSyncBufferBytes - kBufferUsed) << " B");
+}
+
+// [og-brawler-feature-separation A24c, 2026-12-10] THE CORE'S BYTES. kCoreBytes (Character/CoreWireBytes.h)
+// is the one line a deliberate core wire change edits, beside the state-version bump when one is due
+// (the rule is WireFootprint's static_assert message above). Here it must
+// equal og-simulation's compositeSyncSize of the core's slices, named one by one, in the composite's
+// wire order: the guard's two (0 B), the machine's State, movement's two, ring-out's two. A slice
+// that joins or leaves the core is a new line in this list; the attack features' slices are
+// pinned in their own test folders.
+TEST_CASE("DAttack.SimulatableBrawler.CoreWireBytes", "[DAttack][SimulatableBrawler]")
+{
+    constexpr std::uint32_t kCoreSlices = compositeSyncSize<
+        dAttackGuardSimulation::State,
+        dAttackGuardSimulation::InitialConditions,
+        dAttackMachineSimulation::State,
+        brawlerMovementSimulation::InitialConditions,
+        brawlerMovementSimulation::State,
+        brawlerRingout::InitialConditions,
+        brawlerRingout::State>();
+
+    static_assert(kCoreBytes == kCoreSlices,
+        "kCoreBytes (Character/CoreWireBytes.h) is not the size of the core's slices. A core wire change edits "
+        "kCoreBytes and bumps the brawler's state version (SimulationStateVersion<simulatableBrawler::State> in "
+        "SimulatableBrawlerTypes.h) if the layout moved or a whole sub-simulation entered or left the composite.");
+    INFO("kCoreBytes=" << kCoreBytes << " B, the core slices=" << kCoreSlices << " B");
+    REQUIRE(kCoreBytes == kCoreSlices);
 }
 
 // [og-brawler-feature-separation W3] The brawler declares its own state version, and the

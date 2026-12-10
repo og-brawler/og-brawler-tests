@@ -58,7 +58,7 @@ namespace brawlerAttackBandTests
         return radialStaticData().getAttackCircle();
     }
 
-    brawlerHitDetection::TargetCapsule shippedCapsule()
+    brawlerMovement::TargetCapsule shippedCapsule()
     {
         const auto& movement = brawlerStaticData().m_movementStaticData;
         return brawlerMovement::targetCapsuleOf(movement);
@@ -87,7 +87,7 @@ namespace brawlerAttackBandTests
     }
 
     float sampledDistance(const glm::vec3& pivot, const glm::vec3& axis, const glm::vec3& centre,
-                          const brawlerHitDetection::TargetCapsule& capsule, int kReferenceSamples)
+                          const brawlerMovement::TargetCapsule& capsule, int kReferenceSamples)
     {
         const double h = double(capsule.halfHeight) - double(capsule.radius);
         double best = 1.e30;
@@ -111,7 +111,7 @@ namespace brawlerAttackBandTests
     }
 
     float referenceDistance(const glm::vec3& pivot, const glm::vec3& axis, const glm::vec3& centre,
-                            const brawlerHitDetection::TargetCapsule& capsule)
+                            const brawlerMovement::TargetCapsule& capsule)
     {
         const float coarse = sampledDistance(pivot, axis, centre, capsule, 1001);
         if (coarse > capsule.radius + 0.01f)
@@ -351,7 +351,7 @@ TEST_CASE("BrawlerAttackBand: at the attacker's height the reach is 0.48 m to 3.
 TEST_CASE("BrawlerAttackBand: every centre the point test admits is admitted", "[DAttack]")
 {
     const glm::vec3 pivot = kAttackerRoot + simFrame::kUp * pivotOffset();
-    const brawlerHitDetection::TargetCapsule capsule = shippedCapsule();
+    const brawlerMovement::TargetCapsule capsule = shippedCapsule();
     for (const BandAxis& band : bandAxes())
     {
         int pointAdmits = 0;
@@ -376,7 +376,7 @@ TEST_CASE("BrawlerAttackBand: every centre the point test admits is admitted", "
 TEST_CASE("BrawlerAttackBand: against a 10 001-sample reference there is no false hit and every miss is within the sample spacing", "[DAttack]")
 {
     const glm::vec3 pivot = kAttackerRoot + simFrame::kUp * pivotOffset();
-    const brawlerHitDetection::TargetCapsule capsule = shippedCapsule();
+    const brawlerMovement::TargetCapsule capsule = shippedCapsule();
     const float h = capsule.halfHeight - capsule.radius;
     const float spacingBound = h / static_cast<float>(brawlerHitDetection::kCapsuleBandSamples - 1);
     CHECK(spacingBound < 0.034f);
@@ -422,7 +422,7 @@ TEST_CASE("BrawlerAttackBand: the 6 m query reports every target whose capsule t
     REQUIRE(shapes.size() == 1u);
     REQUIRE(std::holds_alternative<SphereGeometry>(shapes.front().geometry));
     const float weaponRadius = std::get<SphereGeometry>(shapes.front().geometry).radius;
-    const brawlerHitDetection::TargetCapsule capsule = shippedCapsule();
+    const brawlerMovement::TargetCapsule capsule = shippedCapsule();
     const float h = capsule.halfHeight - capsule.radius;
     const float outer = attackCircle().getOuterRadius();
     const float halfThickness = attackCircle().getHalfThickness();
@@ -436,7 +436,7 @@ TEST_CASE("BrawlerAttackBand: the 6 m query reports every target whose capsule t
 TEST_CASE("BrawlerAttackBand: a centre on the swing axis is no hit and makes no NaN", "[DAttack]")
 {
     const glm::vec3 pivot = kAttackerRoot + simFrame::kUp * pivotOffset();
-    const brawlerHitDetection::TargetCapsule capsule = shippedCapsule();
+    const brawlerMovement::TargetCapsule capsule = shippedCapsule();
 
     const Swing side = flatSwing(dAttackDirection::kLeftSequenceId, 0.4f, pivot);
     REQUIRE(side.found);

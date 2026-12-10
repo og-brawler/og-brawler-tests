@@ -196,7 +196,7 @@ namespace groundAlignedProjectileBlockTests
 
         auto bindings = makeBindings();
         DerivedState derived;
-        brawlerHitDetection::detectProjectileHits(kDt, kSpawnTick, sd, state, bindings, derived, physics, query);
+        brawlerProjectile::detectProjectileHits(kDt, kSpawnTick, sd, state, bindings, derived, physics, query);
 
         Outcome out;
         out.outcome = derived.detectedThisTick[0].outcome;

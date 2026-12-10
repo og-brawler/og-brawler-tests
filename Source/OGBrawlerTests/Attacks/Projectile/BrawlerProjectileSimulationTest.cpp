@@ -120,7 +120,7 @@ static void callIntegrate(
     using namespace brawlerProjectileSimulation;
 
     auto bindings = makeBindings();
-    brawlerHitDetection::detectProjectileHits(kDt, currentTick, sd, state, bindings, derived, physics, query);
+    brawlerProjectile::detectProjectileHits(kDt, currentTick, sd, state, bindings, derived, physics, query);
 
     // Build a composite holding references to the caller's IC and State.
     SimulationComposite<InitialConditions, State> composite(ic, state);
