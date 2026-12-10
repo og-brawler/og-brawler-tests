@@ -419,7 +419,7 @@ TEST_CASE("DAttackRadial.EveryBranchLineIsVerboseOnly", "[DAttack][RadialAimLog]
     struct Row { const char* name; unsigned int icSeq; unsigned int stSeq; float timer; const char* expected; };
     const Row rows[] = {
         { "other-attack",       brawlerRadial::kOtherAttackStarted, InvalidAttackSequenceId, 0.f,
-          "[Verbose][Radial.branch] id=7 tick=42 hadouken sentinel" },
+          "[Verbose][Radial.branch] id=7 tick=42 other attack started" },
         { "deactivate-ic",      InvalidAttackSequenceId,   0u,                      0.f,
           "[Verbose][Radial.branch] id=7 tick=42 deactivate (ic invalid, state active)" },
         { "setIC",              0u,                        InvalidAttackSequenceId, 0.f,

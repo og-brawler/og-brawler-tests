@@ -84,7 +84,7 @@ inline bool wantsHeldProjectile(const PlayerInputView& playerInput)
 {
 	return playerInput.attackRight
 		&& inputSequence::stickMatchesStep(playerInput.moveDirectionWorld, playerInput.aimDirection,
-			kBackShortcutStep, dAttackDirection::kMoveMagnitudeEpsilon);
+			kBackShortcutStep, brawlerAttack::kMoveMagnitudeEpsilon);
 }
 
 inline bool wantsProjectile(const PlayerInputView& playerInput)

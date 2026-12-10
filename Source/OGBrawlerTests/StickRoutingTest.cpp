@@ -300,7 +300,7 @@ TEST_CASE("StickRouting: with the camera-look aim, the projectile's back step is
 	const glm::vec3 alongCameraForward = *aim;
 	const glm::vec3 screenRight = simFrame::fromForwardRight(
 		glm::vec2(simFrame::forwardRight(*aim).y, -simFrame::forwardRight(*aim).x), 0.f);
-	const float epsilon = dAttackDirection::kMoveMagnitudeEpsilon;
+	const float epsilon = brawlerAttack::kMoveMagnitudeEpsilon;
 	CHECK(inputSequence::stickMatchesStep(oppositeCameraForward, *aim, kBackShortcutStep, epsilon));
 	CHECK_FALSE(inputSequence::stickMatchesStep(alongCameraForward, *aim, kBackShortcutStep, epsilon));
 	CHECK_FALSE(inputSequence::stickMatchesStep(screenRight, *aim, kBackShortcutStep, epsilon));
@@ -687,7 +687,7 @@ TEST_CASE("StickRouting: every stopped stick is the back-shortcut step through t
 	using dInput::stickRouting::inBackStopZone;
 	using inputSequence::stickMatchesStep;
 
-	const float epsilon = dAttackDirection::kMoveMagnitudeEpsilon;
+	const float epsilon = brawlerAttack::kMoveMagnitudeEpsilon;
 	const auto stickToWorld = [](const glm::vec2& stick, const glm::vec3& aim)
 	{ return cameraRelativeDirection(aim, simFrame::fromForwardRight(stick, 0.f)); };
 

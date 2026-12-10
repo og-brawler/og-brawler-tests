@@ -8,6 +8,7 @@
 #include <span>
 
 #include "catch_amalgamated.hpp"
+#include "Character/CoreWireBytes.h"
 #include "OGBrawler/SessionConstants.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 #include "OGNet/Lanes/LaneConfig.h"
@@ -67,7 +68,8 @@ namespace roundVsPacketBudgetTest
     {
         INFO("encoded=" << encodedCorrectionBytes() << " candidate=" << candidateCorrectionBytes());
         CHECK(encodedCorrectionBytes() == candidateCorrectionBytes());
-        CHECK(encodedCorrectionBytes() == 337u);
+        CHECK(encodedCorrectionBytes() == 2u + 2u + 8u + kCoreBytes + dAttackRadialSimulation::wireSyncSize()
+            + brawlerProjectileSimulation::wireSyncSize());
     }
 
     TEST_CASE("PacketBudget.AtTheShippedBudgetEveryAdmittedCharactersCorrectionFitsOneFlush", "[PacketBudget][SimNetServer]")

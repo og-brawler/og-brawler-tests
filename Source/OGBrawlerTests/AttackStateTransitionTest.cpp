@@ -52,7 +52,7 @@ TEST_CASE("DAttack.AttackTransitions.StickMatchesStepAtTheBoundaries", "[DAttack
     CHECK(stickMatchesStep(deadBack, aim, kBackShortcutStep, kDeadzone));
     CHECK_FALSE(stickMatchesStep(deadBack * 0.1f, aim, kBackShortcutStep, kDeadzone));
     CHECK(stickMatchesStep(deadBack * 0.1f, aim, kBackShortcutStep, 0.05f));
-    CHECK_FALSE(stickMatchesStep(glm::vec3(0.f), aim, kBackShortcutStep, dAttackDirection::kMoveMagnitudeEpsilon));
+    CHECK_FALSE(stickMatchesStep(glm::vec3(0.f), aim, kBackShortcutStep, brawlerAttack::kMoveMagnitudeEpsilon));
     CHECK(stickMatchesStep(deadBack, glm::normalize(glm::vec3(0.f, -1.f, -1.f)), kBackShortcutStep, kDeadzone));
     CHECK(stickMatchesStep(deadBack + glm::vec3(0.f, 5.f, -0.f), aim, kBackShortcutStep, kDeadzone));
     CHECK_FALSE(stickMatchesStep(deadBack, glm::vec3(0.f, 1.f, -0.f), kBackShortcutStep, kDeadzone));
