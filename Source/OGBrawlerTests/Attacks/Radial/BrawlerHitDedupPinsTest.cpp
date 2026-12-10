@@ -8,7 +8,7 @@
 #include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
 #include "OGBrawler/SimulatableBrawler.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
-#include "BrawlerTestInputs.h"
+#include "../../BrawlerTestInputs.h"
 #include "OGBrawler/Attack/BrawlerInboundHit.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"

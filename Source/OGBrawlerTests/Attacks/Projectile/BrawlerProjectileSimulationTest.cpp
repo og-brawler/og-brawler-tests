@@ -13,7 +13,7 @@
 #include "OGSimulation/QueryGeometry.h"
 #include "OGSimulation/SpatialQueryResult.h"
 #include "OGBrawler/CollisionCategoryConstants.h"
-#include "BrawlerSimulationMocks.h"
+#include "../../BrawlerSimulationMocks.h"
 #include "OGSimulation/SimulationFrame.h"
 
 // ---------------------------------------------------------------------------

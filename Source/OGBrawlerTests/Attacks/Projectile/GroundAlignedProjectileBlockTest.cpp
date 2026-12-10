@@ -23,7 +23,7 @@
 #include "glm/vec2.hpp"
 #include "glm/vec3.hpp"
 
-#include "BrawlerSimulationMocks.h"
+#include "../../BrawlerSimulationMocks.h"
 #include "OGBrawler/CollisionCategoryConstants.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 #include "OGSimulation/SimulationComposite.h"

@@ -5,7 +5,7 @@
 
 #include "OGBrawler/SimulatableBrawler.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
-#include "BrawlerTestInputs.h"
+#include "../../BrawlerTestInputs.h"
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
 #include "OGBrawler/Attacks/Radial/RadialHitDetection.h"
