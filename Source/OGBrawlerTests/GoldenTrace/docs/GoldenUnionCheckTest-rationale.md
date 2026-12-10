@@ -45,8 +45,11 @@ from an owner the scene does not store, and the case says so and fails.
 
 The check is on the largest value only, so it cannot see a stored owner's cell lowered where another owner holds the
 same value or a larger one. At task A25b the radial's envelope is never alone the largest in any scene: on every cell it
-equals the largest of the scene's other stored owners' or is below it. So a lowered radial cell passes the union check; the radial's golden case in bounds
-mode reads its own envelope.
+equals the largest of the scene's other stored owners' or is below it. So a lowered radial cell passes the union
+check, and the radial's golden case in bounds mode reads its own envelope. That is acceptable because no case fails on
+an envelope: bounds mode holds every field to the fixed bound of its class (`kBounds`) and reads the envelope only
+for its printed `envelopeRatio` diagnostic (`GoldenTraceFormat-rationale.md`), so a lowered cell can only raise that
+printed ratio.
 
 ## 4. What a case prints
 

@@ -4,9 +4,9 @@
 
 #include "catch_amalgamated.hpp"
 
-#include "GoldenTraceScene.h"
-#include "GoldenTraceSlopeScenario.h"
-#include "../GroundAlignedMachineRig.h"
+#include "../../GoldenTrace/GoldenTraceScene.h"
+#include "../../GoldenTrace/GoldenTraceSlopeScenario.h"
+#include "../../GroundAlignedMachineRig.h"
 
 #include "OGBrawler/BrawlerGroundFrame.h"
 #include "OGBrawler/Movement/BrawlerMovementSimulation.h"

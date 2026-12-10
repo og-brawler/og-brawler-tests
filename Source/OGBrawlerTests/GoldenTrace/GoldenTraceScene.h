@@ -128,23 +128,31 @@ inline glm::vec3 nudged(glm::vec3 point, unsigned int characterId, const std::op
     return point;
 }
 
-struct DetectionLog
+template <typename OwnerT>
+concept DeclaresOwnerLog = requires { typename OwnerT::Log; };
+
+template <typename OwnerT>
+struct OwnerLogs
 {
-    uint32_t meleeHits = 0;
-    uint32_t lastMeleeHitTick = 0;
-    uint32_t lastMeleeTarget = 0;
-    uint32_t guardBlocks = 0;
-    uint32_t lastGuardBlockTick = 0;
-    uint32_t projectileHits = 0;
-    uint32_t projectileBlocks = 0;
-    uint32_t lastProjectileTick = 0;
-    uint32_t lastProjectileTarget = 0;
+};
+
+template <DeclaresOwnerLog OwnerT>
+struct OwnerLogs<OwnerT>
+{
+    std::unordered_map<unsigned int, typename OwnerT::Log> byId;
+};
+
+template <typename... Owners>
+struct OwnerLogSet : OwnerLogs<Owners>...
+{
 };
 
 template <typename OwnerT, typename SceneT>
 concept FieldOwner = requires(const SceneT& scene, goldenTrace::Recorder& recorder, const std::string& prefix, unsigned int id) {
     { OwnerT::template record<SceneT>(scene, recorder, prefix, id) } -> std::same_as<void>;
-};
+} && (!DeclaresOwnerLog<OwnerT> || requires(const SceneT& scene, typename OwnerT::Log& log, unsigned int id, uint32_t tick) {
+    { OwnerT::template note<SceneT>(scene, log, id, tick) } -> std::same_as<void>;
+});
 
 template <typename DeclarationT, typename StateT>
 void recordDeclaredBody(goldenTrace::Recorder& recorder, const std::string& prefix, const StateT& state)
@@ -193,7 +201,7 @@ struct Scene
             staticData.m_ringoutStaticData.spawnPoints[spawnPoint.slot] = spawnPoint.point;
         for (const Character& character : ScenarioT::characters())
         {
-            detections.emplace(character.id, DetectionLog{});
+            (addLogOf<Owners>(character.id), ...);
             registerCharacter(character.id, character.slot, nudged(character.spawn, character.id, nudge));
         }
     }
@@ -259,43 +267,44 @@ struct Scene
         for (const Character& character : ScenarioT::characters())
             byId.emplace(character.id, ScenarioT::inputAt(character.id, tick));
         systems.firePreIntegrate(timeStep, storage, staticData, /*isAuthority*/ true);
-        noteDetections(tick);
+        noteOwners(tick);
         executor.integrateAll(timeStep, inputs);
         systems.firePostIntegrate(timeStep, storage, staticData, /*isAuthority*/ true);
         world.step(ScenarioT::kDtSeconds);
         executor.captureBodyStatesAll();
     }
 
-    void noteDetections(uint32_t tick)
+    void noteOwners(uint32_t tick)
     {
-        for (const Character& character : ScenarioT::characters())
-        {
-            const auto& derived = storage.get<SimulatableBrawler>(character.id).getAllState().getDerivedState();
-            DetectionLog& log = detections[character.id];
-            const auto& radialDerived = derived.get<dAttackRadialSimulation::DerivedState>();
-            for (const auto& hit : radialDerived.getHitsThisTick())
-            {
-                ++log.meleeHits;
-                log.lastMeleeHitTick = tick;
-                log.lastMeleeTarget = static_cast<uint32_t>(hit.targetId);
-            }
-            if (radialDerived.getGuardBlockedThisTick())
-            {
-                ++log.guardBlocks;
-                log.lastGuardBlockTick = tick;
-            }
-            for (const auto& detected : derived.get<brawlerProjectileSimulation::DerivedState>().detectedThisTick)
-            {
-                const bool hit = detected.outcome == brawlerProjectileSimulation::SlotOutcome::Hit;
-                const bool blocked = detected.outcome == brawlerProjectileSimulation::SlotOutcome::BlockedByGuard;
-                if (!hit && !blocked)
-                    continue;
-                log.projectileHits += hit ? 1u : 0u;
-                log.projectileBlocks += blocked ? 1u : 0u;
-                log.lastProjectileTick = tick;
-                log.lastProjectileTarget = characterIdOfRoot(detected.struckRootBodyId);
-            }
-        }
+        static_assert((FieldOwner<Owners, Scene> && ...),
+            "goldenTraceScene::Scene::noteOwners: every owner declares template <class SceneT> static void record(const SceneT& scene, "
+            "goldenTrace::Recorder& recorder, const std::string& prefix, unsigned int id); an owner that declares a per-character "
+            "Log also declares template <class SceneT> static void note(const SceneT& scene, Log& log, unsigned int id, uint32_t tick)");
+        if constexpr ((FieldOwner<Owners, Scene> && ...))
+            for (const Character& character : ScenarioT::characters())
+                (noteOwner<Owners>(character.id, tick), ...);
+    }
+
+    template <typename OwnerT>
+    void noteOwner(unsigned int id, uint32_t tick)
+    {
+        if constexpr (DeclaresOwnerLog<OwnerT>)
+            OwnerT::template note<Scene>(*this, static_cast<OwnerLogs<OwnerT>&>(ownerLogs).byId[id], id, tick);
+    }
+
+    template <typename OwnerT>
+    void addLogOf(unsigned int id)
+    {
+        if constexpr (DeclaresOwnerLog<OwnerT>)
+            static_cast<OwnerLogs<OwnerT>&>(ownerLogs).byId.emplace(id, typename OwnerT::Log{});
+    }
+
+    template <typename OwnerT>
+    const typename OwnerT::Log& logOf(unsigned int id) const
+    {
+        static_assert((std::same_as<OwnerT, Owners> || ...),
+            "goldenTraceScene::Scene::logOf: the owner is not one of the scene's; name it in goldenTraceScene::Scene<ScenarioT, Owners...>");
+        return static_cast<const OwnerLogs<OwnerT>&>(ownerLogs).byId.at(id);
     }
 
     uint32_t characterIdOfRoot(BodyId rootBodyId) const
@@ -311,7 +320,8 @@ struct Scene
             "name the owners as goldenTraceScene::Scene<ScenarioT, Owners...>");
         static_assert((FieldOwner<Owners, Scene> && ...),
             "goldenTraceScene::Scene::record: every owner declares template <class SceneT> static void record(const SceneT& scene, "
-            "goldenTrace::Recorder& recorder, const std::string& prefix, unsigned int id)");
+            "goldenTrace::Recorder& recorder, const std::string& prefix, unsigned int id); an owner that declares a per-character "
+            "Log also declares template <class SceneT> static void note(const SceneT& scene, Log& log, unsigned int id, uint32_t tick)");
         recorder.beginSample(tick);
         if constexpr ((FieldOwner<Owners, Scene> && ...))
             for (const Character& character : ScenarioT::characters())
@@ -335,7 +345,7 @@ struct Scene
     BodySlotOccupancy occupancy;
     brawlerRingout::SpawnSlotAllocator spawnSlots;
     std::unordered_map<uint32_t, uint32_t> characterIdByRootBodyId;
-    std::unordered_map<unsigned int, DetectionLog> detections;
+    OwnerLogSet<Owners...> ownerLogs;
 };
 
 template <Scenario ScenarioT, typename... Owners>

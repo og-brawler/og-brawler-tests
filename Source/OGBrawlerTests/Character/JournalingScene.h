@@ -6,6 +6,8 @@
 
 #include "../GoldenTrace/GoldenTraceCoreScenario.h"
 #include "../Attacks/Interaction/GoldenTraceInteractionScenario.h"
+#include "../Attacks/Interaction/InteractionGoldenTraceScenario.h"
+#include "../Attacks/Interaction/InteractionGoldenTraceSlopeScenario.h"
 #include "../Attacks/Projectile/GoldenTraceProjectileScenario.h"
 #include "../Attacks/Radial/GoldenTraceRadialScenario.h"
 #include "../GoldenTrace/GoldenTraceScenario.h"

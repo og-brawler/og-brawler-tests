@@ -20,6 +20,8 @@
 
 #include "GoldenTraceScenario.h"
 #include "GoldenTraceScene.h"
+#include "../Attacks/Projectile/ProjectileGoldenFields.h"
+#include "../Attacks/Radial/RadialGoldenFields.h"
 
 #include "OGSimulation/OGAssert.h"
 #include "OGSimulation/SimulationFrame.h"
@@ -225,6 +227,9 @@ inline void printEvents(const char* scene, const Events& e)
         e.projectileHitsTakingTheOnFlinchRow);
 }
 
+template <goldenTraceScene::Scenario ScenarioT>
+using ObservedScene = goldenTraceScene::Scene<ScenarioT, radialGolden::RadialGoldenFields, projectileGolden::ProjectileGoldenFields>;
+
 struct CharacterSnapshot
 {
     dAttackMachineSimulation::State machine;
@@ -232,16 +237,18 @@ struct CharacterSnapshot
     dAttackRadialSimulation::InitialConditions radialIc;
     brawlerProjectileSimulation::State projectiles;
     uint8_t ringoutFlags = 0u;
-    goldenTraceScene::DetectionLog detections;
+    radialGolden::RadialGoldenFields::Log radialLog;
+    projectileGolden::ProjectileGoldenFields::Log projectileLog;
 };
 
 template <goldenTraceScene::Scenario ScenarioT>
-CharacterSnapshot snapshotOf(const goldenTraceScene::Scene<ScenarioT>& scene, unsigned int id)
+CharacterSnapshot snapshotOf(const ObservedScene<ScenarioT>& scene, unsigned int id)
 {
     const auto& state = scene.storage.template get<SimulatableBrawler>(id).getAllState().getState();
     return CharacterSnapshot{ state.template get<dAttackMachineSimulation::State>(), state.template get<dAttackRadialSimulation::State>(),
         state.template get<dAttackRadialSimulation::InitialConditions>(), state.template get<brawlerProjectileSimulation::State>(),
-        state.template get<brawlerRingout::State>().flags, scene.detections.at(id) };
+        state.template get<brawlerRingout::State>().flags, scene.template logOf<radialGolden::RadialGoldenFields>(id),
+        scene.template logOf<projectileGolden::ProjectileGoldenFields>(id) };
 }
 
 inline uint32_t supportOf(uint8_t flags)
@@ -273,7 +280,7 @@ Events observe(OnTick&& onTick = NoTickPrinter{})
     constexpr uint32_t kRightAfterTicks = 2u;
     constexpr uint32_t kSupported = static_cast<uint32_t>(brawlerMovementSimulation::SupportState::Supported);
 
-    goldenTraceScene::Scene<ScenarioT> scene(std::nullopt, 1.f);
+    ObservedScene<ScenarioT> scene(std::nullopt, 1.f);
     Events events;
     std::unordered_map<unsigned int, uint32_t> lastSwingEnd;
 
@@ -411,23 +418,23 @@ Events observe(OnTick&& onTick = NoTickPrinter{})
                 }
             }
 
-            const uint32_t newMeleeHits = now.detections.meleeHits - was.detections.meleeHits;
+            const uint32_t newMeleeHits = now.radialLog.meleeHits - was.radialLog.meleeHits;
             if (newMeleeHits > 0u)
             {
                 events.meleeHits += newMeleeHits;
-                meleeHitsOn[now.detections.lastMeleeTarget] += newMeleeHits;
-                note.add(character, "meleeHit->" + std::to_string(now.detections.lastMeleeTarget));
+                meleeHitsOn[now.radialLog.lastMeleeTarget] += newMeleeHits;
+                note.add(character, "meleeHit->" + std::to_string(now.radialLog.lastMeleeTarget));
             }
-            if (now.detections.guardBlocks != was.detections.guardBlocks)
+            if (now.radialLog.guardBlocks != was.radialLog.guardBlocks)
             {
-                events.meleeGuardBlocks += now.detections.guardBlocks - was.detections.guardBlocks;
+                events.meleeGuardBlocks += now.radialLog.guardBlocks - was.radialLog.guardBlocks;
                 note.add(character, "meleeGuardBlocked");
             }
-            const uint32_t newProjectileHits = now.detections.projectileHits - was.detections.projectileHits;
+            const uint32_t newProjectileHits = now.projectileLog.projectileHits - was.projectileLog.projectileHits;
             if (newProjectileHits > 0u)
             {
                 events.projectileHits += newProjectileHits;
-                const uint32_t target = now.detections.lastProjectileTarget;
+                const uint32_t target = now.projectileLog.lastProjectileTarget;
                 projectileHitsOn[target] += newProjectileHits;
                 std::string what = "projectileHit->" + std::to_string(target);
                 if (before.contains(target) && before.at(target).machine.m_currentState == DAttackState::HitFlinch)
@@ -448,9 +455,9 @@ Events observe(OnTick&& onTick = NoTickPrinter{})
                 }
                 note.add(character, what);
             }
-            if (now.detections.projectileBlocks != was.detections.projectileBlocks)
+            if (now.projectileLog.projectileBlocks != was.projectileLog.projectileBlocks)
             {
-                events.projectileBlocks += now.detections.projectileBlocks - was.detections.projectileBlocks;
+                events.projectileBlocks += now.projectileLog.projectileBlocks - was.projectileLog.projectileBlocks;
                 note.add(character, "projectileBlocked");
             }
 

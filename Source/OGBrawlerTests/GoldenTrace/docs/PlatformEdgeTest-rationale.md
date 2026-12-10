@@ -298,7 +298,8 @@ after   [PlatformEdge.summary] runs=395 placements=266 unreachable=4 lifts=66 do
 ## 8. The support-law scorecard additions (task 31)
 
 og-ground-aligned-attacks task 31 made this case the third rig of the support-law scorecard; the other two are in
-`SupportLawScorecardTest.cpp` (`SupportLawScorecardTest-rationale.md`). Nothing it measured before changed: the summary,
+`RadialSupportLawScorecardTest.cpp` and `InteractionSupportLawScorecardTest.cpp` (their rationale documents; one
+file until og-brawler-feature-separation task A25c split it by case). Nothing it measured before changed: the summary,
 decomposition and site lines are byte-identical to the tree before task 31, and so are the 234 run lines of the
 pre-task capture that could be compared (its other 32 were garbled by interleaved error output).
 

@@ -39,10 +39,10 @@ press G-09 is about: the follow-up it would queue is deferred while the held-pro
 
 ## 3. The event log
 
-`observe` builds its own `goldenTraceScene::Scene` (no nudge, gravity scale 1), steps it tick by tick, and compares
-each character's machine, radial, radial initial conditions, projectile pool, ring-out flags and `DetectionLog`
-before and after the step. The hit and block counts come from the scene's `DetectionLog`; the rest are state
-transitions. The counts:
+`observe` builds its own `goldenTraceScene::Scene` with the radial's and the projectile's field owners (no nudge,
+gravity scale 1), steps it tick by tick, and compares each character's machine, radial, radial initial conditions,
+projectile pool, ring-out flags and the two owners' logs before and after the step. The hit and block counts come
+from those logs (`GoldenTraceScene-rationale.md` §6); the rest are state transitions. The counts:
 
 | count | when it is incremented |
 |---|---|
@@ -52,7 +52,7 @@ transitions. The counts:
 | `deaths`, `respawns` | `brawlerRingout::kFlagDead` rises or falls |
 | `swingStarts[seq]` | the machine enters `Attacking` with a real sequence |
 | `followUpChains`, `dualPressRestarts`, `dualPressQueues` | an `Attacking` sequence changes to 2 or 3; changes to 4 on a dual press; the queue becomes 4 |
-| `meleeHits`, `meleeGuardBlocks`, `projectileHits`, `projectileBlocks` | the `DetectionLog` counters grow |
+| `meleeHits`, `meleeGuardBlocks`, `projectileHits`, `projectileBlocks` | the radial's or the projectile's log counters grow |
 | `hadoukenLaunches`, `hadoukenRepeats` | the machine is in `Attacking` on `kHadoukenSequenceSentinel` with zero time in state, from another state or from the sentinel |
 | `motionInputHadoukens`, `heldShortcutHadoukens` | that launch's input: the matcher's action id with the left button, or `wantsHeldProjectile` |
 | `projectileSpawns`, `mostProjectilesAlive` | a slot's `spawnTick` is this tick; the most live slots over both characters on one tick |

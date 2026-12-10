@@ -8,6 +8,7 @@
 #include "../../GoldenTrace/GoldenTraceFormat.h"
 #include "../../GoldenTrace/GoldenTraceScenario.h"
 #include "../../GoldenTrace/GoldenTraceScene.h"
+#include "InteractionGoldenTraceScenario.h"
 #include "../Projectile/ProjectileGoldenFields.h"
 #include "../Radial/RadialGoldenFields.h"
 

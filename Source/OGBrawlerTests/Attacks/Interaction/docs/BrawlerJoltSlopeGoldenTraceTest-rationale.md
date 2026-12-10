@@ -9,7 +9,8 @@
 # BrawlerJoltSlopeGoldenTraceTest — rationale
 
 Source: `BrawlerJoltSlopeGoldenTraceTest.cpp`. This file has no guards document: nothing in it needs a `⛔` tag. The
-scenario is in `GoldenTraceSlopeScenario-rationale.md`, the harness in `GoldenTraceScene-rationale.md`, the format in
+scenario is in `GoldenTraceSlopeScenario-rationale.md`, its script in `InteractionGoldenTraceSlopeScenario-rationale.md`,
+the harness in `GoldenTraceScene-rationale.md`, the format in
 `GoldenTraceFormat-rationale.md`. The test runs the slope scenario through `goldenTraceScene::Scene` and compares it
 with one stored trace per owner, `BrawlerJoltSlopeGoldenCore.inl`, `BrawlerJoltSlopeGoldenRadial.inl` and
 `BrawlerJoltSlopeGoldenProjectile.inl` and their envelopes, recorded by og-brawler-feature-separation task A25b
@@ -103,11 +104,11 @@ One line, `[GoldenTrace.slope]`, with these fields:
   `wasGuardBlockedThisTick`).
 - One `|` group per shot (`shot.`): its spawn tick, ticks alive, ticks over the face interior, its height above the face
   plane on the first of those (`clearanceM`) and the largest change of that height later (`clearanceDeviationM`), and
-  its outcome from the shooter's detection log (hits, blocks, target).
+  its outcome from the shooter's projectile log (hits, blocks, target).
 - One `|` group per melee stun (`stun.`): attacker, target, tick, the target's Unsupported ticks and largest horizontal
   distance from where it stood, over its window (below).
 - One `|` group per knockback, in tick order. A knockback is a tick on which the target's inbound hit is a Knockback;
-  the attacker is the character whose detection log names that target on that tick. Its **window** runs from the hit to
+  the attacker is the character whose radial log names that target on that tick. Its **window** runs from the hit to
   the tick before the target's next teleport or next hit, or to the end of the run. Over the window:
   `travelM`, the 3-D distance from the target's position on the tick before the hit to its position at the window's
   end; `unsupportedTicks`; `firstUnsupportedTick` and `speedIntoItMS`, the first Unsupported tick and the target's
@@ -344,7 +345,7 @@ and E's knockbacks leave the face, and the overhead hits nobody.
   plateau's up, and 11 were tilted.
 - **`SideSwingsHitUpAndDownTheSlope`.** A knockback from A on B in slot 1 and on C in slot 2.
 - **`GuardsBlockInTheGroundPlane`.** In slot 5 (B guards, A's overhead) and slots 6 and 7 (C guards, A's right and left
-  swings) A's detection log counts a guard block and A lands no knockback on the guard.
+  swings) A's radial log counts a guard block and A lands no knockback on the guard.
 - **`ProjectilesFollowTheSlope`.** Exactly two shots. For each, over at least 3 ticks above the face interior, its
   height above the face plane changes by at most 1e-4 m; and A's shot is blocked with C as the target. Both shots end
   after 4 ticks (the target is 2 m away), at 1.4729 m above the face, deviating by at most 3.9e-7 m.

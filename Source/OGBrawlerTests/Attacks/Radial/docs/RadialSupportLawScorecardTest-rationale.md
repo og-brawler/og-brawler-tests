@@ -9,32 +9,37 @@
 <!-- lint-external-ref: RigScenario::configureStaticData -- a RETIRED token -- og-ground-aligned-attacks task 37 deleted it with the Legacy support law; the prose records its history -->
 <!-- lint-external-ref: lawTag -- a RETIRED token -- og-ground-aligned-attacks task 37 deleted it with the Legacy support law; the prose records its history -->
 <!-- lint-external-ref: classifySupportV2 -- a RETIRED token -- og-ground-aligned-attacks task 37 deleted it with the Legacy support law; the prose records its history -->
-# SupportLawScorecardTest — rationale
+# RadialSupportLawScorecardTest — rationale
 
-Source: `SupportLawScorecardTest.cpp`. This file has no guards document: nothing in it needs a `⛔` tag. The harness is
-described in `GoldenTraceScene-rationale.md`, the slope statics in `GoldenTraceSlopeScenario-rationale.md`. The third
-scorecard rig, the platform edge, lives in `PlatformEdgeTest.cpp` (`PlatformEdgeTest-rationale.md` §8).
+Source: `RadialSupportLawScorecardTest.cpp`. This file has no guards document: nothing in it needs a `⛔` tag. The
+harness is described in `GoldenTraceScene-rationale.md`, the slope statics in `GoldenTraceSlopeScenario-rationale.md`.
+The second scorecard rig, the crease crossings, is `InteractionSupportLawScorecardTest.cpp`
+(`InteractionSupportLawScorecardTest-rationale.md`); the third, the platform edge, lives in `PlatformEdgeTest.cpp`
+(`PlatformEdgeTest-rationale.md` §8).
 
-`SupportLawScorecard.FlatKnockbacksUnderV2` and `SupportLawScorecard.CreaseCrossingsUnderV2` (`[GoldenTrace]`, no golden;
-until og-ground-aligned-attacks task 37 also `SupportLawScorecard.FlatKnockbacks` and `SupportLawScorecard.CreaseCrossings`,
-the Legacy law's runs) are two of
-the three measuring rigs of the ground-aligned attacks initiative's task 31: the scorecard the support law v2 is gated
-on (the initiative's design for the support law, §9). They knock a brawler back, or walk it, with real Jolt geometry
-and the production path, and count what its support classification does. Each rig prints one totals line,
-`[SupportLaw.scorecard] law=… rig=…`. Until the initiative's task 37 it pinned those totals for the Legacy law (§6),
-and tasks 33 to 35 ran the same rigs under the support law v2 and compared. **Since task 37 the rigs run the one law
-the movement has, the support law v2, with its own checks (§6.1, §6.2).** The Legacy columns of the scorecard are
+**Provenance.** og-brawler-feature-separation task A25c (2026-12-10) split the scorecard's test file by case: the
+flat knockbacks, which only swing, moved here with a copy of every helper they use; the crease crossings, which also
+read the other attack, moved to `Attacks/Interaction/`. The section numbers are the original file's.
+
+`SupportLawScorecard.FlatKnockbacksUnderV2` (`[GoldenTrace]`, no golden; until og-ground-aligned-attacks task 37 also
+`SupportLawScorecard.FlatKnockbacks`, the Legacy law's runs) is one of the three measuring rigs of the ground-aligned
+attacks initiative's task 31: the scorecard the support law v2 is gated on (the initiative's design for the support
+law, §9). It knocks a brawler back on flat ground with real Jolt geometry and the production path, and counts what
+its support classification does. It prints one totals line, `[SupportLaw.scorecard] law=… rig=flat …`. Until the
+initiative's task 37 it pinned those totals for the Legacy law (§6), and tasks 33 to 35 ran the same rigs under the
+support law v2 and compared. **Since task 37 the rig runs the one law the movement has, the support law v2, with its
+own checks (§6.1).** The Legacy columns of the scorecard are
 history: the initiative workspace's impl/support_law_baseline.md keeps their numbers.
 
 ## 1. The scene and the law
 
 - **`RigScenario`** is a `goldenTraceScene::Scenario` whose characters, input script and teleports are set before each
   `goldenTraceScene::Scene` is built (`RigScenario::set`); the cases run one after another, as in `PlatformEdgeTest.cpp`.
-  The target is id 1 (`kTarget`). Attackers, a stunner and a shooter take the next ids.
-- **Two worlds.** `flatStatics` is one 60 m box whose top is at y = 0 (the flat slab). The crease rig uses
-  `goldenTraceSlopeScenario::slopeStatics`, the slope golden's statics: the landing (top y = 2), the 30° face and the
-  plateau (top y = 14). `slopeSurface` and `slopeNormal` give the analytic surface point and face normal under a
-  horizontal position.
+  The target is id 1 (`kTarget`). The attackers take the next ids.
+- **Two worlds.** `flatStatics` is one 60 m box whose top is at y = 0 (the flat slab); the flat knockbacks run on it.
+  `RigScenario` and the surface helpers also keep the slope world the crease rig uses
+  (`goldenTraceSlopeScenario::slopeStatics`, the slope golden's statics; `slopeSurface` and `slopeNormal`); this case
+  never selects it.
 - **Static data** is `scorecardStaticData`, which is `goldenTraceScenario::scenarioStaticData`: the shipped movement,
   attack and reaction tables (melee knockback 20 m/s, `launchDecel` 40, so the knockback lockout is 0.5 s).
 - **One law since og-ground-aligned-attacks task 37.** `supportLawName`, `gSupportLaw`, `SupportLawScope` and
@@ -48,9 +53,8 @@ history: the initiative workspace's impl/support_law_baseline.md keeps their num
   StaticData before the scene registers the characters (`GoldenTraceScene-rationale.md` §1; the StaticData cannot be
   copied, so `scorecardStaticData` cannot set it). The rigs observe the stepped state only. They never call a movement helper, never
   name the compile-time knob, and pass no explicit template argument, so they measure whatever law the scene runs.
-- **Every knockback is production's.** A melee knockback comes from a real swing: hit detection, hit routing (the
-  inbound-hit slice from the swing tangent) and the movement's knockback write. The projectile-on-flinch knockback comes
-  from a real Hadouken that hits a target already in HitFlinch (§4.3).
+- **Every knockback is production's.** A knockback comes from a real swing: hit detection, hit routing (the
+  inbound-hit slice from the swing tangent) and the movement's knockback write.
 
 ## 2. The per-tick record (`runRig`)
 
@@ -59,7 +63,8 @@ history: the initiative workspace's impl/support_law_baseline.md keeps their num
   0.5 m reach (`rideHeight` + `snapDistance`). The query sees statics only, so the other characters do not matter.
 - **After the step** it records: the support bits of `State::flags`, `DerivedState::lastSupportState`, the post-step
   velocity, whether the attack machine is in HitFlinch, and the inbound-hit slice (hit, reaction, speed, world direction).
-- **For the redirect check** (task 35, §6.2) it also records: the production estimate of the pre-step State
+- **For the redirect check** (task 35, the crease rig's: `InteractionSupportLawScorecardTest-rationale.md` §6.2) it
+  also records: the production estimate of the pre-step State
   (`estimateSupport`: its face normal and the probe's clearance), whether the movement is committed
   (`machineLaunchesMovement`), and the velocity that enters the classification and the redirect
   (`velocityEnteringTheRedirect`: the pre-step velocity after step 1's push-out, then V2's hit-tick write). These
@@ -120,49 +125,14 @@ history: the initiative workspace's impl/support_law_baseline.md keeps their num
   ticks, apex maximum, slide minimum and maximum, slide-end ticks), and the totals line
   `[SupportLaw.scorecard] law=… rig=flat runs=… flips=… apexMaxM=… slideEndTicks=…`.
 
-### 4.3 Crease crossings (`runCreaseRig`)
-
-- **Four crossings** (`kCrossings`), all at x = 0 on the slope golden's statics:
-  - `flatToSlope`: from the landing up across the concave crease (entering);
-  - `slopeToFlat`: down the face across the concave crease;
-  - `slopeToPlateau`: up the face across the convex crease (the ski jump);
-  - `plateauToSlope`: from the plateau down across the convex crease.
-- **Melee runs:** the target rests 0.3, 1.5, 3.5 or 4.5 m before the crease (`kCreaseDistances`), measured along the
-  surface it stands on (`creaseStart`), and is knocked along the fall line or 30° either side of it
-  (`kCreaseObliqueDeg`). 12 per crossing.
-- **One projectile-on-flinch run** per crossing (`projectileOnFlinch`), at 0.3 m along the fall line:
-  - a stunner beside the target swings the overhead (a Stun, 0.72 s, the target does not move), and a shooter 2 m
-    behind the target fires a Hadouken along the fall line;
-  - two dry runs time it: one finds the stun's tick, one finds the shot's flight time;
-  - the final run fires so that the shot lands 12 ticks (`kShotDelayTicks`) after the stun. Hit routing then selects the
-    projectile-on-flinch row, a 17.89 m/s Knockback along the shot's direction, which on the face is in the face plane.
-- **One walk** per crossing: from 1 m before the crease along the fall line, for 120 ticks from tick 61.
-- **Per run** (`measureCrease`):
-  - **the crossing tick:** the first tick from the hit (or the walk's start) whose start position is past the crease
-    line in z. A run that never reaches it prints `crossed=0`.
-  - from the crossing tick to the lockout end (to the walk's end for a walk): Unsupported ticks and flips;
-  - from the crossing tick to the end of the run: the apex, and **`hop`**, which is set when some Unsupported tick with
-    ground below has a clearance more than 5 cm above `rideHeight` (`kHopApexM`); `offWorld` when the sweep found no
-    ground (none did);
-  - the speed on the tick before the crossing (`speedBefore`) and the speed in the destination face's plane on the
-    crossing tick (`inPlaneAfter`);
-  - the vertical speed on the crossing tick (`vyDepart`) against `vSinTheta`, `speedBefore` times sin 30°. At the ski jump
-    a body leaving the face rigidly keeps +V sin θ; at the convex crease going down, following the face needs −V sin θ.
-    `convexVyErrMaxMps` on a convex crossing's line is the largest |vyDepart − that value| of its runs (0 on the concave
-    lines, which do not compute it);
-  - slide-end ticks from the hit to the lockout end (none for a walk).
-- **Lines:** `[SupportLaw.crease.crossing]` per crossing, and the totals line
-  `[SupportLaw.scorecard] law=… rig=crease runs=… flips=… hops=… apexMaxM=… slideEndTicks=…`.
-
 ## 5. What it prints
 
-- By default only the per-state and per-crossing lines and the totals lines (task 23's review asked for quiet `[@og]`
-  logs).
-- With the environment variable OG_SUPPORT_LAW_RUNS=1 it also prints every attempt (`[SupportLaw.attempt]`), every run
-  (`[SupportLaw.flat.run]`, `[SupportLaw.crease.run]`), every run's ticks (`[SupportLaw.flat.tick]`,
-  `[SupportLaw.crease.tick]`), and the pinned totals (`[SupportLaw.pin]`). The same switch turns on the platform-edge
-  rig's per-run lines.
-- A placement that no attempt reaches prints `[SupportLaw.flat.unreachable]` or `[SupportLaw.crease.unreachable]` and
+- By default only the per-state lines (`[SupportLaw.flat.state]`) and the totals line (task 23's review asked for
+  quiet `[@og]` logs).
+- With the environment variable OG_SUPPORT_LAW_RUNS=1 it also prints every attempt (`[SupportLaw.attempt]`), every
+  run (`[SupportLaw.flat.run]`), every run's ticks (`[SupportLaw.flat.tick]`), and the pinned totals
+  (`[SupportLaw.pin]`). The same switch turns on the crease rig's and the platform-edge rig's per-run lines.
+- A placement that no attempt reaches prints `[SupportLaw.flat.unreachable]` and
   fails its CHECK.
 - **Every line of a V2 case says so** (since task 33). A line whose format has a law field prints law=v2; every other
   line gets ` law=v2` right after its bracket tag (`lawTag`), which is empty under Legacy. So the Legacy lines are
@@ -173,7 +143,7 @@ history: the initiative workspace's impl/support_law_baseline.md keeps their num
 
 ## 6. What it asserts
 
-- Every placement is reached: 60 flat runs, and 56 crease runs (4 × (12 + 2)).
+- Every placement is reached: 60 flat runs.
 - The support cross-check of §2: 0 mismatches.
 - **Retired with the Legacy law (task 37):** the Legacy cases and these pins are deleted, and the pins below are the
   record of what they held; the numbers are also in impl/support_law_baseline.md. The rigs' checks are §6.1's and
@@ -195,58 +165,10 @@ history: the initiative workspace's impl/support_law_baseline.md keeps their num
 Since task 34 the V2 cases check V2's own results:
 - **flat:** flips, flickerRuns, Unsupported and slide-end ticks are all 0 (`checkPin`; until task 37 only while
   `supportLawName` was `v2`). Under Legacy the same counters were 1803, 60, 900 and 120.
-- **crease** (`checkV2Crease`), over the committed convex crossings: the runs of slopeToPlateau and plateauToSlope by
-  a melee or projectile hit whose crossing tick comes before the lockout ends (`committedCrossing`). Two slow
-  slopeToPlateau runs cross on the tick the lockout ends; they are walkers by then, and follow the crease.
-  - Each departs (`departTick`, the first Unsupported tick from the crossing tick to the lockout's end) on the
-    crossing tick or the next one.
-  - On the departure tick its vertical speed equals the previous tick's plus one gravity step, within
-    `|gravity| · dt` (`ballisticErrMps`).
-  - There are 22 such departures.
-  - No concave crossing (flatToSlope, slopeToFlat) hops (`hop`, §4.3).
-- **Lines** (V2 only). With OG_SUPPORT_LAW_RUNS=1 each committed convex crossing prints
-  `[SupportLaw.crease.departure] law=v2 crossing=… kind=… d=… obl=… cross=… depart=… ballisticErrMps=…` after its
-  run line. The case always prints one totals line,
-  `[SupportLaw.crease.departures] law=v2 convexDepartures=… worstBallisticErrMps=… gravityStepMps=… concaveHops=…`.
 - **Seen failing** (task 34, each a poison of `classifySupportV2` in og-brawler, `classifySupport` since task 37, built and run under the lock, then
   restored byte for byte):
   - the launch row deciding Unsupported at `dot(d, n) >= 0`, so a horizontal hit on flat ground launches: flat flips
-    `120 == 0`, flickerRuns `60 == 0`, Unsupported `60 == 0`;
-  - the separation row disabled: all 22 departures fail `r.departTick <= r.crossTick + 1u` (for example `89 <= 87`);
-  - the separation row without its `clearance >= rideHeight` term (the hover rule of V2's transitions): `concaveHops == 0u`
-    fails, `18 == 0`.
-
-### 6.2 The redirect check (og-ground-aligned-attacks task 35)
-
-Since task 35 `checkV2Crease` also checks the redirect into the face on each committed concave crossing (flatToSlope
-and slopeToFlat, by a melee or projectile hit, crossing before the lockout ends):
-- **0 Unsupported ticks** from the crossing to the lockout's end.
-- **The redirect tick** is the first tick from the hit whose recorded estimate is Supported on the destination face
-  (`kSameFaceCos`, within 1°). Two slow slopeToFlat runs (d = 4.5 m, ±30°) cross at about 1.3 m/s on the lockout's last
-  ticks and reach the flat face only after it (`faceAfterTheLockout`, 2).
-- **The speed along the face.** With `v` the velocity entering the redirect (§2), `V = ‖v‖` and `n` the destination
-  face, the expectation is `sqrt(V² − dot(v, n)²)`, which is `V · cos θ` for the crossing's angle `θ` into the face.
-  One tick of committed decay (`launchDecel · dt`, clamped at 0) is subtracted on a tick that is not the hit tick,
-  because step 3 decays every committed tick except a hit tick. The measurement is the post-step velocity without its
-  up channel, `velocity − kWorldUp · dot(velocity, n) / n.y`: that is the tangent channels' speed, which the servo does
-  not touch. They agree within `kRedirectSpeedTolerance · V` (1e-3).
-- **22 such crossings** and 2 that reach the face after the lockout, both pinned.
-- **slopeToPlateau crosses 14 of 14** (since task 35's rework 1; `slopeToPlateauCrossed`, through `checkPin`). It is
-  the pin of the redirect's hover term: without the term the two runs at d = 4.5 m, ±30°, float over the convex crest
-  and stop short of the crease line (the movement's rationale §35).
-- **Lines** (V2 only). With OG_SUPPORT_LAW_RUNS=1 each committed concave crossing prints
-  `[SupportLaw.crease.redirect] law=v2 crossing=… kind=… d=… obl=… cross=… redirect=… speedIn=… thetaDeg=… expectedMps=…
-  inPlaneMps=… errMps=… minProbeClearanceM=… unsupported=…` after its run line, where `minProbeClearanceM` is the
-  smallest pre-step probe clearance from the redirect tick to the lockout's end. The case always prints
-  `[SupportLaw.crease.redirects] law=v2 concaveCrossings=… faceAfterTheLockout=… unsupported=… worstErrOverV=…
-  minProbeClearanceM=…`.
-- **Seen failing** (task 35, the redirect's assignment removed from og-brawler's `integrate`, built and run under the
-  lock, then restored byte for byte): the 11 flatToSlope crossings fail the speed check, for example `5.75135f <= 0.02f`
-  at d = 0.3 m along the fall line (22.4273 m/s against 16.6760 m/s: the oblique split's `V / cos 30°` less one tick of
-  decay). The slopeToFlat crossings pass without it: there the decomposition onto the flat face's tangent channels
-  already keeps `V · cos θ`, and the up channel carries the rest.
-  Task 35's rework 1, the redirect's hover term deleted (the same procedure): the slopeToPlateau pin fails, `12 == 14`,
-  with the message `rig crease field slopeToPlateau.crossed measured 12 pinned 14`, and nothing else in `[@og]` fails.
+    `120 == 0`, flickerRuns `60 == 0`, Unsupported `60 == 0`.
 
 ## 7. Seen failing (task 31, built and run under the lock, then restored byte for byte)
 

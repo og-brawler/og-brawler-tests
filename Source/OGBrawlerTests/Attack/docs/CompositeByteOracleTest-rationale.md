@@ -30,7 +30,8 @@ On a mismatch it prints the whole table it measured (`[CompositeByteOracle.table
 checkpoint that differs, which bounds the first differing tick to a 100-tick window.
 
 The flat scenario is copied as this file's own `FlatScenario`: the golden test keeps its scenario type in an anonymous
-namespace. The copy reads every value from `GoldenTraceScenario.h`, so the two cannot drift apart. The slope scenario is used
+namespace. The copy reads every value from `GoldenTraceScenario.h` and the flat script's header,
+`InteractionGoldenTraceScenario.h`, so the two cannot drift apart. The slope scenario is used
 directly. The two Jolt cases compile only where the test target links og-simulation-jolt, as the golden tests do.
 
 The hash is the tree's own: it pins this build of the State composite on Win64, the platform the goldens are recorded on. A

@@ -9,6 +9,7 @@
 #include "OGBrawler/SimulatableBrawler.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 
 namespace projectileGolden
@@ -16,6 +17,32 @@ namespace projectileGolden
 
 struct ProjectileGoldenFields
 {
+    struct Log
+    {
+        uint32_t projectileHits = 0;
+        uint32_t projectileBlocks = 0;
+        uint32_t lastProjectileTick = 0;
+        uint32_t lastProjectileTarget = 0;
+    };
+
+    template <class SceneT>
+    static void note(const SceneT& scene, Log& log, unsigned int id, uint32_t tick)
+    {
+        const SimulatableBrawler& brawler = scene.storage.template get<SimulatableBrawler>(id);
+        const auto& derived = brawler.getAllState().getDerivedState();
+        for (const auto& detected : derived.get<brawlerProjectileSimulation::DerivedState>().detectedThisTick)
+        {
+            const bool hit = detected.outcome == brawlerProjectileSimulation::SlotOutcome::Hit;
+            const bool blocked = detected.outcome == brawlerProjectileSimulation::SlotOutcome::BlockedByGuard;
+            if (!hit && !blocked)
+                continue;
+            log.projectileHits += hit ? 1u : 0u;
+            log.projectileBlocks += blocked ? 1u : 0u;
+            log.lastProjectileTick = tick;
+            log.lastProjectileTarget = scene.characterIdOfRoot(detected.struckRootBodyId);
+        }
+    }
+
     template <class SceneT>
     static void record(const SceneT& scene, goldenTrace::Recorder& recorder, const std::string& prefix, unsigned int id)
     {
@@ -33,7 +60,7 @@ struct ProjectileGoldenFields
             recorder.exact(field + ".endReason", projectiles.slots[slot].endReason);
         }
 
-        const auto& log = scene.detections.at(id);
+        const auto& log = scene.template logOf<ProjectileGoldenFields>(id);
         recorder.exact(prefix + "hit.projectileHits", log.projectileHits);
         recorder.exact(prefix + "hit.projectileBlocks", log.projectileBlocks);
         recorder.exact(prefix + "hit.lastProjectileTick", log.lastProjectileTick);

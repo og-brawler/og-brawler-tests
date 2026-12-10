@@ -3,10 +3,10 @@
 
 #include "catch_amalgamated.hpp"
 
-#include "GoldenTraceScenario.h"
-#include "GoldenTraceScene.h"
-#include "GoldenTraceSlopeScenario.h"
-#include "../GroundAlignedMachineRig.h"
+#include "../../GoldenTrace/GoldenTraceScenario.h"
+#include "../../GoldenTrace/GoldenTraceScene.h"
+#include "../../GoldenTrace/GoldenTraceSlopeScenario.h"
+#include "../../GroundAlignedMachineRig.h"
 
 #include "OGBrawler/BrawlerGroundFrame.h"
 #include "OGBrawler/Attacks/Radial/RadialHitDetection.h"

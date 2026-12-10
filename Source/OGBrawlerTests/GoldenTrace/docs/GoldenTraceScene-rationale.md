@@ -1,11 +1,13 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
 <!-- lint-external-ref: BrawlerJoltGoldenTrace.MatchesTheRecordedTrace -- a RETIRED Catch2 case -- og-brawler-feature-separation task A25b split it by owner into MatchesTheRecordedCoreTrace, …RadialTrace and …ProjectileTrace; §3 records task 3's run of it -->
+<!-- lint-external-ref: SupportLawScorecardTest.cpp -- a RETIRED file -- og-brawler-feature-separation task A25c split it by case into RadialSupportLawScorecardTest.cpp and InteractionSupportLawScorecardTest.cpp; §1 records what it did until og-ground-aligned-attacks task 37 -->
 # GoldenTraceScene — rationale
 
 Source: `GoldenTraceScene.h`. This file has no guards document: nothing in it needs a `⛔` tag. It holds the
 headless brawler-on-Jolt harness that every golden trace runs: the flat one (`BrawlerJoltGoldenTraceTest.cpp`,
-scenario `GoldenTraceScenario.h`), the slope one (`BrawlerJoltSlopeGoldenTraceTest.cpp`, scenario
-`GoldenTraceSlopeScenario.h`) and the four reference scenes (`GoldenTraceReferenceScene-rationale.md`). The trace
+scenario `GoldenTraceScenario.h`, its script `InteractionGoldenTraceScenario.h`), the slope one
+(`BrawlerJoltSlopeGoldenTraceTest.cpp`, scenario `GoldenTraceSlopeScenario.h`, its script
+`InteractionGoldenTraceSlopeScenario.h`) and the four reference scenes (`GoldenTraceReferenceScene-rationale.md`). The trace
 format, the metrics and the envelope are in `GoldenTraceFormat-rationale.md`. Which fields a sample holds is decided by
 the field owners the scene is given (§6).
 
@@ -30,6 +32,12 @@ type is a struct of static members, because a template parameter cannot name a n
 | `spawnTable` | the ring-out spawn points the scene writes into the static data |
 | `teleports` | scripted teleports: character, tick, target point (§4) |
 
+Each scenario's `kGenerator` is still the name of its scene's single record case, `<Scene>GoldenTrace.Record`,
+which task A25b retired when it split each scene's recording into one `Record<Owner>` case per owner (§7). The
+per-owner files keep that name in their header on purpose: the union check requires each stored trace's header to
+equal the unsplit trace's, generator included (`GoldenUnionCheckTest-rationale.md` §2), and the unsplit files were
+written under that name. Task G2's re-record changes it.
+
 **An optional member, `configureStaticData`** (since og-ground-aligned-attacks task 33). `simulatableBrawler::StaticData`
 can be neither copied nor moved, so a scenario cannot change one field of the value `staticData` returns. When the
 scenario declares `static void configureStaticData(simulatableBrawler::StaticData&)`, the scene calls it first in its
@@ -41,8 +49,8 @@ already read the gravity by then, so the member must not change it. The concept 
 
 The flat test's `FlatScenario` forwards each member to `goldenTraceScenario` (its two characters A and B, its spawn
 table of slot 0 at `kSpawnA` and slot 1 at `kRespawnB`, and no teleports). The slope scenario is
-`goldenTraceSlopeScenario::Scenario` (`GoldenTraceSlopeScenario-rationale.md`). A `static_assert` beside each one checks
-the concept.
+`goldenTraceSlopeScenario::Scenario`, with the slope script (`InteractionGoldenTraceSlopeScenario-rationale.md`). A
+`static_assert` beside each one checks the concept.
 
 ## 2. The harness
 
@@ -79,9 +87,10 @@ The `Scene` runs the brawler the way an inline Jolt authority does, with no UE i
 The harness reads state only after `captureBodyStatesAll`, from the storage, so a sample is what the
 authority would publish for that tick. One exception: the hit detector's outputs (the radial's
 `getHitsThisTick` and `getGuardBlockedThisTick`, the projectile's `detectedThisTick`) are consumed and cleared
-inside the same tick, so they read empty after the step. `Scene::noteDetections` reads them between
-`firePreIntegrate` and `integrateAll`, after routing has used them, and keeps cumulative counts with the
-last tick and target (`DetectionLog`). It only reads, so the run is unchanged. Cumulative counts also
+inside the same tick, so they read empty after the step. `Scene::noteOwners` reads them between
+`firePreIntegrate` and `integrateAll`, after routing has used them: for each character, it calls the `note` of every
+owner that keeps a per-character log, in the order the owners are named, and each `note` keeps cumulative counts with
+the last tick and target in its owner's log (§6). It only reads, so the run is unchanged. Cumulative counts also
 survive the sparse sampling, where a one-tick event would otherwise fall between samples.
 
 `Scene::record` writes one sample: for every character, in character-list order, each field owner's `record`, in the
@@ -136,7 +145,18 @@ a type with `template <class SceneT> static void record(const SceneT& scene, gol
 std::string& prefix, unsigned int id)`; `goldenTraceScene::FieldOwner` is that requirement, and a `static_assert` in
 `Scene::record` states it in its message. For each character, `Scene::record` calls every owner's `record` in the
 order the owners are named, with the character's prefix and id. An owner reads the scene through `scene`: the storage,
-the systems (the ring-out score) and the hit detections the scene notes each tick (§2).
+the systems (the ring-out score) and the owner's own per-character log (below).
+
+**An owner may keep a per-character log** (og-brawler-feature-separation task A25c, 2026-12-10). An owner that
+declares a type `Log` also declares `template <class SceneT> static void note(const SceneT& scene, Log& log, unsigned
+int id, uint32_t tick)`; `FieldOwner` requires the pair, and the `static_assert`s in `Scene::record` and
+`Scene::noteOwners` state it in their messages. The scene keeps one `Log` per character for each such owner it is
+given, created when it registers the character, and calls `note` each tick where §2 says. A reader takes one with
+`scene.template logOf<OwnerT>(id)`, which refuses, by a `static_assert`, an owner the scene was not given. The
+radial's log counts its melee hits and guard blocks, the projectile's its hits and guard blocks; each `note` is the
+part of the scene's own note function that read its feature's detector outputs, moved unchanged. The core keeps no
+log, and a scene given no owner with a log notes nothing. The reference scenes' helper builds its scene with both
+attacks' owners and reads both logs, as the slope test does; the platform-edge rig reads the radial's.
 
 **A scene with no owner records nothing.** `Scene<ScenarioT>` still compiles, so the tests that step a scene and read
 its state without recording build it that way. A recording call cannot: `Scene::record`, `runScenario`,

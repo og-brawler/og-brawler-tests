@@ -9,6 +9,8 @@
 #include "../GoldenTrace/GoldenTraceScenario.h"
 #include "../GoldenTrace/GoldenTraceScene.h"
 #include "../GoldenTrace/GoldenTraceSlopeScenario.h"
+#include "../Attacks/Interaction/InteractionGoldenTraceScenario.h"
+#include "../Attacks/Interaction/InteractionGoldenTraceSlopeScenario.h"
 #endif
 
 #include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"

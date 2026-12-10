@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: BUSL-1.1
-// docs/SupportLawScorecardTest-rationale.md
+// docs/RadialSupportLawScorecardTest-rationale.md
 #if WITH_LOW_LEVEL_TESTS
 
 #include "catch_amalgamated.hpp"
 
-#include "GoldenTraceScenario.h"
-#include "GoldenTraceScene.h"
-#include "GoldenTraceSlopeScenario.h"
+#include "../../GoldenTrace/GoldenTraceScenario.h"
+#include "../../GoldenTrace/GoldenTraceScene.h"
+#include "../../GoldenTrace/GoldenTraceSlopeScenario.h"
 
 #include "OGBrawler/Attack/BrawlerInboundHit.h"
 #include "OGBrawler/Movement/BrawlerMovementSimulation.h"
@@ -37,40 +37,30 @@
 namespace supportLawScorecardTests
 {
 
+namespace
+{
+
 using goldenTraceScenario::InputRow;
 using goldenTraceSlopeScenario::Swing;
 
 inline constexpr unsigned int kTarget = 1u;
-inline constexpr unsigned int kStunner = 2u;
-inline constexpr unsigned int kShooter = 3u;
 inline constexpr uint32_t kSwingTick = 61u;
 inline constexpr uint32_t kSwingToHitTicks = 24u;
 inline constexpr uint32_t kRunTicks = 240u;
 inline constexpr uint32_t kWalkFirstTick = 30u;
 inline constexpr uint32_t kMidSlideDelayTicks = 18u;
 inline constexpr uint32_t kMidSlideDelaySlackTicks = 4u;
-inline constexpr uint32_t kShotDelayTicks = 12u;
-inline constexpr uint32_t kCreaseWalkTicks = 120u;
 inline constexpr uint32_t kFlatDirections = 20u;
 inline constexpr float kFlatStepDeg = 18.f;
 inline constexpr std::array<float, 2u> kAttackerRadii = { 1.6f, 1.2f };
 inline constexpr std::array<float, 3u> kAttackerShifts = { 0.f, 0.45f, -0.45f };
 inline constexpr std::array<uint32_t, 4u> kMidSlideSwingDelays = { 0u, 3u, 6u, 9u };
-inline constexpr float kStunnerRadius = 1.6f;
-inline constexpr float kShooterBehindM = 2.f;
 inline constexpr float kPathClearanceM = 1.f;
 inline constexpr float kDirectionCos = 0.82f;
 inline constexpr float kGoodDirectionCos = 0.99f;
 inline constexpr float kClearanceSweepM = 20.f;
-inline constexpr float kHopApexM = 0.05f;
 inline constexpr float kSlideEndFraction = 0.15f;
 inline constexpr float kPinTolerance = 5e-4f;
-inline constexpr float kRedirectSpeedTolerance = 1e-3f;
-inline constexpr float kSameFaceCos = 0.99985f;
-inline constexpr std::array<float, 4u> kCreaseDistances = { 0.3f, 1.5f, 3.5f, 4.5f };
-inline constexpr std::array<float, 3u> kCreaseObliqueDeg = { 0.f, 30.f, -30.f };
-inline constexpr float kProjectileDistance = 0.3f;
-inline constexpr float kCreaseWalkStartM = 1.f;
 inline constexpr glm::vec3 kSlabCentre{ 0.f, -0.25f, 0.f };
 inline constexpr glm::vec3 kSlabHalfExtents{ 30.f, 0.25f, 30.f };
 inline constexpr glm::vec3 kFirstKnockback{ 1.f, 0.f, 0.f };
@@ -495,6 +485,7 @@ void checkPin(const char* rig, const char* field, T measured, T pinned)
     else
         CHECK(measured == pinned);
 }
+} // namespace
 
 enum class FlatState
 {
@@ -695,423 +686,6 @@ FlatTotals runFlatRig()
     return totals;
 }
 
-struct Crossing
-{
-    const char* name;
-    float creaseZ;
-    float travelZ;
-    bool startsOnSlope;
-    bool convex;
-};
-
-inline constexpr std::array<Crossing, 4u> kCrossings = { {
-    { "flatToSlope", goldenTraceSlopeScenario::kLowerCreaseZ, -1.f, false, false },
-    { "slopeToFlat", goldenTraceSlopeScenario::kLowerCreaseZ, 1.f, true, false },
-    { "slopeToPlateau", goldenTraceSlopeScenario::kUpperCreaseZ, -1.f, true, true },
-    { "plateauToSlope", goldenTraceSlopeScenario::kUpperCreaseZ, 1.f, false, true },
-} };
-
-glm::vec3 creaseStart(const Crossing& crossing, float distance)
-{
-    const float alongZ = crossing.startsOnSlope ? distance * -goldenTraceSlopeScenario::kUpTheFallLine.z : distance;
-    return slopeSurface(0.f, crossing.creaseZ - crossing.travelZ * alongZ);
-}
-
-glm::vec3 destinationNormal(const Crossing& crossing)
-{
-    return crossing.startsOnSlope ? brawlerMovementSimulation::kWorldUp : goldenTraceSlopeScenario::kFaceNormal;
-}
-
-enum class CreaseKind
-{
-    Melee,
-    Projectile,
-    Walk,
-};
-
-const char* creaseKindName(CreaseKind kind)
-{
-    return kind == CreaseKind::Melee ? "melee" : (kind == CreaseKind::Projectile ? "projectile" : "walk");
-}
-
-struct CreaseRun
-{
-    const Crossing* crossing = nullptr;
-    CreaseKind kind = CreaseKind::Melee;
-    float distance = 0.f;
-    float obliqueDeg = 0.f;
-    uint32_t startTick = 0u;
-    float directionCos = 0.f;
-    float knockbackSpeed = 0.f;
-    uint32_t windowEndTick = 0u;
-    bool crossed = false;
-    uint32_t crossTick = 0u;
-    uint32_t unsupportedAfter = 0u;
-    uint32_t flipsAfter = 0u;
-    float apexM = 0.f;
-    bool hop = false;
-    bool offWorld = false;
-    float speedBefore = 0.f;
-    float inPlaneAfter = 0.f;
-    float vyDepart = 0.f;
-    float vSinTheta = 0.f;
-    uint32_t slideEndTicks = 0u;
-    bool committedCrossing = false;
-    uint32_t departTick = 0u;
-    float ballisticErrMps = 0.f;
-    uint32_t redirectTick = 0u;
-    float redirectSpeedIn = 0.f;
-    float redirectThetaDeg = 0.f;
-    float redirectExpectedMps = 0.f;
-    float redirectInPlaneMps = 0.f;
-    float minProbeClearanceM = 0.f;
-};
-
-struct CreaseTotals
-{
-    uint32_t runs = 0u;
-    uint32_t crossed = 0u;
-    uint32_t flips = 0u;
-    uint32_t hops = 0u;
-    uint32_t unsupported = 0u;
-    uint32_t slideEndTicks = 0u;
-    uint32_t offWorld = 0u;
-    float apexMaxM = 0.f;
-    float inPlaneMinMps = 0.f;
-    float inPlaneMaxMps = 0.f;
-    float convexVyErrMaxMps = 0.f;
-    float apexSumM = 0.f;
-    float inPlaneSumMps = 0.f;
-    float convexVyErrSumMps = 0.f;
-};
-
-CreaseRun measureCrease(const Crossing& crossing, CreaseKind kind, float distance, float obliqueDeg, const RigRun& run,
-    std::size_t startIndex, std::size_t windowEnd, float directionCos)
-{
-    CreaseRun r;
-    r.crossing = &crossing;
-    r.kind = kind;
-    r.distance = distance;
-    r.obliqueDeg = obliqueDeg;
-    r.startTick = run.rows[startIndex].tick;
-    r.directionCos = directionCos;
-    r.knockbackSpeed = run.rows[startIndex].knockbackSpeed;
-    r.windowEndTick = run.rows[std::min(windowEnd, run.rows.size() - 1u)].tick;
-    if (kind != CreaseKind::Walk)
-        r.slideEndTicks = slideEndTicksIn(run, startIndex, windowEnd);
-    std::size_t crossIndex = startIndex;
-    while (crossIndex < run.rows.size() && (run.rows[crossIndex].position.z - crossing.creaseZ) * crossing.travelZ < 0.f)
-        ++crossIndex;
-    if (crossIndex >= run.rows.size())
-        return r;
-    r.crossed = true;
-    r.crossTick = run.rows[crossIndex].tick;
-    r.unsupportedAfter = unsupportedIn(run, crossIndex, windowEnd);
-    r.flipsAfter = transitionsIn(run, crossIndex, windowEnd);
-    r.apexM = apexIn(run, crossIndex, run.rows.size());
-    for (std::size_t index = crossIndex; index < run.rows.size(); ++index)
-    {
-        const TickRow& row = run.rows[index];
-        r.offWorld = r.offWorld || !row.blocked;
-        r.hop = r.hop || (row.support == 0u && row.blocked && row.clearance - run.rideHeight > kHopApexM);
-    }
-    const glm::vec3 after = run.rows[crossIndex].velocity;
-    const glm::vec3 n = destinationNormal(crossing);
-    r.inPlaneAfter = glm::length(after - n * glm::dot(after, n));
-    r.speedBefore = crossIndex > 0u ? glm::length(run.rows[crossIndex - 1u].velocity) : 0.f;
-    r.vyDepart = after.y;
-    r.vSinTheta = r.speedBefore * goldenTraceSlopeScenario::kUpTheFallLine.y;
-    r.committedCrossing = kind != CreaseKind::Walk && crossIndex < windowEnd;
-    if (!crossing.convex && r.committedCrossing)
-    {
-        std::size_t redirectIndex = startIndex;
-        while (redirectIndex < windowEnd
-               && !(run.rows[redirectIndex].support != 0u && glm::dot(run.rows[redirectIndex].faceNormal, n) > kSameFaceCos))
-            ++redirectIndex;
-        if (redirectIndex < windowEnd)
-        {
-            const TickRow& row = run.rows[redirectIndex];
-            const float intoFace = glm::dot(row.velocityIn, n);
-            const float speedIn = glm::length(row.velocityIn);
-            const float inPlaneIn = std::sqrt(std::max(speedIn * speedIn - intoFace * intoFace, 0.f));
-            const glm::vec3 inPlaneOut = row.velocity - brawlerMovementSimulation::kWorldUp * (glm::dot(row.velocity, n) / n.y);
-            r.redirectTick = row.tick;
-            r.redirectSpeedIn = speedIn;
-            r.redirectThetaDeg = glm::degrees(std::atan2(-intoFace, inPlaneIn));
-            r.redirectExpectedMps = row.hit ? inPlaneIn : std::max(inPlaneIn - run.decelStep, 0.f);
-            r.redirectInPlaneMps = glm::length(inPlaneOut);
-            r.minProbeClearanceM = row.probeClearance;
-            for (std::size_t index = redirectIndex; index < windowEnd; ++index)
-                r.minProbeClearanceM = std::min(r.minProbeClearanceM, run.rows[index].probeClearance);
-        }
-    }
-    if (crossing.convex && r.committedCrossing)
-    {
-        std::size_t departIndex = crossIndex;
-        while (departIndex < windowEnd && run.rows[departIndex].support != 0u)
-            ++departIndex;
-        if (departIndex < windowEnd && departIndex > 0u)
-        {
-            r.departTick = run.rows[departIndex].tick;
-            r.ballisticErrMps = run.rows[departIndex].velocity.y - (run.rows[departIndex - 1u].velocity.y + run.gravityStep);
-        }
-    }
-    return r;
-}
-
-void printCreaseRun(const CreaseRun& r, const RigRun& run)
-{
-    std::printf("[SupportLaw.crease.run] law=v2 crossing=%s kind=%s d=%.1f obl=%+.0f start=%u dirCos=%.4f speed=%.2f windowEnd=%u crossed=%d "
-                "cross=%u unsupported=%u flips=%u apexM=%.4f hop=%d offWorld=%d speedBefore=%.4f inPlaneAfter=%.4f vyDepart=%.4f "
-                "vSinTheta=%.4f slideEndTicks=%u\n",
-        r.crossing->name, creaseKindName(r.kind), double(r.distance), double(r.obliqueDeg), r.startTick, double(r.directionCos),
-        double(r.knockbackSpeed), r.windowEndTick, r.crossed ? 1 : 0, r.crossTick, r.unsupportedAfter, r.flipsAfter, double(r.apexM),
-        r.hop ? 1 : 0, r.offWorld ? 1 : 0, double(r.speedBefore), double(r.inPlaneAfter), double(r.vyDepart), double(r.vSinTheta),
-        r.slideEndTicks);
-    if (r.crossing->convex && r.committedCrossing)
-        std::printf("[SupportLaw.crease.departure] law=v2 crossing=%s kind=%s d=%.1f obl=%+.0f cross=%u depart=%u ballisticErrMps=%.4f\n",
-            r.crossing->name, creaseKindName(r.kind), double(r.distance), double(r.obliqueDeg), r.crossTick, r.departTick,
-            double(r.ballisticErrMps));
-    if (!r.crossing->convex && r.committedCrossing)
-        std::printf("[SupportLaw.crease.redirect] law=v2 crossing=%s kind=%s d=%.1f obl=%+.0f cross=%u redirect=%u speedIn=%.4f thetaDeg=%.4f "
-                    "expectedMps=%.4f inPlaneMps=%.4f errMps=%.6f minProbeClearanceM=%.5f unsupported=%u\n",
-            r.crossing->name, creaseKindName(r.kind), double(r.distance), double(r.obliqueDeg), r.crossTick, r.redirectTick,
-            double(r.redirectSpeedIn), double(r.redirectThetaDeg), double(r.redirectExpectedMps), double(r.redirectInPlaneMps),
-            double(r.redirectInPlaneMps - r.redirectExpectedMps), double(r.minProbeClearanceM), r.unsupportedAfter);
-    const uint32_t last = r.crossed ? std::max(r.windowEndTick, r.crossTick + 60u) : r.windowEndTick;
-    for (const TickRow& row : run.rows)
-    {
-        if (row.tick + 2u < r.startTick || row.tick > last)
-            continue;
-        std::printf("[SupportLaw.crease.tick] law=v2 crossing=%s kind=%s d=%.1f obl=%+.0f t=%u rel=%d z=%.4f y=%.4f sup=%s clr=%.5f vy=%.5f "
-                    "|v|=%.4f flinch=%d hit=%d\n",
-            r.crossing->name, creaseKindName(r.kind), double(r.distance), double(r.obliqueDeg), row.tick, int(row.tick) - int(r.startTick),
-            double(row.position.z), double(row.position.y), supportName(row.support), double(row.clearance), double(row.velocity.y),
-            double(glm::length(row.velocity)), row.hitFlinch ? 1 : 0, row.hit ? 1 : 0);
-    }
-}
-
-void checkV2Crease(const std::vector<CreaseRun>& results)
-{
-    const float gravityStep = std::abs(goldenTraceScenario::kGravity) * RigScenario::kDtSeconds;
-    uint32_t departures = 0u;
-    uint32_t concaveHops = 0u;
-    float worstErr = 0.f;
-    uint32_t concaveCrossings = 0u;
-    uint32_t concaveUnsupported = 0u;
-    uint32_t faceAfterTheLockout = 0u;
-    float worstRedirectErrOverV = 0.f;
-    float minProbeClearance = std::numeric_limits<float>::max();
-    uint32_t slopeToPlateauCrossed = 0u;
-    for (const CreaseRun& r : results)
-    {
-        concaveHops += !r.crossing->convex && r.hop ? 1u : 0u;
-        slopeToPlateauCrossed += r.crossed && std::string(r.crossing->name) == "slopeToPlateau" ? 1u : 0u;
-        if (!r.crossing->convex && r.committedCrossing)
-        {
-            INFO("concave crossing " << r.crossing->name << " " << creaseKindName(r.kind) << " d " << r.distance << " obl " << r.obliqueDeg
-                 << " cross " << r.crossTick << " redirect " << r.redirectTick << " speedIn " << r.redirectSpeedIn << " theta "
-                 << r.redirectThetaDeg << " expected " << r.redirectExpectedMps << " inPlane " << r.redirectInPlaneMps);
-            CHECK(r.unsupportedAfter == 0u);
-            concaveUnsupported += r.unsupportedAfter;
-            if (r.redirectTick == 0u)
-            {
-                ++faceAfterTheLockout;
-                continue;
-            }
-            CHECK(std::abs(r.redirectInPlaneMps - r.redirectExpectedMps) <= kRedirectSpeedTolerance * r.redirectSpeedIn);
-            ++concaveCrossings;
-            if (r.redirectSpeedIn > 0.f)
-                worstRedirectErrOverV = std::max(worstRedirectErrOverV, std::abs(r.redirectInPlaneMps - r.redirectExpectedMps) / r.redirectSpeedIn);
-            minProbeClearance = std::min(minProbeClearance, r.minProbeClearanceM);
-        }
-        if (!r.crossing->convex || !r.committedCrossing)
-            continue;
-        INFO("crossing " << r.crossing->name << " " << creaseKindName(r.kind) << " d " << r.distance << " obl " << r.obliqueDeg
-             << " cross " << r.crossTick << " depart " << r.departTick << " ballisticErr " << r.ballisticErrMps);
-        CHECK(r.departTick != 0u);
-        CHECK(r.departTick <= r.crossTick + 1u);
-        CHECK(std::abs(r.ballisticErrMps) <= gravityStep);
-        worstErr = std::max(worstErr, std::abs(r.ballisticErrMps));
-        ++departures;
-    }
-    std::printf("[SupportLaw.crease.departures] law=v2 convexDepartures=%u worstBallisticErrMps=%.4f gravityStepMps=%.4f concaveHops=%u\n",
-        departures, double(worstErr), double(gravityStep), concaveHops);
-    CHECK(departures == 22u);
-    CHECK(concaveHops == 0u);
-    std::printf("[SupportLaw.crease.redirects] law=v2 concaveCrossings=%u faceAfterTheLockout=%u unsupported=%u worstErrOverV=%.3g "
-                "minProbeClearanceM=%.5f\n",
-        concaveCrossings, faceAfterTheLockout, concaveUnsupported, double(worstRedirectErrOverV), double(minProbeClearance));
-    CHECK(concaveCrossings == 22u);
-    CHECK(faceAfterTheLockout == 2u);
-    checkPin("crease", "slopeToPlateau.crossed", slopeToPlateauCrossed, 14u);
-}
-
-struct ProjectileChoice
-{
-    RigRun run;
-    std::size_t hitIndex = 0u;
-    float directionCos = 0.f;
-};
-
-std::optional<ProjectileChoice> projectileOnFlinch(const glm::vec3& targetAt, const glm::vec3& heading)
-{
-    const RigActor target = actorAt(kTarget, targetAt, heading);
-    const glm::vec3 shooterFace = slopeSurface(targetAt.x - heading.x * kShooterBehindM, targetAt.z - heading.z * kShooterBehindM);
-    const RigActor shooter = actorAt(kShooter, shooterFace, heading);
-    for (const float sign : { 1.f, -1.f })
-    {
-        const glm::vec3 offset = lateralOf(heading) * (kStunnerRadius * sign);
-        const glm::vec3 stunnerFace = slopeSurface(targetAt.x + offset.x, targetAt.z + offset.z);
-        const glm::vec3 stunnerAim = horizontalUnit(targetAt - stunnerFace);
-        const std::vector<RigActor> actors = { target, actorAt(kStunner, stunnerFace, stunnerAim), shooter };
-        const InputRow overhead = goldenTraceSlopeScenario::swing(kStunner, kSwingTick, stunnerAim, Swing::Overhead);
-
-        const RigRun stunDry = runRig(World::Slope, actors, { overhead });
-        const std::optional<std::size_t> stunIndex = firstHitIndex(stunDry, kSwingTick, HitReactionKind::Stun);
-        if (!stunIndex.has_value())
-            continue;
-        const RigRun shotDry = runRig(World::Slope, actors, { goldenTraceSlopeScenario::shoot(kShooter, kSwingTick, heading) });
-        const std::optional<std::size_t> shotIndex = firstHitIndex(shotDry, kSwingTick, std::nullopt);
-        if (!shotIndex.has_value())
-            continue;
-        const uint32_t stunTick = stunDry.rows[*stunIndex].tick;
-        const uint32_t flight = shotDry.rows[*shotIndex].tick - kSwingTick;
-        const uint32_t fireTick = stunTick + kShotDelayTicks - flight;
-
-        ProjectileChoice choice;
-        choice.run = runRig(World::Slope, actors, { overhead, goldenTraceSlopeScenario::shoot(kShooter, fireTick, heading) });
-        const std::optional<std::size_t> hitIndex = firstHitIndex(choice.run, stunTick + 1u, HitReactionKind::Knockback);
-        if (!hitIndex.has_value())
-            continue;
-        choice.hitIndex = *hitIndex;
-        choice.directionCos = glm::dot(glm::normalize(choice.run.rows[*hitIndex].hitDirection), inPlane(heading, slopeNormal(targetAt.z)));
-        return choice;
-    }
-    return std::nullopt;
-}
-
-CreaseTotals runCreaseRig()
-{
-    const bool printRuns = printsRuns();
-    CreaseTotals totals;
-    std::vector<CreaseRun> results;
-    uint32_t sourceMismatches = 0u;
-    for (const Crossing& crossing : kCrossings)
-    {
-        const glm::vec3 fallLine(0.f, 0.f, crossing.travelZ);
-        for (const float distance : kCreaseDistances)
-            for (const float oblique : kCreaseObliqueDeg)
-            {
-                MeleeSetup setup;
-                setup.world = World::Slope;
-                setup.targetAt = creaseStart(crossing, distance);
-                setup.heading = headingRotated(fallLine, oblique);
-                setup.actors = { actorAt(kTarget, setup.targetAt, setup.heading) };
-                const std::optional<MeleeChoice> choice = bestMelee(setup);
-                INFO("crossing " << crossing.name << " distance " << distance << " oblique " << oblique);
-                CHECK(choice.has_value());
-                if (!choice.has_value())
-                {
-                    std::printf("[SupportLaw.crease.unreachable] law=v2 crossing=%s kind=melee d=%.1f obl=%+.0f\n", crossing.name, double(distance),
-                        double(oblique));
-                    continue;
-                }
-                sourceMismatches += choice->run.supportSourceMismatches;
-                results.push_back(measureCrease(crossing, CreaseKind::Melee, distance, oblique, choice->run, choice->hitIndex,
-                    lockoutEndIndex(choice->run, choice->hitIndex), choice->directionCos));
-                if (printRuns)
-                    printCreaseRun(results.back(), choice->run);
-            }
-
-        const glm::vec3 shotAt = creaseStart(crossing, kProjectileDistance);
-        const std::optional<ProjectileChoice> shot = projectileOnFlinch(shotAt, fallLine);
-        {
-            INFO("crossing " << crossing.name << " projectile on flinch");
-            CHECK(shot.has_value());
-        }
-        if (shot.has_value())
-        {
-            sourceMismatches += shot->run.supportSourceMismatches;
-            results.push_back(measureCrease(crossing, CreaseKind::Projectile, kProjectileDistance, 0.f, shot->run, shot->hitIndex,
-                lockoutEndIndex(shot->run, shot->hitIndex), shot->directionCos));
-            if (printRuns)
-                printCreaseRun(results.back(), shot->run);
-        }
-        else
-        {
-            std::printf("[SupportLaw.crease.unreachable] law=v2 crossing=%s kind=projectile d=%.1f obl=+0\n", crossing.name, double(kProjectileDistance));
-        }
-
-        const glm::vec3 walkAt = creaseStart(crossing, kCreaseWalkStartM);
-        const RigRun walk = runRig(World::Slope, { actorAt(kTarget, walkAt, fallLine) },
-            { goldenTraceSlopeScenario::walk(kTarget, kSwingTick, kSwingTick + kCreaseWalkTicks - 1u, fallLine) });
-        sourceMismatches += walk.supportSourceMismatches;
-        results.push_back(measureCrease(crossing, CreaseKind::Walk, kCreaseWalkStartM, 0.f, walk, indexOfTick(walk, kSwingTick),
-            indexOfTick(walk, kSwingTick + kCreaseWalkTicks), 1.f));
-        if (printRuns)
-            printCreaseRun(results.back(), walk);
-    }
-
-    bool anyRun = false;
-    for (const Crossing& crossing : kCrossings)
-    {
-        CreaseTotals part;
-        bool anyInPlane = false;
-        float worstDepartureErr = 0.f;
-        for (const CreaseRun& r : results)
-        {
-            if (r.crossing != &crossing)
-                continue;
-            ++part.runs;
-            part.slideEndTicks += r.slideEndTicks;
-            if (!r.crossed)
-                continue;
-            ++part.crossed;
-            part.flips += r.flipsAfter;
-            part.hops += r.hop ? 1u : 0u;
-            part.unsupported += r.unsupportedAfter;
-            part.offWorld += r.offWorld ? 1u : 0u;
-            part.apexMaxM = anyInPlane ? std::max(part.apexMaxM, r.apexM) : r.apexM;
-            part.inPlaneMinMps = anyInPlane ? std::min(part.inPlaneMinMps, r.inPlaneAfter) : r.inPlaneAfter;
-            part.inPlaneMaxMps = anyInPlane ? std::max(part.inPlaneMaxMps, r.inPlaneAfter) : r.inPlaneAfter;
-            anyInPlane = true;
-            totals.apexSumM += r.apexM;
-            totals.inPlaneSumMps += r.inPlaneAfter;
-            if (crossing.convex)
-            {
-                const float departureErr = std::abs(r.vyDepart - crossing.travelZ * -1.f * r.vSinTheta);
-                worstDepartureErr = std::max(worstDepartureErr, departureErr);
-                totals.convexVyErrSumMps += departureErr;
-            }
-        }
-        totals.convexVyErrMaxMps = std::max(totals.convexVyErrMaxMps, worstDepartureErr);
-        std::printf("[SupportLaw.crease.crossing] law=v2 crossing=%s convex=%d runs=%u crossed=%u hops=%u unsupported=%u flips=%u apexMaxM=%.4f "
-                    "offWorld=%u inPlaneMinMps=%.4f inPlaneMaxMps=%.4f convexVyErrMaxMps=%.4f slideEndTicks=%u\n",
-            crossing.name, crossing.convex ? 1 : 0, part.runs, part.crossed, part.hops, part.unsupported, part.flips,
-            double(part.apexMaxM), part.offWorld, double(part.inPlaneMinMps), double(part.inPlaneMaxMps), double(worstDepartureErr),
-            part.slideEndTicks);
-        totals.runs += part.runs;
-        totals.crossed += part.crossed;
-        totals.flips += part.flips;
-        totals.hops += part.hops;
-        totals.unsupported += part.unsupported;
-        totals.slideEndTicks += part.slideEndTicks;
-        totals.offWorld += part.offWorld;
-        if (!anyInPlane)
-            continue;
-        totals.apexMaxM = anyRun ? std::max(totals.apexMaxM, part.apexMaxM) : part.apexMaxM;
-        totals.inPlaneMinMps = anyRun ? std::min(totals.inPlaneMinMps, part.inPlaneMinMps) : part.inPlaneMinMps;
-        totals.inPlaneMaxMps = anyRun ? std::max(totals.inPlaneMaxMps, part.inPlaneMaxMps) : part.inPlaneMaxMps;
-        anyRun = true;
-    }
-    std::printf("[SupportLaw.scorecard] law=v2 rig=crease runs=%u flips=%u hops=%u apexMaxM=%.4f slideEndTicks=%u\n", totals.runs,
-        totals.flips, totals.hops, double(totals.apexMaxM), totals.slideEndTicks);
-    CHECK(sourceMismatches == 0u);
-    checkV2Crease(results);
-    return totals;
-}
-
 void flatKnockbacks()
 {
     const FlatTotals totals = runFlatRig();
@@ -1127,26 +701,9 @@ void flatKnockbacks()
     checkPin("flat", "slideEndTicks", totals.slideEndTicks, 0u);
 }
 
-void creaseCrossings()
-{
-    const CreaseTotals totals = runCreaseRig();
-    CHECK(totals.runs == uint32_t(kCrossings.size() * (kCreaseDistances.size() * kCreaseObliqueDeg.size() + 2u)));
-    if (printsRuns())
-        std::printf("[SupportLaw.pin] law=v2 rig=crease crossed=%u flips=%u hops=%u unsupported=%u slideEndTicks=%u offWorld=%u apexMaxM=%.4f apexSumM=%.4f "
-                    "inPlaneMinMps=%.4f inPlaneMaxMps=%.4f inPlaneSumMps=%.4f convexVyErrMaxMps=%.4f convexVyErrSumMps=%.4f\n",
-            totals.crossed, totals.flips, totals.hops, totals.unsupported, totals.slideEndTicks, totals.offWorld, double(totals.apexMaxM),
-            double(totals.apexSumM), double(totals.inPlaneMinMps), double(totals.inPlaneMaxMps), double(totals.inPlaneSumMps),
-            double(totals.convexVyErrMaxMps), double(totals.convexVyErrSumMps));
-}
-
 TEST_CASE("SupportLawScorecard.FlatKnockbacksUnderV2", "[GoldenTrace]")
 {
     flatKnockbacks();
-}
-
-TEST_CASE("SupportLawScorecard.CreaseCrossingsUnderV2", "[GoldenTrace]")
-{
-    creaseCrossings();
 }
 
 } // namespace supportLawScorecardTests

@@ -8,6 +8,7 @@
 #include "GoldenTraceScene.h"
 #include "GoldenTraceSlopeScenario.h"
 #include "QuarterCylinderPlatform.inl"
+#include "../Attacks/Radial/RadialGoldenFields.h"
 
 #include "OGBrawler/Attack/BrawlerInboundHit.h"
 #include "OGBrawler/Movement/BrawlerMovementSimulation.h"
@@ -378,7 +379,7 @@ int hullSideOf(float lateral)
 RunResult runOnce(const Placement& placement, const PlatformFrame& frame, const RimSite& site)
 {
     EdgeScenario::set(placement);
-    goldenTraceScene::Scene<EdgeScenario> scene(std::nullopt, 1.f);
+    goldenTraceScene::Scene<EdgeScenario, radialGolden::RadialGoldenFields> scene(std::nullopt, 1.f);
     const brawlerMovementSimulation::StaticData& sd = scene.staticData.m_movementStaticData;
     const float dt = EdgeScenario::kDtSeconds;
     RunResult result;
@@ -464,7 +465,7 @@ RunResult runOnce(const Placement& placement, const PlatformFrame& frame, const 
         }
         result.rows.push_back(row);
     }
-    result.attackerHits = scene.detections.at(kAttacker).meleeHits;
+    result.attackerHits = scene.logOf<radialGolden::RadialGoldenFields>(kAttacker).meleeHits;
     return result;
 }
 

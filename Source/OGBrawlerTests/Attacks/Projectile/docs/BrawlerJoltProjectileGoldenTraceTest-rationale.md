@@ -17,15 +17,14 @@ Each record case passes the writer the docs pointer line `// ../../GoldenTrace/d
 | `BrawlerJoltProjectileGoldenTrace.ScriptCoversEveryTickOnce` | `[GoldenTrace]` | every character has exactly one script row on every tick (`ticksNotCoveredOnce` is 0) |
 | `BrawlerJoltProjectileGoldenTrace.MatchesTheRecordedCoreTrace` | `[GoldenTrace]` | runs the scene with the core's owner and compares it with that owner's stored trace (`requireMatchesTheRecordedTrace`): exact by default or with `OG_GOLDEN_MODE=exact`, within the envelope with `bounds` |
 | `BrawlerJoltProjectileGoldenTrace.MatchesTheRecordedProjectileTrace` | `[GoldenTrace]` | runs the scene with the projectile's owner and compares it with that owner's stored trace (`requireMatchesTheRecordedTrace`): exact by default or with `OG_GOLDEN_MODE=exact`, within the envelope with `bounds` |
-| `BrawlerJoltProjectileGoldenTrace.SceneHoldsItsEvents` | `[GoldenTrace]` | runs the event log (`observe`), prints it, and checks that a motion-input Hadouken, a held-shortcut Hadouken, a held repeat, three projectiles alive on one tick, a projectile hit, a projectile guard block and a cancelled pair, at least one each; and the forbidden input never occurs: swingPressTicks is 0, as are the swing starts |
 | `BrawlerJoltProjectileGoldenTrace.RecordCore` | `[.GoldenRecord]` | hidden; writes the core's two `.inl` files to `OG_GOLDEN_OUT` (`recordGoldenAndEnvelope`) and prints the event log |
 | `BrawlerJoltProjectileGoldenTrace.RecordProjectile` | `[.GoldenRecord]` | hidden; writes the projectile's two `.inl` files to `OG_GOLDEN_OUT` (`recordGoldenAndEnvelope`) and prints the event log |
 
 The scene also stores the other attack's trace, because its fields move in this scene; that trace names both features,
 so it lives in `Attacks/Interaction/` (`InteractionProjectileSceneGoldenTraceTest-rationale.md`).
 
-The event check runs the scene a second time rather than reading a recording, so it fails on today's code, not on
-a recorded file.
+The scene's event check, `BrawlerJoltProjectileGoldenTrace.SceneHoldsItsEvents`, also requires the other attack's
+counters to be 0, so it lives in `Attacks/Interaction/` (`InteractionJoltProjectileGoldenTraceTest-rationale.md`).
 
 ## 2. The recording
 

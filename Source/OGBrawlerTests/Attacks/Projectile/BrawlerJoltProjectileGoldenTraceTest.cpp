@@ -114,21 +114,6 @@ TEST_CASE("BrawlerJoltProjectileGoldenTrace.MatchesTheRecordedProjectileTrace", 
         recordedProjectileEnvelope());
 }
 
-TEST_CASE("BrawlerJoltProjectileGoldenTrace.SceneHoldsItsEvents", "[GoldenTrace]")
-{
-    const goldenTraceReferenceScene::Events events = goldenTraceReferenceScene::observe<goldenTraceProjectileScenario::Scenario>();
-    goldenTraceReferenceScene::printEvents("projectile", events);
-    CHECK(events.motionInputHadoukens >= 1u);
-    CHECK(events.heldShortcutHadoukens >= 1u);
-    CHECK(events.hadoukenRepeats >= 1u);
-    CHECK(events.mostProjectilesAlive >= 3u);
-    CHECK(events.projectileHits >= 1u);
-    CHECK(events.projectileBlocks >= 1u);
-    CHECK(events.cancelledPairs >= 1u);
-    CHECK(events.swingPressTicks == 0u);
-    CHECK(events.swingStartsTotal() == 0u);
-}
-
 TEST_CASE("BrawlerJoltProjectileGoldenTrace.RecordCore", "[.GoldenRecord]")
 {
     goldenTraceScene::recordGoldenAndEnvelope<goldenTraceProjectileScenario::Scenario, goldenTraceCore::CoreGoldenFields>("BrawlerJoltProjectileGoldenCore.inl",

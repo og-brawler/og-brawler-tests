@@ -6,7 +6,8 @@
 
 Source: `BrawlerJoltGoldenTraceTest.cpp`. This file has no guards document: nothing in it needs a `⛔`
 tag. The format, the metrics and the envelope are in `GoldenTraceFormat-rationale.md`; the scenario is in
-`GoldenTraceScenario-rationale.md`; the harness is in `GoldenTraceScene-rationale.md`.
+`GoldenTraceScenario-rationale.md`, its script in `InteractionGoldenTraceScenario-rationale.md`; the harness is in
+`GoldenTraceScene-rationale.md`.
 
 ## 1. The harness and the refactor
 
@@ -15,7 +16,8 @@ The harness this test runs, `goldenTraceScene::Scene`, lives in `GoldenTraceScen
 with the run, envelope, comparison and recording helpers, into that header as a template on a scenario type, so that the
 slope golden (`BrawlerJoltSlopeGoldenTraceTest-rationale.md`) runs through the same code. This file now keeps:
 
-- `FlatScenario`, which hands the scene the flat scenario of `GoldenTraceScenario.h` (characters A and B, spawn slots 0
+- `FlatScenario`, which hands the scene the flat scenario of `GoldenTraceScenario.h` and its script,
+  `InteractionGoldenTraceScenario.h` (characters A and B, spawn slots 0
   and 1 at `kSpawnA` and `kRespawnB`, no scripted teleports, generator `BrawlerJoltGoldenTrace.Record`);
 - the stored traces' views, one golden and one envelope per owner (`recordedCoreGolden`, `recordedCoreEnvelope` and
   the radial's and the projectile's), over `BrawlerJoltGoldenCore.inl`, `BrawlerJoltGoldenRadial.inl` and

@@ -8,6 +8,7 @@
 #include "../../GoldenTrace/GoldenTraceFormat.h"
 #include "../../GoldenTrace/GoldenTraceScene.h"
 #include "../../GoldenTrace/GoldenTraceSlopeScenario.h"
+#include "InteractionGoldenTraceSlopeScenario.h"
 #include "../Projectile/ProjectileGoldenFields.h"
 #include "../Radial/RadialGoldenFields.h"
 
@@ -298,14 +299,16 @@ struct CharacterTick
     float initialAimAngle;
     glm::vec3 initialAimRotationAxis;
     glm::quat weaponRotation;
-    goldenTraceScene::DetectionLog log;
+    radialGolden::RadialGoldenFields::Log radialLog;
+    projectileGolden::ProjectileGoldenFields::Log projectileLog;
     std::vector<ShotTick> shots;
 };
 
 template <typename SceneT>
 CharacterTick sampleOf(const SceneT& scene, unsigned int id, uint32_t tick)
 {
-    const goldenTraceScene::DetectionLog& log = scene.detections.at(id);
+    const radialGolden::RadialGoldenFields::Log& radialLog = scene.template logOf<radialGolden::RadialGoldenFields>(id);
+    const projectileGolden::ProjectileGoldenFields::Log& projectileLog = scene.template logOf<projectileGolden::ProjectileGoldenFields>(id);
     const SimulatableBrawler& brawler = scene.storage.template get<SimulatableBrawler>(id);
     const auto& state = brawler.getAllState().getState();
     const auto& derived = brawler.getAllState().getDerivedState();
@@ -328,9 +331,9 @@ CharacterTick sampleOf(const SceneT& scene, unsigned int id, uint32_t tick)
         inbound.wasGuardBlockedThisTick, glm::dvec2(inbound.hitDirectionXY), glm::dvec3(inbound.hitDirectionWorld),
         double(inbound.knockbackSpeed), double(glm::length(movement.velocity)),
         glm::dvec3(movementDerived.surfaceNormal), glm::dvec3(movementDerived.lastProbePoint),
-        log.meleeHits > 0u && log.lastMeleeHitTick == tick ? static_cast<unsigned int>(log.lastMeleeTarget) : 0u,
+        radialLog.meleeHits > 0u && radialLog.lastMeleeHitTick == tick ? static_cast<unsigned int>(radialLog.lastMeleeTarget) : 0u,
         radial.currenSequenceId, radialIc.initialAimAngle, radialIc.initialAimRotationAxis,
-        dAttackRadialSimulation::PhysicsDeclaration::bodyStateOf(radial).rotation, log, std::move(shots) };
+        dAttackRadialSimulation::PhysicsDeclaration::bodyStateOf(radial).rotation, radialLog, projectileLog, std::move(shots) };
 }
 
 enum class GroundCrossing
@@ -487,7 +490,7 @@ std::size_t indexOf(unsigned int id)
 template <typename ScenarioT>
 SlopeMeasurements measureTheSlope()
 {
-    goldenTraceScene::Scene<ScenarioT> scene(std::nullopt, 1.f);
+    goldenTraceScene::Scene<ScenarioT, radialGolden::RadialGoldenFields, projectileGolden::ProjectileGoldenFields> scene(std::nullopt, 1.f);
     CountingQuery shipped{ scene.query };
     const auto characters = SlopeScenario::characters();
     const std::vector<Rectangle> ground = exposedGround();
@@ -534,7 +537,7 @@ SlopeMeasurements measureTheSlope()
             const CharacterTick& before = ticks[index][tick - 1u];
             measured.inboundHits[id] += sample.inboundHit ? 1u : 0u;
             measured.inboundBlocks[id] += sample.inboundBlocked ? 1u : 0u;
-            if (sample.log.guardBlocks > before.log.guardBlocks)
+            if (sample.radialLog.guardBlocks > before.radialLog.guardBlocks)
                 measured.guardBlocks.push_back(Event{ id, 0u, tick });
             if (sample.supported && isOnTheFaceInterior(sample.probePoint))
             {
@@ -587,8 +590,8 @@ SlopeMeasurements measureTheSlope()
                 ++found->overFaceTicks;
                 found->clearanceDeviation = std::max(found->clearanceDeviation, std::fabs(clearance - found->firstClearance));
             }
-            const bool shotHit = sample.log.projectileHits > before.log.projectileHits;
-            const bool shotBlocked = sample.log.projectileBlocks > before.log.projectileBlocks;
+            const bool shotHit = sample.projectileLog.projectileHits > before.projectileLog.projectileHits;
+            const bool shotBlocked = sample.projectileLog.projectileBlocks > before.projectileLog.projectileBlocks;
             if (shotHit || shotBlocked)
             {
                 Shot* latest = nullptr;
@@ -599,7 +602,7 @@ SlopeMeasurements measureTheSlope()
                 {
                     latest->hits += shotHit ? 1u : 0u;
                     latest->blocks += shotBlocked ? 1u : 0u;
-                    latest->lastTarget = sample.log.lastProjectileTarget;
+                    latest->lastTarget = sample.projectileLog.lastProjectileTarget;
                 }
             }
 

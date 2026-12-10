@@ -52,7 +52,7 @@ which listed the two detection systems in place of the one hit detector the scen
 to go: every physics and query call of a step passes through one of the two, the sub-simulations' calls through the executor,
 the executor's own `captureBodyState` calls, and the detection systems' reads and overlaps. Construction, registration, teleports and
 the step are copied from the golden scene, in the same order. What it leaves out makes no adapter call: the nudge and the
-gravity scale (the journal runs the unnudged scene at scale 1), and the detection log and the recorder, which read State only.
+gravity scale (the journal runs the unnudged scene at scale 1), and the owners' logs and the recorder, which only read state.
 
 `CallJournal.JournalingSceneStepsAsTheGoldenScene` checks that the copy is faithful: it runs `goldenTraceScene::Scene` and then
 `callJournal::Scene` on both golden scenarios and compares each character's State, written with
@@ -60,7 +60,8 @@ gravity scale (the journal runs the unnudged scene at scale 1), and the detectio
 transparent and the journal describes the goldens' own runs.
 
 `callJournal::FlatScenario` copies the flat golden's scenario type, which `BrawlerJoltGoldenTraceTest.cpp` keeps in an
-anonymous namespace; every value is read from `GoldenTraceScenario.h`, so the copy cannot drift. The slope scenario is used
+anonymous namespace; every value is read from `GoldenTraceScenario.h` and the flat script's header,
+`InteractionGoldenTraceScenario.h`, so the copy cannot drift. The slope scenario is used
 directly, and so are the four reference scenes of task A0c (`CoreScenario`, `RadialScenario`, `ProjectileScenario` and
 `InteractionScenario`, aliases of the scenario types in `GoldenTraceCoreScenario.h` and its three siblings);
 `CallJournal.JournalingSceneStepsAsTheReferenceScenes` checks the same fidelity on them. Both test files compile the Jolt cases only where the target links og-simulation-jolt, as the golden tests do.
