@@ -33,10 +33,14 @@ rooted.
 ## 3. The machine edge
 
 `MovementDirective.MovementStillDeclaresTheMachineEdge` checks at compile time that movement's `Dependencies::External` is
-still `ExternalDeps<const dAttackMachineSimulation::State&>`, and that `compositeDetail::findFirstViolation` accepts
-the brawler's shipped `ExecutionOrder` and a machine-state owner before movement, and rejects movement before that owner
-with an `ExecutionOrderViolation` naming movement (index 0) as the consumer and the owner (index 1). The owner is a
-one-slice stand-in, as in `BrawlerRingoutSimulationTest.cpp`, so the check isolates this one edge.
+still `ExternalDeps<const dAttackMachineSimulation::State&>`, and that og-simulation's list-level check,
+`findFirstListViolation`, accepts the brawler's shipped list (`simulatableBrawler::SubSimulations`) and a machine-state
+owner before movement, and rejects movement before that owner with an `ExecutionOrderViolation` naming movement
+(index 0) as the consumer and the owner (index 1). The owner is a one-slice stand-in, as in
+`BrawlerRingoutSimulationTest.cpp`, so the check isolates this one edge. Every call is told the brawler's derived
+composite (`simulatableBrawler::DerivedState`); the shipped order is checked as the list, not as the tuple
+`ExecutionOrder`, because a tuple carries no `IntegratesBefore`. Until task P1 the three calls were the raw
+`compositeDetail::findFirstViolation`, with the same results.
 
 ## 4. Tags
 

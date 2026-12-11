@@ -12,6 +12,7 @@
 #include "OGBrawler/Attack/HitReaction.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 #include "OGSimulation/SimulationDependencies.h"
+#include "OGSimulation/SubSimulationList.h"
 
 #include <array>
 #include <cstdint>
@@ -63,11 +64,13 @@ struct MachineStateOwner
 };
 
 inline constexpr auto kShippedOrderViolation =
-    compositeDetail::findFirstViolation<simulatableBrawler::ExecutionOrder>();
+    findFirstListViolation<simulatableBrawler::SubSimulations, simulatableBrawler::DerivedState>();
 inline constexpr auto kMachineFirstViolation =
-    compositeDetail::findFirstViolation<std::tuple<MachineStateOwner, brawlerMovementSimulation::Dependencies>>();
+    findFirstListViolation<std::tuple<MachineStateOwner, brawlerMovementSimulation::Dependencies>,
+        simulatableBrawler::DerivedState>();
 inline constexpr auto kMovementFirstViolation =
-    compositeDetail::findFirstViolation<std::tuple<brawlerMovementSimulation::Dependencies, MachineStateOwner>>();
+    findFirstListViolation<std::tuple<brawlerMovementSimulation::Dependencies, MachineStateOwner>,
+        simulatableBrawler::DerivedState>();
 
 } // namespace movementDirectiveTest
 } // namespace

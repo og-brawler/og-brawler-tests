@@ -94,7 +94,9 @@ static_assert(SpatialQueryAdapter<MockSpatialQueryAdapter>);
 // ⭐⭐ WHY THIS LIVES IN THE MACHINE AND NOT BEHIND A MOVEMENT FLAG, and it is the
 // architecture that decides it rather than taste: `ExecutionOrder` is machine -> guard -> projectile
 // -> radial -> ring-out -> movement LAST, and movement declares `ExternalDeps<const machine::State&>`, so
-// the machine CANNOT read movement without `findFirstViolation` rejecting it. A lockout that gates
+// the machine CANNOT read movement's value OF THIS TICK. A `const` start-of-tick read of movement's
+// `State` would pass og-simulation's list check (the machine declares `IntegratesBefore` movement), and
+// `Character.SubSimulationOrder.TheCapsuleReadersDeclareNoMovementStateRead` pins it out. A lockout that gates
 // attacking AND guarding AND the body has to live where all three can see it. `HitFlinch` already
 // is that state: the veto sits ahead of the switch so attack input is refused, and
 // `DAttackGuardSimulation` disables every guard shape whenever `m_currentState != Idle`.

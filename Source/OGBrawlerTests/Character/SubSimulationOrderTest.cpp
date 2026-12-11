@@ -56,6 +56,13 @@ struct DeclaredOrderHolds<SubSimulationList<SubSimTs...>>
 {
 };
 
+template <typename SubSimT, typename SliceT>
+struct ExternalReads
+    : std::bool_constant<compositeDetail::isInTuple<SliceT&, typename SubSimT::Dependencies::External::Types>
+          || compositeDetail::isInTuple<const SliceT&, typename SubSimT::Dependencies::External::Types>>
+{
+};
+
 template <typename ListT>
 struct BodiesDeclaredBy;
 
@@ -86,7 +93,8 @@ TEST_CASE("Character.SubSimulationOrder.ExecutionOrderIsTheListsDependencies", "
     CHECK(std::is_same_v<simulatableBrawler::ExecutionOrder,
                          std::tuple<Machine::Dependencies, Guard::Dependencies, Projectile::Dependencies,
                                     Radial::Dependencies, Ringout::Dependencies, Movement::Dependencies>>);
-    constexpr auto violation = compositeDetail::findFirstViolation<simulatableBrawler::ExecutionOrder>();
+    constexpr auto violation =
+        findFirstListViolation<simulatableBrawler::SubSimulations, simulatableBrawler::DerivedState>();
     CHECK(violation.kind == compositeDetail::ViolationKind::None);
 }
 
@@ -105,6 +113,15 @@ TEST_CASE("Character.SubSimulationOrder.TheThreeCapsuleReadersIntegrateBeforeMov
     CHECK_FALSE(DeclaredOrderHolds<SubSimulationList<Machine, Movement, Guard>>::value);
     CHECK_FALSE(DeclaredOrderHolds<SubSimulationList<Movement, Radial>>::value);
     CHECK_FALSE(DeclaredOrderHolds<SubSimulationList<Movement, Machine>>::value);
+}
+
+TEST_CASE("Character.SubSimulationOrder.TheCapsuleReadersDeclareNoMovementStateRead", "[SimulatableBrawler][SubSimulationOrder]")
+{
+    using namespace subSimulationOrder;
+
+    CHECK_FALSE(ExternalReads<Machine, brawlerMovementSimulation::State>::value);
+    CHECK_FALSE(ExternalReads<Guard, brawlerMovementSimulation::State>::value);
+    CHECK_FALSE(ExternalReads<Radial, brawlerMovementSimulation::State>::value);
 }
 
 TEST_CASE("Character.SubSimulationOrder.TheRenderSnapshotCountsTheListsBodies", "[SimulatableBrawler][SubSimulationOrder]")

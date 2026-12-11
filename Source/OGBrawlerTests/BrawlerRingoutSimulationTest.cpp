@@ -15,6 +15,7 @@
 #include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGSimulation/SimulationComposite.h"
 #include "OGSimulation/SimulationDependencies.h"
+#include "OGSimulation/SubSimulationList.h"
 #include "OGSimulation/SimulationSerialization.h"
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"
 // [ringout task 7] THE FULL COMPOSITE AND THE REAL WIRE CODEC. Everything above this line
@@ -150,8 +151,10 @@ using MovementBeforeRingout = std::tuple<MachineStateOwner,
                                          movement::Dependencies,
                                          ringout::Dependencies>;
 
-inline constexpr auto kGoodOrderViolation = compositeDetail::findFirstViolation<RingoutBeforeMovement>();
-inline constexpr auto kBadOrderViolation  = compositeDetail::findFirstViolation<MovementBeforeRingout>();
+inline constexpr auto kGoodOrderViolation =
+    findFirstListViolation<RingoutBeforeMovement, simulatableBrawler::DerivedState>();
+inline constexpr auto kBadOrderViolation  =
+    findFirstListViolation<MovementBeforeRingout, simulatableBrawler::DerivedState>();
 
 static_assert(kGoodOrderViolation.kind == compositeDetail::ViolationKind::None,
     "brawlerRingout::Dependencies - ringout BEFORE movement must validate. Ring-out declares "
