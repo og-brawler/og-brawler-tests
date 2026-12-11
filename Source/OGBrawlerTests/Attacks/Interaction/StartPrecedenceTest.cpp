@@ -80,8 +80,9 @@ struct Rig
         namespace machine = dAttackMachineSimulation;
         const machine::IntegrationUtils<Phys> utils(kDt, kTick, staticData.m_attackSequences, phys,
             staticData.m_projectileStaticData);
-        auto deps = makeDependencies<machine::Dependencies>(state);
-        machine::integrate3(kDt, machine::AllInput<Phys>(view, utils), deps, characterBindings, inbound, ground);
+        SimulationComposite<brawlerGround::GroundSample> derived(ground);
+        auto deps = makeDependencies<machine::Dependencies>(state, derived);
+        machine::integrate3(kDt, machine::AllInput<Phys>(view, utils), deps, characterBindings, inbound);
     }
 
     bool logged(const char* fragment) const

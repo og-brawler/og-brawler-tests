@@ -175,11 +175,12 @@ static dAttackRadialSimulation::InitialConditions machineTick(const glm::vec3& a
         composite(dAttackMachineSimulation::State{},     // Idle by default
             dAttackRadialSimulation::State{}, dAttackRadialSimulation::InitialConditions{},
             brawlerProjectileSimulation::InitialConditions{});
-    auto deps = makeDependencies<dAttackMachineSimulation::Dependencies>(composite);
+    SimulationComposite<brawlerGround::GroundSample> derived(brawlerGround::GroundSample{});
+    auto deps = makeDependencies<dAttackMachineSimulation::Dependencies>(composite, derived);
     const simulatableBrawler::CharacterBindings bindings{ BodyId{ 1u } };
     const brawlerInboundHit::DerivedState inboundHit{};
 
-    dAttackMachineSimulation::integrate3(kDt, allInput, deps, bindings, inboundHit, brawlerGround::GroundSample{});
+    dAttackMachineSimulation::integrate3(kDt, allInput, deps, bindings, inboundHit);
 
     REQUIRE(composite.get<dAttackMachineSimulation::State>().m_currentState == DAttackState::Attacking);
     return composite.get<dAttackRadialSimulation::InitialConditions>();

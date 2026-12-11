@@ -98,7 +98,7 @@ namespace guardGroundFrameTests
 
         SimulationComposite<InitialConditions, State, dAttackMachineSimulation::State> composite(
             InitialConditions{}, State{}, machine);
-        SimulationComposite<DerivedState> derivedComposite(std::move(derived));
+        SimulationComposite<DerivedState, brawlerGround::GroundSample> derivedComposite(std::move(derived), ground);
         auto deps = makeDependencies<Dependencies>(composite, derivedComposite);
 
         MockPhysicsAdapter physics{2};
@@ -116,7 +116,7 @@ namespace guardGroundFrameTests
         bindings.attachmentOffset = kAttachOffset;
         bindings.shapeIds = {ShapeId{7u}};
 
-        integrate(kDt, allInput, staticData, deps, bindings, ground);
+        integrate(kDt, allInput, staticData, deps, bindings);
         derived = std::move(derivedComposite.edit<DerivedState>());
 
         return GuardTick{physics.transforms[kOwnBodyValue], composite.get<State>()};

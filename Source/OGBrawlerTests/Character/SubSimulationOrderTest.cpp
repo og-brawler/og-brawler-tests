@@ -63,13 +63,51 @@ struct ExternalReads
 {
 };
 
+template <typename... ListTs>
+struct JoinedDeclarations
+{
+    using type = PhysicsDeclarationList<>;
+};
+
+template <typename... DeclarationTs>
+struct JoinedDeclarations<PhysicsDeclarationList<DeclarationTs...>>
+{
+    using type = PhysicsDeclarationList<DeclarationTs...>;
+};
+
+template <typename... FirstTs, typename... SecondTs, typename... RestTs>
+struct JoinedDeclarations<PhysicsDeclarationList<FirstTs...>, PhysicsDeclarationList<SecondTs...>, RestTs...>
+    : JoinedDeclarations<PhysicsDeclarationList<FirstTs..., SecondTs...>, RestTs...>
+{
+};
+
+template <typename ListT>
+struct DistinctDeclarations;
+
+template <typename... DeclarationTs>
+struct DistinctDeclarations<PhysicsDeclarationList<DeclarationTs...>>
+{
+    static consteval std::size_t count()
+    {
+        constexpr std::size_t firstIndex[] = { subSimulationDetail::indexOf<DeclarationTs, DeclarationTs...>()..., 0u };
+        std::size_t distinct = 0;
+        for (std::size_t index = 0; index < sizeof...(DeclarationTs); ++index)
+            if (firstIndex[index] == index)
+                ++distinct;
+        return distinct;
+    }
+
+    static constexpr std::size_t value = count();
+};
+
 template <typename ListT>
 struct BodiesDeclaredBy;
 
 template <typename... SubSimTs>
 struct BodiesDeclaredBy<SubSimulationList<SubSimTs...>>
     : std::integral_constant<std::size_t,
-          (subSimulationDetail::listSize<subSimulationDetail::PhysicsDeclarationsOf_t<SubSimTs>> + ...)>
+          DistinctDeclarations<typename JoinedDeclarations<
+              subSimulationDetail::PhysicsDeclarationsOf_t<SubSimTs>...>::type>::value>
 {
 };
 
@@ -81,7 +119,7 @@ TEST_CASE("Character.SubSimulationOrder.TheListIsTodaysRunOrder", "[SimulatableB
     using namespace subSimulationOrder;
 
     CHECK(std::is_same_v<simulatableBrawler::SubSimulations,
-                         SubSimulationList<Machine, Guard, Projectile, Radial, Ringout, Movement>>);
+                         SubSimulationList<brawlerGround::SubSimulation, Machine, Guard, Projectile, Radial, Ringout, Movement>>);
 }
 
 TEST_CASE("Character.SubSimulationOrder.ExecutionOrderIsTheListsDependencies", "[SimulatableBrawler][SubSimulationOrder]")
@@ -91,8 +129,9 @@ TEST_CASE("Character.SubSimulationOrder.ExecutionOrderIsTheListsDependencies", "
     CHECK(std::is_same_v<simulatableBrawler::ExecutionOrder,
                          SubSimulationDependencies_t<simulatableBrawler::SubSimulations>>);
     CHECK(std::is_same_v<simulatableBrawler::ExecutionOrder,
-                         std::tuple<Machine::Dependencies, Guard::Dependencies, Projectile::Dependencies,
-                                    Radial::Dependencies, Ringout::Dependencies, Movement::Dependencies>>);
+                         std::tuple<brawlerGround::SubSimulation::Dependencies, Machine::Dependencies,
+                                    Guard::Dependencies, Projectile::Dependencies, Radial::Dependencies,
+                                    Ringout::Dependencies, Movement::Dependencies>>);
     constexpr auto violation =
         findFirstListViolation<simulatableBrawler::SubSimulations, simulatableBrawler::DerivedState>();
     CHECK(violation.kind == compositeDetail::ViolationKind::None);
@@ -102,6 +141,7 @@ TEST_CASE("Character.SubSimulationOrder.TheThreeCapsuleReadersIntegrateBeforeMov
 {
     using namespace subSimulationOrder;
 
+    CHECK(std::is_same_v<IntegratesBeforeOf_t<brawlerGround::SubSimulation>, SubSimulationList<Movement>>);
     CHECK(std::is_same_v<IntegratesBeforeOf_t<Machine>, SubSimulationList<Movement>>);
     CHECK(std::is_same_v<IntegratesBeforeOf_t<Guard>, SubSimulationList<Movement>>);
     CHECK(std::is_same_v<IntegratesBeforeOf_t<Radial>, SubSimulationList<Movement>>);

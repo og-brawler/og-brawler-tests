@@ -58,8 +58,9 @@ inline constexpr BodyId kProjectile2{ 5u };
 static_assert(std::is_same_v<simulatableBrawler::DerivedState,
                   SimulationDerivedComposite<dAttackRadialSimulation::DerivedState, dAttackGuardSimulation::DerivedState,
                       brawlerProjectileSimulation::DerivedState, brawlerMovementSimulation::DerivedState,
-                      brawlerInboundHit::DerivedState, brawlerRingout::DerivedState, brawlerAttack::ReportedHits>>,
-    "derivedWordsOf below compares these seven derived slices field by field: a slice added to "
+                      brawlerInboundHit::DerivedState, brawlerRingout::DerivedState, brawlerAttack::ReportedHits,
+                      brawlerGround::GroundSample>>,
+    "derivedWordsOf below compares these eight derived slices field by field: a slice added to "
     "simulatableBrawler::DerivedState must be added to it, or the equivalence cases stop comparing it");
 
 Bodies makeBodies()
@@ -135,13 +136,13 @@ Context contextOf(Lane& lane, const World& world)
         .physics = lane.jphys,
         .query = lane.jquery,
         .characterBindings = world.characterBindings,
-        .ground = world.ground,
         .rooted = world.rooted };
 }
 
 template <typename SubSimT>
 void throughContext(Lane& lane, const World& world)
 {
+    lane.derived.edit<brawlerGround::GroundSample>() = world.ground;
     Context context = contextOf(lane, world);
     integrateSubSimulation<SubSimT>(context);
 }
@@ -152,24 +153,35 @@ void directMachine(Lane& lane, const World& world)
 {
     dAttackMachineSimulation::IntegrationUtils<JPhys> machineUtils(kDt, kTick, world.staticData.m_attackSequences, lane.jphys,
         world.staticData.m_projectileStaticData);
-    auto deps = makeDependencies<dAttackMachineSimulation::Dependencies>(lane.state);
+    lane.derived.edit<brawlerGround::GroundSample>() = world.ground;
+    auto deps = makeDependencies<dAttackMachineSimulation::Dependencies>(lane.state, lane.derived);
     const dAttackMachineSimulation::PlayerInputView machineInput = dAttackMachineSimulation::PlayerInputView::from(world.input);
     dAttackMachineSimulation::integrate3(kDt, dAttackMachineSimulation::AllInput<JPhys>(machineInput, machineUtils), deps,
-        world.characterBindings, lane.derived.edit<brawlerInboundHit::DerivedState>(), world.ground);
+        world.characterBindings, lane.derived.edit<brawlerInboundHit::DerivedState>());
 }
 
 void directGuard(Lane& lane, const World& world)
 {
     dAttackGuardSimulation::IntegrationUtils<JPhys, JQuery> guardUtils(kDt, lane.jphys, lane.jquery);
+    lane.derived.edit<brawlerGround::GroundSample>() = world.ground;
     auto deps = makeDependencies<dAttackGuardSimulation::Dependencies>(lane.state, lane.derived);
     const dAttackGuardSimulation::PlayerInputView guardInput = dAttackGuardSimulation::PlayerInputView::from(world.input);
     dAttackGuardSimulation::integrate(kDt, dAttackGuardSimulation::AllInput<JPhys, JQuery>(guardInput, guardUtils),
         world.staticData.m_guardSimulationStaticData, deps,
-        world.bodies.get<dAttackGuardSimulation::PhysicsDeclaration>().bindings, world.ground);
+        world.bodies.get<dAttackGuardSimulation::PhysicsDeclaration>().bindings);
+}
+
+void directGround(Lane& lane, const World& world)
+{
+    lane.derived.edit<brawlerGround::GroundSample>() = world.ground;
+    lane.derived.edit<brawlerGround::GroundSample>() = brawlerMovement::attackGroundOf(
+        lane.state.get<brawlerMovementSimulation::State>(), world.staticData.m_movementStaticData,
+        world.bodies.get<brawlerMovementSimulation::PhysicsDeclaration>().bindings, lane.jquery);
 }
 
 void directProjectile(Lane& lane, const World& world)
 {
+    lane.derived.edit<brawlerGround::GroundSample>() = world.ground;
     brawlerProjectileSimulation::IntegrationUtils<JPhys> projectileUtils(kDt, kTick, lane.jphys);
     auto deps = makeDependencies<brawlerProjectileSimulation::Dependencies>(lane.state, lane.derived);
     const brawlerProjectileSimulation::PlayerInputView projectileInput =
@@ -185,6 +197,7 @@ void directProjectile(Lane& lane, const World& world)
 
 void directRadial(Lane& lane, const World& world)
 {
+    lane.derived.edit<brawlerGround::GroundSample>() = world.ground;
     dAttackRadialSimulation::IntegrationUtils<JPhys> radialUtils(kDt, lane.jphys);
     auto deps = makeDependencies<dAttackRadialSimulation::Dependencies>(lane.state, lane.derived);
     const dAttackRadialSimulation::PlayerInputView radialInput = dAttackRadialSimulation::PlayerInputView::from(world.input);
@@ -195,6 +208,7 @@ void directRadial(Lane& lane, const World& world)
 
 void directRingout(Lane& lane, const World& world)
 {
+    lane.derived.edit<brawlerGround::GroundSample>() = world.ground;
     auto deps = makeDependencies<brawlerRingout::Dependencies>(lane.state, lane.derived);
     const brawlerRingout::PlayerInputView ringoutInput = brawlerRingout::PlayerInputView::from(world.input);
     const brawlerRingout::IntegrationUtils ringoutUtils(kTick);
@@ -203,6 +217,7 @@ void directRingout(Lane& lane, const World& world)
 
 void directMovement(Lane& lane, const World& world)
 {
+    lane.derived.edit<brawlerGround::GroundSample>() = world.ground;
     brawlerMovementSimulation::IntegrationUtils<JPhys, JQuery> movementUtils(kDt, kTick, lane.jphys, lane.jquery);
     auto deps = makeDependencies<brawlerMovementSimulation::Dependencies>(lane.state, lane.derived);
     const brawlerMovementSimulation::PlayerInputView movementInput = brawlerMovementSimulation::PlayerInputView::from(world.input);
@@ -328,6 +343,8 @@ std::vector<std::uint32_t> derivedWordsOf(const simulatableBrawler::DerivedState
         out.add(event.attackId);
     }
     out.add(reported.attackerGuardBlocked);
+
+    out.add(derived.get<brawlerGround::GroundSample>().normal);
     return out.words;
 }
 
@@ -399,6 +416,17 @@ simulatableBrawler::PlayerInput walkForward(std::uint8_t flags)
     input.moveStick = glm::vec2(0.f, 1.f);
     input.flags = flags;
     return input;
+}
+
+SweepHit tiltedFloor()
+{
+    SweepHit hit{};
+    hit.blocked = true;
+    hit.fraction = 0.5f;
+    hit.normal = glm::normalize(simFrame::kUp + 0.25f * simFrame::kForward);
+    hit.impactPoint = glm::vec3(1.25f, -1.f, 2.f);
+    hit.surfaceNormal = hit.normal;
+    return hit;
 }
 
 } // namespace subSimulationIntegrate
@@ -541,6 +569,24 @@ TEST_CASE("Character.SubSimulationIntegrate.MovementEqualsTheDirectCall", "[Simu
     requireSameTick(viaContext, direct);
 }
 
+TEST_CASE("Character.SubSimulationIntegrate.GroundEqualsTheDirectCall", "[SimulatableBrawler][SubSimulationIntegrate]")
+{
+    const simulatableBrawler::StaticData staticData;
+    const Bodies bodies = makeBodies();
+    World world{ staticData, bodies };
+    Lane viaContext;
+    Lane direct;
+    for (Lane* lane : { &viaContext, &direct })
+        lane->query.scriptedSweeps = { tiltedFloor() };
+
+    throughContext<brawlerGround::SubSimulation>(viaContext, world);
+    directGround(direct, world);
+
+    CHECK(viaContext.query.sweepCalls.size() > 0u);
+    CHECK_FALSE(simFrameDetail::sameBits(viaContext.derived.get<brawlerGround::GroundSample>().normal, simFrame::kUp));
+    requireSameTick(viaContext, direct);
+}
+
 // The seam-level pin of task A19's review N3: SimulatableBrawler::integrate builds its tick context with
 // rooted == brawlerGuard::rootsCharacter(input). On a hold-guard tick the product's own integrate equals the six
 // sub-simulations run through a context whose rooted is rootsCharacter(input), and differs from the same six with
@@ -574,9 +620,6 @@ TEST_CASE("Character.SubSimulationIntegrate.TheContextRootedIsRootsCharacterOnAH
 
     const auto runTheSix = [&](BrawlerLane& lane, bool rooted) {
         simulatableBrawler::State& state = lane.brawler.editAllState().editState();
-        const brawlerGround::GroundSample ground = brawlerMovement::attackGroundOf(state.get<brawlerMovementSimulation::State>(),
-            staticData.m_movementStaticData,
-            lane.brawler.getPhysicsComposite().get<brawlerMovementSimulation::PhysicsDeclaration>().bindings, lane.jquery);
         Context context{
             .state = state,
             .input = input,
@@ -588,8 +631,8 @@ TEST_CASE("Character.SubSimulationIntegrate.TheContextRootedIsRootsCharacterOnAH
             .physics = lane.jphys,
             .query = lane.jquery,
             .characterBindings = lane.brawler.getCharacterBindings(),
-            .ground = ground,
             .rooted = rooted };
+        integrateSubSimulation<brawlerGround::SubSimulation>(context);
         integrateSubSimulation<dAttackMachineSimulation::SubSimulation>(context);
         integrateSubSimulation<dAttackGuardSimulation::SubSimulation>(context);
         integrateSubSimulation<brawlerProjectileSimulation::SubSimulation>(context);

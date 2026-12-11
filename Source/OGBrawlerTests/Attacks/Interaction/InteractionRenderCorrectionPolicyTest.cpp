@@ -135,7 +135,8 @@ namespace dAttackRenderCorrectionPolicyTest
         SimulationComposite<InitialConditions, State, dAttackMachineSimulation::State> composite(InitialConditions{}, State{},
             machine);
         DerivedState derived{};
-        SimulationComposite<DerivedState> derivedComposite(std::move(derived));
+        SimulationComposite<DerivedState, brawlerGround::GroundSample> derivedComposite(std::move(derived),
+            brawlerGround::GroundSample{});
         auto deps = makeDependencies<Dependencies>(composite, derivedComposite);
 
         MockPhysicsAdapter physics{ 2u };
@@ -147,7 +148,7 @@ namespace dAttackRenderCorrectionPolicyTest
         RuntimeBindings bindings{};
         bindings.ownBodyId = BodyId{ 0u };
         bindings.parentBodyId = BodyId{ 1u };
-        integrate(kDt, input, staticData, deps, bindings, brawlerGround::GroundSample{});
+        integrate(kDt, input, staticData, deps, bindings);
         derived = std::move(derivedComposite.edit<DerivedState>());
         return composite.get<State>().bodyState.rotation;
     }

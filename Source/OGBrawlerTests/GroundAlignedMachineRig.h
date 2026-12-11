@@ -44,11 +44,12 @@ namespace groundAlignedMachineRig
         const dAttackMachineSimulation::AllInput<brawlerTestMocks::MockPhysicsAdapter> allInput{playerInput, utils};
 
         simulatableBrawler::State state{};
-        auto deps = makeDependencies<dAttackMachineSimulation::Dependencies>(state);
+        SimulationComposite<brawlerGround::GroundSample> derived(ground);
+        auto deps = makeDependencies<dAttackMachineSimulation::Dependencies>(state, derived);
         const simulatableBrawler::CharacterBindings bindings{BodyId{kCapsuleBodyIndex}};
         const brawlerInboundHit::DerivedState inboundHit{};
 
-        dAttackMachineSimulation::integrate3(kDt, allInput, deps, bindings, inboundHit, ground);
+        dAttackMachineSimulation::integrate3(kDt, allInput, deps, bindings, inboundHit);
 
         return MachineTickResult{state.get<dAttackMachineSimulation::State>(),
             state.get<dAttackRadialSimulation::InitialConditions>(),

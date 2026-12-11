@@ -6,7 +6,7 @@ This file has no guards document: the test file carries no `⛔` tag.
 
 It pins og-brawler's list of sub-simulations, `simulatableBrawler::SubSimulations` (`SimulatableBrawlerTypes.h`), which
 `SimulatableBrawler::integrate` hands to og-simulation's `integrateSubSimulations` (`SubSimulationList.h`), and the two
-things derived from or declared beside it: `ExecutionOrder` and the three `IntegratesBefore` declarations.
+things derived from or declared beside it: `ExecutionOrder` and the four `IntegratesBefore` declarations.
 
 ## 1. The cases
 
@@ -14,11 +14,11 @@ All five carry `[SimulatableBrawler][SubSimulationOrder]`. Every check is on a c
 `CHECK`, not a `STATIC_REQUIRE`: a scratch build that reorders the list (A23's swap measurement) must still build, so the
 pin fails as a test, not as a compile error.
 
-- `Character.SubSimulationOrder.TheListIsTodaysRunOrder`: the list is machine, guard, projectile, radial, ring-out,
-  movement, the order the six blocks of `SimulatableBrawler::integrate` ran in before A22, and the order the call
-  journal (`CallJournalTest.cpp`) pins.
+- `Character.SubSimulationOrder.TheListIsTodaysRunOrder`: the list is ground sample, machine, guard, projectile, radial,
+  ring-out, movement: the ground sample first, where its pre-step ran until task P3, then the order the six blocks of
+  `SimulatableBrawler::integrate` ran in before A22, and the order the call journal (`CallJournalTest.cpp`) pins.
 - `Character.SubSimulationOrder.ExecutionOrderIsTheListsDependencies`: `ExecutionOrder` is og-simulation's
-  `SubSimulationDependencies_t` of the list, which is the tuple of the six `Dependencies` in the list's order, and
+  `SubSimulationDependencies_t` of the list, which is the tuple of the seven `Dependencies` in the list's order, and
   og-simulation's list-level check, `findFirstListViolation`, finds no violation in the list, told the brawler's derived
   composite (`simulatableBrawler::DerivedState`). It asks the question og-simulation's loop asks; until task P1 the case
   called the raw `findFirstViolation` on `ExecutionOrder`, which carries no `IntegratesBefore`. Until A23
@@ -26,7 +26,8 @@ pin fails as a test, not as a compile error.
   ran.
 - `Character.SubSimulationOrder.TheThreeCapsuleReadersIntegrateBeforeMovement`: the machine, the guard and the radial
   each declare `IntegratesBefore = SubSimulationList<brawlerMovementSimulation::SubSimulation>`, and the projectile,
-  ring-out and movement declare none. og-simulation's `declaredOrderHolds` holds for the shipped list and fails for three
+  ring-out and movement declare none. Since P3 the case also checks the ground sample's, the same list: it reads
+  movement's `State` as the tick finds it, a read og-simulation accepts only with that declaration. og-simulation's `declaredOrderHolds` holds for the shipped list and fails for three
   scratch lists: movement before the guard, before the radial, and before the machine.
 - `Character.SubSimulationOrder.TheCapsuleReadersDeclareNoMovementStateRead` (task P1): the machine's, the guard's and
   the radial's `Dependencies::External` hold neither `brawlerMovementSimulation::State&` nor
@@ -36,7 +37,9 @@ pin fails as a test, not as a compile error.
   change (its test fails).
 - `Character.SubSimulationOrder.TheRenderSnapshotCountsTheListsBodies`: `brawlerComposition::BodiesPerSlotOf`
   (`BrawlerComposition.h`), applied to the brawler's pack, is 6, the literal it replaced in A23, and equals the number
-  of physics declarations the six sub-simulations list (guard 1, projectile 3, radial 1, movement 1).
+  of distinct physics declarations the seven sub-simulations list (guard 1, projectile 3, radial 1, movement 1; the
+  ground sample's one entry is movement's declaration, counted once). Until P3 the case summed the lists' sizes; with the
+  ground sample listing movement's declaration, a sum would count the capsule twice.
 
 ## 2. Seen failing (task A23)
 
@@ -54,3 +57,11 @@ dependencies against a composite of their own), the tree builds: og-simulation's
 because the machine declares `IntegratesBefore` movement. `TheCapsuleReadersDeclareNoMovementStateRead` then fails at
 its machine check (`!true`), and it is the only failing case of `[@og]`. Without the rig edits the poisoned tree does
 not build: a rig composite without movement's `State` cannot resolve the read.
+
+## 4. Seen failing (task P3)
+
+With a fourth projectile declaration added to the projectile's `PhysicsDeclarations` (a seventh distinct declaration),
+the tree builds and `TheRenderSnapshotCountsTheListsBodies` fails (`6 == 7`). With the ground sample listed after the
+machine, the tree does not build: the machine reads the `GroundSample` slice the ground sample writes, and og-simulation
+refuses the list with `EXECUTION ORDER VIOLATION`, naming `brawlerGround::GroundSample`. With the ground sample's
+`IntegratesBefore` deleted, the build is refused the same way, naming `brawlerMovementSimulation::State`.

@@ -175,7 +175,8 @@ static TickResult tick(const glm::vec3& aim,
     SimulationComposite<InitialConditions, State, dAttackMachineSimulation::State>
         composite(InitialConditions{}, State{}, machine);
 
-    SimulationComposite<DerivedState> derivedComposite(std::move(derived));
+    SimulationComposite<DerivedState, brawlerGround::GroundSample> derivedComposite(std::move(derived),
+        brawlerGround::GroundSample{});
     auto deps = makeDependencies<Dependencies>(composite, derivedComposite);
 
     MockPhysicsAdapter physics{ 2 };
@@ -194,7 +195,7 @@ static TickResult tick(const glm::vec3& aim,
     AllInput<MockPhysicsAdapter, MockSpatialQueryAdapter> allInput{ pi, utils };
 
     const auto bindings = makeBindings();
-    integrate(kDt, allInput, staticData, deps, bindings, brawlerGround::GroundSample{});
+    integrate(kDt, allInput, staticData, deps, bindings);
     derived = std::move(derivedComposite.edit<DerivedState>());
 
     TickResult r;
