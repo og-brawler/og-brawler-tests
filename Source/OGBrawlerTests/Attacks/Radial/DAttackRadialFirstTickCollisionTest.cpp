@@ -9,6 +9,7 @@
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
 #include "OGBrawler/Attacks/Radial/RadialHitDetection.h"
+#include "OGBrawler/Attacks/Radial/RadialHitDetectionSystem.h"
 #include "OGBrawler/Attack/AttackId.h"
 #include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGBrawler/CollisionCategoryConstants.h"
@@ -18,6 +19,7 @@
 #include "OGSimulation/QueryGeometry.h"
 #include "OGSimulation/SpatialQueryResult.h"
 #include "OGSimulation/SimulationFrame.h"
+#include "OGSimulation/SimulationObjectStorage.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -210,7 +212,10 @@ struct FirstTickOutcome
 static FirstTickOutcome runFirstTicks(int tickCount, float targetX, const glm::vec2& moveStick)
 {
     simulatableBrawler::StaticData staticData;
-    SimulatableBrawler character(staticData);
+    // [og-brawler-feature-separation P5] In a storage, so that detection takes the character's handle from a view.
+    SimulationObjectStorage<SimulatableBrawler> storage;
+    storage.add<SimulatableBrawler>(0u, SimulatableBrawler(staticData));
+    SimulatableBrawler& character = storage.get<SimulatableBrawler>(0u);
     character.setCharacterBindings({ BodyId{ 1u } });
 
     // Registration normally stamps these; the only field that matters here is the query
@@ -244,7 +249,8 @@ static FirstTickOutcome runFirstTicks(int tickCount, float targetX, const glm::v
         character.integrate(step, input, physAdapter, queryAdapter, staticData);
         // [og-netcode-v2-field-defects task 9] Detection is the tick's second step now:
         // brawlerRadial::HitDetectionSystem runs it after every integrate, on the state left behind.
-        brawlerHitDetection::detectRadialHits(kDt, character, staticData, physAdapter, queryAdapter,
+        auto attacker = makeSystemView<brawlerRadial::HitDetectionPreIntegrate>(storage).of<SimulatableBrawler>().at(0u);
+        brawlerHitDetection::detectRadialHits(kDt, attacker, staticData, physAdapter, queryAdapter,
             resolveTargetId);
     }
 
@@ -315,7 +321,10 @@ static SwingOutcome runSwing(int tickCount, glm::vec3 targetPosition,
                              const glm::vec2& moveStick, std::uint32_t hitFromTick = 18u)
 {
     simulatableBrawler::StaticData staticData;
-    SimulatableBrawler character(staticData);
+    // [og-brawler-feature-separation P5] In a storage, so that detection takes the character's handle from a view.
+    SimulationObjectStorage<SimulatableBrawler> storage;
+    storage.add<SimulatableBrawler>(0u, SimulatableBrawler(staticData));
+    SimulatableBrawler& character = storage.get<SimulatableBrawler>(0u);
     character.setCharacterBindings({ BodyId{ 1u } });
     character.editPhysicsComposite()
         .edit<dAttackRadialSimulation::PhysicsDeclaration>()
@@ -357,7 +366,8 @@ static SwingOutcome runSwing(int tickCount, glm::vec3 targetPosition,
         character.integrate(step, input, physAdapter, queryAdapter, staticData);
         // [og-netcode-v2-field-defects task 9] Detection is the tick's second step now:
         // brawlerRadial::HitDetectionSystem runs it after every integrate, on the state left behind.
-        brawlerHitDetection::detectRadialHits(kDt, character, staticData, physAdapter, queryAdapter,
+        auto attacker = makeSystemView<brawlerRadial::HitDetectionPreIntegrate>(storage).of<SimulatableBrawler>().at(0u);
+        brawlerHitDetection::detectRadialHits(kDt, attacker, staticData, physAdapter, queryAdapter,
             resolveTargetId);
 
         const auto& radialDerived = character.getAllState().getDerivedState()

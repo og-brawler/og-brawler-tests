@@ -132,11 +132,6 @@ struct FAttackRig
     FAttackRig(const FAttackRig&) = delete;
     FAttackRig& operator=(const FAttackRig&) = delete;
 
-    StorageView<SimulatableBrawler> view()
-    {
-        return storage.projectTo<SimulatableList<SimulatableBrawler>>();
-    }
-
     const dAttackMachineSimulation::State& machine() const
     {
         return character.getAllState().getState().get<dAttackMachineSimulation::State>();

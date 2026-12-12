@@ -4,7 +4,9 @@
 #include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
 #include "OGBrawler/Attack/BrawlerInboundHit.h"
 #include "OGBrawler/Attack/HitTargets.h"
+#include "OGBrawler/Attacks/Projectile/ProjectileHitDetectionSystem.h"
 #include "OGBrawler/Attacks/Projectile/ProjectileHitReport.h"
+#include "OGBrawler/Attacks/Radial/RadialHitDetectionSystem.h"
 #include "OGBrawler/Attacks/Radial/RadialHitReport.h"
 #include "OGBrawler/Attack/HitReaction.h"
 
@@ -80,8 +82,6 @@ namespace
             system.onCharacterRegistered(kTarget, makeSystemView<brawlerHitRouting::System::OnCharacterRegistered>(storage), staticData);
         }
 
-        StorageView<SimulatableBrawler> view() { return storage.projectTo<SimulatableList<SimulatableBrawler>>(); }
-
         SimulatableBrawler& brawler(unsigned int id) { return storage.get<SimulatableBrawler>(id); }
 
         void setPositions(const glm::vec3& attacker, const glm::vec3& target)
@@ -123,14 +123,16 @@ namespace
 
         void reportPosedHits()
         {
-            const auto sorted = view().sortedById<SimulatableBrawler>();
-            const brawlerAttack::HitTargets targets(sorted);
-            for (const auto& [id, attacker] : sorted)
-                brawlerRadial::reportHits(*attacker, targets, staticData,
-                    attacker->editAllState().editDerivedState().edit<brawlerAttack::ReportedHits>());
-            for (const auto& [id, attacker] : sorted)
-                brawlerProjectile::reportHits(*attacker, targets, staticData,
-                    attacker->editAllState().editDerivedState().edit<brawlerAttack::ReportedHits>());
+            auto radial = makeSystemView<brawlerRadial::HitDetectionPreIntegrate>(storage).of<SimulatableBrawler>().sortedById();
+            const brawlerAttack::HitTargets radialTargets(radial);
+            for (auto& attacker : radial)
+                brawlerRadial::reportHits(attacker, radialTargets, staticData,
+                    attacker.deps.externalDerived.edit<brawlerAttack::ReportedHits>());
+            auto projectile = makeSystemView<brawlerProjectile::HitDetectionPreIntegrate>(storage).of<SimulatableBrawler>().sortedById();
+            const brawlerAttack::HitTargets projectileTargets(projectile);
+            for (auto& attacker : projectile)
+                brawlerProjectile::reportHits(attacker, projectileTargets, staticData,
+                    attacker.deps.externalDerived.edit<brawlerAttack::ReportedHits>());
         }
 
         const brawlerInboundHit::DerivedState& route()

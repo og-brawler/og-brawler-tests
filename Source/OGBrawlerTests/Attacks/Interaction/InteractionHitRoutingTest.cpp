@@ -97,12 +97,6 @@ struct FRoutingRig
         system.onCharacterRegistered(1u, makeSystemView<brawlerHitRouting::System::OnCharacterRegistered>(storage), staticData);
     }
 
-    // The production projection, not a hand-built view: `StorageView`'s constructor is private
-    // and `projectTo` is the only mint, which is exactly the property that makes this rig hand the
-    // system the same object the executor does.
-    StorageView<SimulatableBrawler> view()
-    { return storage.projectTo<SimulatableList<SimulatableBrawler>>(); }
-
     SimulatableBrawler& brawler(unsigned int id) { return storage.get<SimulatableBrawler>(id); }
 
     BodyId rootBodyId(unsigned int id) { return brawler(id).getCharacterBindings().capsuleBodyId; }
@@ -201,16 +195,20 @@ struct FRoutingRig
     // [og-brawler-feature-separation A12b] Routing applies only the hits the attacks REPORTED. In
     // production each attack's detection system reports them in its preIntegrate, after its
     // detection; this rig poses the detections by hand, so it reports them by hand before routing.
+    // [og-brawler-feature-separation P5] It reports through the handles of a view built by `makeSystemView`
+    // for the detection system's PreIntegrate, as the executor builds it.
     void reportPosedHits()
     {
-        const auto sorted = view().sortedById<SimulatableBrawler>();
-        const brawlerAttack::HitTargets targets(sorted);
-        for (const auto& [id, attacker] : sorted)
-            brawlerRadial::reportHits(*attacker, targets, staticData,
-                attacker->editAllState().editDerivedState().edit<brawlerAttack::ReportedHits>());
-        for (const auto& [id, attacker] : sorted)
-            brawlerProjectile::reportHits(*attacker, targets, staticData,
-                attacker->editAllState().editDerivedState().edit<brawlerAttack::ReportedHits>());
+        auto radial = makeSystemView<brawlerRadial::HitDetectionPreIntegrate>(storage).of<SimulatableBrawler>().sortedById();
+        const brawlerAttack::HitTargets radialTargets(radial);
+        for (auto& attacker : radial)
+            brawlerRadial::reportHits(attacker, radialTargets, staticData,
+                attacker.deps.externalDerived.edit<brawlerAttack::ReportedHits>());
+        auto projectile = makeSystemView<brawlerProjectile::HitDetectionPreIntegrate>(storage).of<SimulatableBrawler>().sortedById();
+        const brawlerAttack::HitTargets projectileTargets(projectile);
+        for (auto& attacker : projectile)
+            brawlerProjectile::reportHits(attacker, projectileTargets, staticData,
+                attacker.deps.externalDerived.edit<brawlerAttack::ReportedHits>());
     }
 
     // Pose the shooter's projectile slot 1 BLOCKED by a guard, the way the detector's projectile
@@ -506,8 +504,8 @@ struct FEndToEndRig
         system.onCharacterRegistered(1u, makeSystemView<brawlerHitRouting::System::OnCharacterRegistered>(storage), staticData);
         // [og-netcode-v2-field-defects task 27] The detector resolves a hit's root body to the
         // struck character's SimCharacterId through its own registration map.
-        detection.onCharacterRegistered(0u, view(), staticData);
-        detection.onCharacterRegistered(1u, view(), staticData);
+        detection.onCharacterRegistered(0u, makeSystemView<brawlerRadial::HitDetectionOnCharacterRegistered>(storage), staticData);
+        detection.onCharacterRegistered(1u, makeSystemView<brawlerRadial::HitDetectionOnCharacterRegistered>(storage), staticData);
 
         // FLAT GROUND AT EXACTLY RIDE HEIGHT, scripted rather than swept: an infinite flat
         // floor gives a clearance that does not depend on where the capsule slid to, so a
@@ -574,9 +572,6 @@ struct FEndToEndRig
         query.projectileReport.hits[0].objectPosition = glm::vec3(0.f, 0.f, -distance);
     }
 
-    StorageView<SimulatableBrawler> view()
-    { return storage.projectTo<SimulatableList<SimulatableBrawler>>(); }
-
     SimulatableBrawler& brawler(unsigned int id) { return storage.get<SimulatableBrawler>(id); }
 
     void setPosition(unsigned int id, glm::vec3 p)
@@ -620,8 +615,8 @@ struct FEndToEndRig
             query.targetXY = simFrame::forwardRight(targetPos);
 
             const SimulationTimeStep pre(reducingTick, false, false, false, kDt);
-            detection.preIntegrate(pre, view(), staticData);
-            projectileDetection.preIntegrate(pre, view(), staticData);
+            detection.preIntegrate(pre, makeSystemView<brawlerRadial::HitDetectionPreIntegrate>(storage), staticData);
+            projectileDetection.preIntegrate(pre, makeSystemView<brawlerProjectile::HitDetectionPreIntegrate>(storage), staticData);
             system.preIntegrate(pre, makeSystemView<brawlerHitRouting::System::PreIntegrate>(storage), staticData);
         };
         reduce(0u);   // tick 0's own pre-integrate phase
@@ -672,7 +667,6 @@ struct FEndToEndRig
             const SimulationTimeStep step(tick, false, false, false, kDt);
             brawler(0u).integrate(step, attackerInput, phys, query, staticData);
             brawler(1u).integrate(step, targetInput, phys, query, staticData);
-            detection.postIntegrate(step, view(), staticData);
 
             // THE ENGINE STEP. Nothing inside integrate advances a body; the generic
             // captureBodyStatesAll pass does, and an engine-free rig has to stand in for it.

@@ -93,12 +93,6 @@ struct FRoutingRig
         system.onCharacterRegistered(1u, makeSystemView<brawlerHitRouting::System::OnCharacterRegistered>(storage), staticData);
     }
 
-    // The production projection, not a hand-built view: `StorageView`'s constructor is private
-    // and `projectTo` is the only mint, which is exactly the property that makes this rig hand the
-    // system the same object the executor does.
-    StorageView<SimulatableBrawler> view()
-    { return storage.projectTo<SimulatableList<SimulatableBrawler>>(); }
-
     SimulatableBrawler& brawler(unsigned int id) { return storage.get<SimulatableBrawler>(id); }
 
     BodyId rootBodyId(unsigned int id) { return brawler(id).getCharacterBindings().capsuleBodyId; }
@@ -145,13 +139,15 @@ struct FRoutingRig
     // [og-brawler-feature-separation A12b] Routing applies only the hits the attacks REPORTED. In
     // production each attack's detection system reports them in its preIntegrate, after its
     // detection; this rig poses the detections by hand, so it reports them by hand before routing.
+    // [og-brawler-feature-separation P5] It reports through the handles of a view built by `makeSystemView`
+    // for the detection system's PreIntegrate, as the executor builds it.
     void reportPosedHits()
     {
-        const auto sorted = view().sortedById<SimulatableBrawler>();
+        auto sorted = makeSystemView<brawlerProjectile::HitDetectionPreIntegrate>(storage).of<SimulatableBrawler>().sortedById();
         const brawlerAttack::HitTargets targets(sorted);
-        for (const auto& [id, attacker] : sorted)
-            brawlerProjectile::reportHits(*attacker, targets, staticData,
-                attacker->editAllState().editDerivedState().edit<brawlerAttack::ReportedHits>());
+        for (auto& attacker : sorted)
+            brawlerProjectile::reportHits(attacker, targets, staticData,
+                attacker.deps.externalDerived.edit<brawlerAttack::ReportedHits>());
     }
 
     // Pose the shooter's projectile slot 1 BLOCKED by a guard, the way the detector's projectile
@@ -438,6 +434,34 @@ TEST_CASE("HitRouting.ProjectileOnFlinchLaunchesElseStuns", "[SimulatableBrawler
         rig.route(13u);
         REQUIRE(rig.inbound(1u).reactionKind == HitReactionKind::Stun);
     }
+}
+
+// ---------------------------------------------------------------------------
+// [og-brawler-feature-separation P5] THE PROJECTILE REPORT SKIPS A HIT ON THE SHOOTER ON ITS OWN. Routing's own
+// self-hit filter would hide this skip from any routed case, so this case reads the shooter's reported events,
+// before routing. Since P5 the skip compares the target's id with the shooter's (it compared pointers before).
+// ---------------------------------------------------------------------------
+TEST_CASE("ProjectileReport.AHitOnTheShooterIsNotReported", "[SimulatableBrawler][DAttack]")
+{
+    using namespace hitRoutingTests;
+
+    FRoutingRig rig;
+    rig.setPosition(0u, glm::vec3(0.f));
+    rig.setPosition(1u, glm::vec3(0.f, 0.f, -3.f));
+    const brawlerAttack::ReportedHits& reported =
+        rig.brawler(0u).getAllState().getDerivedState().get<brawlerAttack::ReportedHits>();
+
+    // CONTROL: the same shot posed on the other character is reported.
+    rig.raiseProjectileHit(0u, 1u, glm::vec3(1.f, 0.f, -0.f));
+    rig.reportPosedHits();
+    REQUIRE(reported.events.size() == 1u);
+    REQUIRE(reported.events[0].targetRootBodyId.value == rig.rootBodyId(1u).value);
+
+    // THE CASE: the shooter's own root body.
+    rig.brawler(0u).editAllState().editDerivedState().edit<brawlerAttack::ReportedHits>().events.clear();
+    rig.raiseProjectileHit(0u, 0u, glm::vec3(1.f, 0.f, -0.f));
+    rig.reportPosedHits();
+    REQUIRE(reported.events.empty());
 }
 
 #endif // WITH_LOW_LEVEL_TESTS

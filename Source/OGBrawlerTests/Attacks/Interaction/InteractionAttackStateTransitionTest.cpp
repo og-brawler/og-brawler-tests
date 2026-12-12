@@ -14,6 +14,7 @@
 #include "OGBrawler/Attack/BrawlerInboundHit.h"
 #include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
 #include "OGBrawler/Attack/HitTargets.h"
+#include "OGBrawler/Attacks/Projectile/ProjectileHitDetectionSystem.h"
 #include "OGBrawler/Attacks/Projectile/ProjectileHitReport.h"
 #include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
@@ -144,11 +145,6 @@ struct FAttackRig
     FAttackRig(const FAttackRig&) = delete;
     FAttackRig& operator=(const FAttackRig&) = delete;
 
-    StorageView<SimulatableBrawler> view()
-    {
-        return storage.projectTo<SimulatableList<SimulatableBrawler>>();
-    }
-
     const dAttackMachineSimulation::State& machine() const
     {
         return character.getAllState().getState().get<dAttackMachineSimulation::State>();
@@ -265,9 +261,9 @@ struct FAttackRig
         detected.struckRootBodyId   = BodyId{ 2 };
         detected.targetRootPosition = slot.spawnPos + slot.spawnDir * 3.f;
         detected.objectPosition     = detected.targetRootPosition - slot.spawnDir * 0.4f;
-        const auto sorted = view().sortedById<SimulatableBrawler>();
-        brawlerProjectile::reportHits(character, brawlerAttack::HitTargets(sorted), staticData,
-            character.editAllState().editDerivedState().edit<brawlerAttack::ReportedHits>());
+        auto sorted = makeSystemView<brawlerProjectile::HitDetectionPreIntegrate>(storage).of<SimulatableBrawler>().sortedById();
+        brawlerProjectile::reportHits(sorted.front(), brawlerAttack::HitTargets(sorted), staticData,
+            sorted.front().deps.externalDerived.edit<brawlerAttack::ReportedHits>());
         routing.preIntegrate(step, makeSystemView<brawlerHitRouting::System::PreIntegrate>(storage), staticData);
     }
 

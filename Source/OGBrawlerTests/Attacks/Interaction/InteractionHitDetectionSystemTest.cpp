@@ -128,8 +128,11 @@ using namespace hitDetectionTests;
 
 // ---------------------------------------------------------------------------
 // The order the composition ships (BrawlerComposition::Systems): each detection system before routing.
-// og-sim asserts every declared FiresBefore and Requires when an executor is instantiated, so this
-// case is a build; a reversed list and a list without routing are refused at compile time.
+// [og-brawler-feature-separation P5] og-sim checks each system's declared reads and writes when an executor is
+// instantiated: each detection system writes ReportedHits, which routing's pre hook owns, so this case is a
+// build; a list with routing before a detection system (EXECUTION ORDER VIOLATION) and a list without routing
+// (UNOWNED EXTERNAL REF) are refused at compile time. Until P5 each detection system declared its order before
+// routing, and routing's presence, in aliases of its own.
 // ---------------------------------------------------------------------------
 TEST_CASE("HitDetection.TheShippedSystemsOrderBuilds",
           "[SimulatableBrawler][HitDetection]")

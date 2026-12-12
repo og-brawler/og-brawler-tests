@@ -31,8 +31,10 @@ then come out in attacker order, `104 101 103 102` instead of `103 102 104 101`)
 
 ## 2. `HitTargets`
 
-A three-character roster in the production storage (`SimulationObjectStorage`, projected to a `StorageView`), added in
-the order 2, 0, 1 with root bodies 20 + id.
+A three-character roster in the production storage (`SimulationObjectStorage`), added in
+the order 2, 0, 1 with root bodies 20 + id. Since og-brawler-feature-separation task P5 each case builds its list
+from a view `makeSystemView` makes for a declaration of the one constant `HitTargets` reads: the handles in
+ascending id (the storage projected to a `StorageView` until then).
 
 | case | what it checks |
 |---|---|
@@ -40,6 +42,6 @@ the order 2, 0, 1 with root bodies 20 + id.
 | `HitTargets.IsNullForABodyNoCharacterOwns` | a body no character owns, and body 0, find nothing; an empty list finds nothing |
 
 Two `static_assert`s at the top of the file check that a `HitTargets` cannot be built from a temporary list and that
-`findByRootBody` returns a `const SimulatableBrawler*`.
+`findByRootBody` returns a `const` pointer to a handle (a `const SimulatableBrawler*` until P5).
 
 All seven cases carry `[DAttack]`; the two `HitTargets` cases also carry `[SimulatableBrawler]`.

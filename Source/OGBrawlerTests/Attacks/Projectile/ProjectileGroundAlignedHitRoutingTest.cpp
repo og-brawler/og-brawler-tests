@@ -4,6 +4,7 @@
 #include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
 #include "OGBrawler/Attack/BrawlerInboundHit.h"
 #include "OGBrawler/Attack/HitTargets.h"
+#include "OGBrawler/Attacks/Projectile/ProjectileHitDetectionSystem.h"
 #include "OGBrawler/Attacks/Projectile/ProjectileHitReport.h"
 #include "OGBrawler/Attack/HitReaction.h"
 
@@ -57,8 +58,6 @@ namespace
             system.onCharacterRegistered(kTarget, makeSystemView<brawlerHitRouting::System::OnCharacterRegistered>(storage), staticData);
         }
 
-        StorageView<SimulatableBrawler> view() { return storage.projectTo<SimulatableList<SimulatableBrawler>>(); }
-
         SimulatableBrawler& brawler(unsigned int id) { return storage.get<SimulatableBrawler>(id); }
 
         void setPositions(const glm::vec3& attacker, const glm::vec3& target)
@@ -83,11 +82,11 @@ namespace
 
         void reportPosedHits()
         {
-            const auto sorted = view().sortedById<SimulatableBrawler>();
+            auto sorted = makeSystemView<brawlerProjectile::HitDetectionPreIntegrate>(storage).of<SimulatableBrawler>().sortedById();
             const brawlerAttack::HitTargets targets(sorted);
-            for (const auto& [id, attacker] : sorted)
-                brawlerProjectile::reportHits(*attacker, targets, staticData,
-                    attacker->editAllState().editDerivedState().edit<brawlerAttack::ReportedHits>());
+            for (auto& attacker : sorted)
+                brawlerProjectile::reportHits(attacker, targets, staticData,
+                    attacker.deps.externalDerived.edit<brawlerAttack::ReportedHits>());
         }
 
         const brawlerInboundHit::DerivedState& route()

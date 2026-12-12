@@ -12,7 +12,8 @@
 #include "OGSimulation/BodyId.h"
 #include "OGSimulation/SimulatableList.h"
 #include "OGSimulation/SimulationObjectStorage.h"
-#include "OGSimulation/StorageView.h"
+#include "OGSimulation/SimulationDependencies.h"
+#include "OGSimulation/SystemDependencies.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -27,9 +28,21 @@ namespace hitEventOrderTests
 using brawlerAttack::AttackerHitEvent;
 using brawlerAttack::HitEvent;
 
-static_assert(!std::is_constructible_v<brawlerAttack::HitTargets, brawlerAttack::HitTargets::SortedBrawlers&&>);
-static_assert(std::is_same_v<decltype(std::declval<const brawlerAttack::HitTargets&>().findByRootBody(BodyId{})),
-                             const SimulatableBrawler*>);
+struct TargetsDependencies
+{
+    using Owned           = OwnedDeps<>;
+    using External        = ExternalDeps<>;
+    using OwnedDerived    = OwnedDeps<>;
+    using ExternalDerived = ExternalDeps<>;
+    using Constants       = SimulatableConstants<simulatableBrawler::CharacterBindings>;
+    Owned owned; External external; OwnedDerived ownedDerived; ExternalDerived externalDerived;
+};
+using TargetsDeclaration = SystemDependencies<SimulatableDependencies<SimulatableBrawler, TargetsDependencies>>;
+using Handle = SystemHandle<SimulatableBrawler, TargetsDependencies>;
+
+static_assert(!std::is_constructible_v<brawlerAttack::HitTargets<Handle>, std::vector<Handle>&&>);
+static_assert(std::is_same_v<decltype(std::declval<const brawlerAttack::HitTargets<Handle>&>().findByRootBody(BodyId{})),
+                             const Handle*>);
 
 AttackerHitEvent event(unsigned int attackerId, SameTickPrecedence precedence, unsigned int attackId, std::uint32_t tag)
 {
@@ -60,9 +73,10 @@ struct Roster
         storage.get<SimulatableBrawler>(id).setCharacterBindings({ BodyId{ rootBody } });
     }
 
-    StorageView<SimulatableBrawler> view() { return storage.projectTo<SimulatableList<SimulatableBrawler>>(); }
-
-    const SimulatableBrawler* brawler(unsigned int id) { return &storage.get<SimulatableBrawler>(id); }
+    std::vector<Handle> handles()
+    {
+        return makeSystemView<TargetsDeclaration>(storage).of<SimulatableBrawler>().sortedById();
+    }
 };
 
 } // namespace hitEventOrderTests
@@ -154,11 +168,11 @@ TEST_CASE("HitTargets.FindsACharacterByItsRootBody", "[DAttack][SimulatableBrawl
     roster.add(2u, 22u);
     roster.add(0u, 20u);
     roster.add(1u, 21u);
-    const brawlerAttack::HitTargets::SortedBrawlers sorted = roster.view().sortedById<SimulatableBrawler>();
+    const brawlerAttack::HitTargets<Handle>::SortedBrawlers sorted = roster.handles();
     const brawlerAttack::HitTargets targets(sorted);
-    CHECK(targets.findByRootBody(BodyId{ 20u }) == roster.brawler(0u));
-    CHECK(targets.findByRootBody(BodyId{ 21u }) == roster.brawler(1u));
-    CHECK(targets.findByRootBody(BodyId{ 22u }) == roster.brawler(2u));
+    CHECK(targets.findByRootBody(BodyId{ 20u }) == &sorted[0]);
+    CHECK(targets.findByRootBody(BodyId{ 21u }) == &sorted[1]);
+    CHECK(targets.findByRootBody(BodyId{ 22u }) == &sorted[2]);
 }
 
 TEST_CASE("HitTargets.IsNullForABodyNoCharacterOwns", "[DAttack][SimulatableBrawler]")
@@ -167,12 +181,12 @@ TEST_CASE("HitTargets.IsNullForABodyNoCharacterOwns", "[DAttack][SimulatableBraw
     Roster roster;
     roster.add(0u, 20u);
     roster.add(1u, 21u);
-    const brawlerAttack::HitTargets::SortedBrawlers sorted = roster.view().sortedById<SimulatableBrawler>();
+    const brawlerAttack::HitTargets<Handle>::SortedBrawlers sorted = roster.handles();
     const brawlerAttack::HitTargets targets(sorted);
     CHECK(targets.findByRootBody(BodyId{ 99u }) == nullptr);
     CHECK(targets.findByRootBody(BodyId{ 0u }) == nullptr);
 
-    const brawlerAttack::HitTargets::SortedBrawlers none;
+    const brawlerAttack::HitTargets<Handle>::SortedBrawlers none;
     const brawlerAttack::HitTargets noTargets(none);
     CHECK(noTargets.findByRootBody(BodyId{ 20u }) == nullptr);
 }

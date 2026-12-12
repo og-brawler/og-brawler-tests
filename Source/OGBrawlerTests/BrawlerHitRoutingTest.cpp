@@ -91,12 +91,6 @@ struct FRoutingRig
         system.onCharacterRegistered(1u, makeSystemView<brawlerHitRouting::System::OnCharacterRegistered>(storage), staticData);
     }
 
-    // The production projection, not a hand-built view: `StorageView`'s constructor is private
-    // and `projectTo` is the only mint, which is exactly the property that makes this rig hand the
-    // system the same object the executor does.
-    StorageView<SimulatableBrawler> view()
-    { return storage.projectTo<SimulatableList<SimulatableBrawler>>(); }
-
     SimulatableBrawler& brawler(unsigned int id) { return storage.get<SimulatableBrawler>(id); }
 
     BodyId rootBodyId(unsigned int id) { return brawler(id).getCharacterBindings().capsuleBodyId; }
@@ -143,13 +137,15 @@ struct FRoutingRig
     // [og-brawler-feature-separation A12b] Routing applies only the hits the attacks REPORTED. In
     // production each attack's detection system reports them in its preIntegrate, after its
     // detection; this rig poses the detections by hand, so it reports them by hand before routing.
+    // [og-brawler-feature-separation P5] It reports through the handles of a view built by `makeSystemView`
+    // for the detection system's PreIntegrate, as the executor builds it.
     void reportPosedHits()
     {
-        const auto sorted = view().sortedById<SimulatableBrawler>();
+        auto sorted = makeSystemView<brawlerProjectile::HitDetectionPreIntegrate>(storage).of<SimulatableBrawler>().sortedById();
         const brawlerAttack::HitTargets targets(sorted);
-        for (const auto& [id, attacker] : sorted)
-            brawlerProjectile::reportHits(*attacker, targets, staticData,
-                attacker->editAllState().editDerivedState().edit<brawlerAttack::ReportedHits>());
+        for (auto& attacker : sorted)
+            brawlerProjectile::reportHits(attacker, targets, staticData,
+                attacker.deps.externalDerived.edit<brawlerAttack::ReportedHits>());
     }
 
     const brawlerInboundHit::DerivedState& inbound(unsigned int id)
@@ -217,6 +213,35 @@ TEST_CASE("HitRouting.AnUnregisteredCharacterReceivesNoHit", "[SimulatableBrawle
         makeSystemView<brawlerHitRouting::System::PreIntegrate>(rig.storage), rig.staticData);
     REQUIRE(reported.events.empty());
     REQUIRE_FALSE(rig.inbound(1u).wasHitThisTick);
+}
+
+// ---------------------------------------------------------------------------
+// [og-brawler-feature-separation P5] ROUTING SKIPS A SELF-TARGETED EVENT ON ITS OWN. Both attacks' report functions
+// skip a hit on the attacker before routing sees it, so a posed hit never reaches routing's own skip. Here the event
+// is written straight into the attacker's ReportedHits, as a report function that lost its skip would write it.
+// ---------------------------------------------------------------------------
+TEST_CASE("HitRouting.ASelfTargetedReportedEventIsNotApplied", "[SimulatableBrawler][HitRouting]")
+{
+    using namespace hitRoutingTests;
+
+    FRoutingRig rig;
+    const HitReactionSpec spec{ HitReactionKind::Knockback, 12.f, 0.5f };
+    brawlerAttack::ReportedHits& reported =
+        rig.brawler(0u).editAllState().editDerivedState().edit<brawlerAttack::ReportedHits>();
+
+    // CONTROL: the same event naming the other character's root body is applied to it.
+    reported.events.push_back(brawlerAttack::HitEvent{ rig.rootBodyId(1u), spec, glm::vec2(1.f, 0.f), glm::vec3(1.f, 0.f, -0.f), 0u });
+    rig.system.preIntegrate(SimulationTimeStep(13u, false, false, false, kDt),
+        makeSystemView<brawlerHitRouting::System::PreIntegrate>(rig.storage), rig.staticData);
+    REQUIRE(rig.inbound(1u).wasHitThisTick);
+    REQUIRE_FALSE(rig.inbound(0u).wasHitThisTick);
+
+    // THE CASE: the attacker's own root body.
+    reported.events.push_back(brawlerAttack::HitEvent{ rig.rootBodyId(0u), spec, glm::vec2(1.f, 0.f), glm::vec3(1.f, 0.f, -0.f), 0u });
+    rig.system.preIntegrate(SimulationTimeStep(14u, false, false, false, kDt),
+        makeSystemView<brawlerHitRouting::System::PreIntegrate>(rig.storage), rig.staticData);
+    REQUIRE(reported.events.empty());
+    REQUIRE_FALSE(rig.inbound(0u).wasHitThisTick);
 }
 
 
