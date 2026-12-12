@@ -400,7 +400,8 @@ struct Rig
         SimulationComposite<movement::InitialConditions,
                             movement::State,
                             machine::State> composite(ic, state, machineState);
-        SimulationComposite<movement::DerivedState> derivedComposite(std::move(derived));
+        SimulationComposite<movement::DerivedState, brawlerInboundHit::DerivedState> derivedComposite(std::move(derived),
+            inbound);
         auto deps = makeDependencies<movement::Dependencies>(composite, derivedComposite);
 
         const movement::PlayerInputView pi{ .flags = inputFlags, .moveDirectionWorld = stickWorld };
@@ -411,7 +412,7 @@ struct Rig
             allInput{ pi, utils };
 
         const bool rooted = brawlerGuard::rootsCharacter(simulatableBrawler::SyncedPlayerInput{ .flags = inputFlags });
-        movement::integrate(kDt, allInput, sd, deps, bindings, inbound, rooted);
+        movement::integrate(kDt, allInput, sd, deps, bindings, rooted);
         derived = std::move(derivedComposite.edit<movement::DerivedState>());
         inbound = brawlerInboundHit::DerivedState{};
 

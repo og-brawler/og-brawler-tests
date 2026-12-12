@@ -22,7 +22,8 @@ place by hand, so that a failure says which one broke:
 One character on a mock physics adapter (`brawlerTestMocks::MockPhysicsAdapter`) with a composite of exactly what
 `integrate3`'s `Dependencies` name: the radial's `InitialConditions` and `State`, the machine's `State` and the projectile's
 `InitialConditions`, plus the projectile's `State`, which `integrate3` does not read. Each step calls
-`dAttackMachineSimulation::integrate3` directly at 60 Hz (tick 100) on a default ground sample, with the machine's own log lines captured
+`dAttackMachineSimulation::integrate3` directly at 60 Hz (tick 100), with a derived composite of a default ground
+sample and the rig's `inbound` slice (both read through the machine's `ExternalDerived`, since P3 and P4b), and with the machine's own log lines captured
 through `::ogblog::setGlobal` (restored when the rig goes away).
 
 ## 3. The cases

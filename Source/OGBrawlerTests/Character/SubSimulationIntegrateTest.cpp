@@ -157,7 +157,7 @@ void directMachine(Lane& lane, const World& world)
     auto deps = makeDependencies<dAttackMachineSimulation::Dependencies>(lane.state, lane.derived);
     const dAttackMachineSimulation::PlayerInputView machineInput = dAttackMachineSimulation::PlayerInputView::from(world.input);
     dAttackMachineSimulation::integrate3(kDt, dAttackMachineSimulation::AllInput<JPhys>(machineInput, machineUtils), deps,
-        world.characterBindings, lane.derived.edit<brawlerInboundHit::DerivedState>());
+        world.characterBindings);
 }
 
 void directGuard(Lane& lane, const World& world)
@@ -225,7 +225,7 @@ void directMovement(Lane& lane, const World& world)
         brawlerMovementSimulation::AllInput<JPhys, JQuery>(movementInput, movementUtils),
         world.staticData.m_movementStaticData, deps,
         world.bodies.get<brawlerMovementSimulation::PhysicsDeclaration>().bindings,
-        lane.derived.get<brawlerInboundHit::DerivedState>(), world.rooted);
+        world.rooted);
 }
 
 // ---- comparison ----------------------------------------------------------------------------------

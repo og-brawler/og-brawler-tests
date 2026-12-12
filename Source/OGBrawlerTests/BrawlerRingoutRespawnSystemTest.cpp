@@ -6,6 +6,7 @@
 
 #include "catch_amalgamated.hpp"
 
+#include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
 #include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGBrawler/BrawlerRingoutRespawnSystem.h"
 #include "OGBrawler/BrawlerRingoutSimulation.h"
@@ -32,8 +33,11 @@ constexpr unsigned int kRigCharacters = 4u;
 
 struct FRespawnRig
 {
+    // [og-brawler-feature-separation P4b] Routing first: the machine and movement read its inbound-hit
+    // slice through their Dependencies, and og-simulation refuses an executor over brawlers without it.
     using Exec = SimulationSystemsExecutor<SimulatableList<SimulatableBrawler>,
                                            simulatableBrawler::StaticData,
+                                           brawlerHitRouting::System,
                                            ringout::RespawnSlotSystem>;
 
     simulatableBrawler::StaticData              staticData;

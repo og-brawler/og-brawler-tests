@@ -282,9 +282,9 @@ void stepMachine(Lane<MachineState>& lane, Phys& phys, const simulatableBrawler:
     {
         namespace machine = dAttackMachineSimulation;
         const machine::IntegrationUtils<Phys> utils(kDt, tick, staticData.m_attackSequences, phys, staticData.m_projectileStaticData);
-        SimulationComposite<brawlerGround::GroundSample> derived(events.ground);
+        SimulationComposite<brawlerGround::GroundSample, brawlerInboundHit::DerivedState> derived(events.ground, events.inbound);
         auto deps = makeDependencies<machine::Dependencies>(lane.state, derived);
-        machine::integrate3(kDt, machine::AllInput<Phys>(events.input, utils), deps, lane.characterBindings, events.inbound);
+        machine::integrate3(kDt, machine::AllInput<Phys>(events.input, utils), deps, lane.characterBindings);
     }
 }
 

@@ -15,13 +15,15 @@ adapter and a mock query adapter (`BrawlerSimulationMocks.h`), each wrapped in t
 `simulatableBrawler::StaticData`, one set of bindings (each body a distinct id; the guard has a shape, the capsule two
 query volumes), the input, the character bindings, the ground sample and `rooted`. Since P3 the sample is a slice of
 `DerivedState`: before the tick each lane writes the shared sample into its own `DerivedState`, where the machine and the
-guard read it.
+guard read it. Since P4b the machine and movement also read the inbound-hit slice of each lane's `DerivedState` through
+their dependencies.
 
 * **The context lane** builds a `brawlerCharacter::TickContext` over its objects and runs
   `integrateSubSimulation<X::SubSimulation>`.
 * **The direct lane** makes the old block's call: the same utils, `makeDependencies` from the lane's two composites,
   the view from `PlayerInputView::from(input)`, and the narrow `integrate` (the machine's `integrate3`) with the
-  block's arguments in the block's order.
+  block's arguments in the block's order, less the slices the narrow call reads from its dependencies (the ground
+  sample since P3, the inbound-hit slice since P4b).
 
 `requireSameTick` then checks three things:
 

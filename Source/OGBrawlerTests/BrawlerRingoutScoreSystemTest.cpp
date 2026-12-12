@@ -44,6 +44,7 @@
 
 #include "catch_amalgamated.hpp"
 
+#include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
 #include "OGBrawler/BrawlerRingoutScoreSystem.h"
 #include "OGBrawler/BrawlerRingoutSimulation.h"
 #include "OGBrawler/SimulatableBrawler.h"
@@ -192,10 +193,13 @@ struct FScoreRig
 // called `system.postIntegrate` would drive straight past it and pass against an unguarded
 // build. The type alias below is the same four template arguments `OGBrawlerSimulationManager.h`
 // instantiates, minus the sibling systems.
+// [og-brawler-feature-separation P4b] Except routing, listed first: the machine and movement read its
+// inbound-hit slice through their Dependencies, and og-simulation refuses an executor over brawlers without it.
 struct FExecRig
 {
     using Exec = SimulationSystemsExecutor<SimulatableList<SimulatableBrawler>,
                                            simulatableBrawler::StaticData,
+                                           brawlerHitRouting::System,
                                            ringout::ScoreSystem>;
 
     simulatableBrawler::StaticData              staticData;

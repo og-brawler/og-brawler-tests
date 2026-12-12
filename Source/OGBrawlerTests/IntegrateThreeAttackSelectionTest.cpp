@@ -144,6 +144,8 @@ TEST_CASE("DAttack.Integrate3.InboundHitTransitionsToHitFlinch", "[DAttack][HitF
     // cancellation behaviour). In production the manager routing pass (T3) owns the flag; here
     // the test plays that role by writing the DerivedState slice directly on the composite —
     // exactly the field SimulatableBrawler::integrate now forwards to integrate3 by-ref.
+    // [og-brawler-feature-separation P4b] No call forwards it any more: integrate3 reads the slice from its
+    // dependencies (ExternalDerived), and routing's pre hook owns it.
 
     simulatableBrawler::StaticData staticData;
     SimulatableBrawler character(staticData);
