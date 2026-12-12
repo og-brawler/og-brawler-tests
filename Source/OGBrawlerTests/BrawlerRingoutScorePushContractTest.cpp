@@ -47,8 +47,8 @@
 #include "OGBrawler/SimulatableBrawler.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 #include "OGSimulation/SimulationObjectStorage.h"
-#include "OGSimulation/StorageView.h"
 #include "OGSimulation/SimulationTimeContext.h"
+#include "OGSimulation/SystemDependencies.h"
 
 namespace ringoutScorePushTests
 {
@@ -65,6 +65,8 @@ constexpr unsigned int kRigCharacters = 3u;
 // `SimulationObjectStorage::projectTo<>` is its only mint, so `postIntegrate` here walks the
 // same container, in the same unordered-map order, that the shipped executor hands it. A rig
 // that fed it a vector would be answering a question about a walk that never runs.
+// [og-brawler-feature-separation P6a] The hooks now take a `SystemView`, built here with
+// `makeSystemView<Decl>(storage)`, the executor's own call for a declared hook, over that projection.
 struct FPushRig
 {
     simulatableBrawler::StaticData              staticData;
@@ -82,12 +84,10 @@ struct FPushRig
         if (seedRoster)
         {
             for (unsigned int id = 0u; id < kRigCharacters; ++id)
-                this->system.onCharacterRegistered(id, view(), this->staticData);
+                this->system.onCharacterRegistered(
+                    id, makeSystemView<ringout::ScoreSystem::OnCharacterRegistered>(this->storage), this->staticData);
         }
     }
-
-    StorageView<SimulatableBrawler> view()
-    { return this->storage.projectTo<SimulatableList<SimulatableBrawler>>(); }
 
     SimulatableBrawler& brawler(unsigned int id)
     { return this->storage.get<SimulatableBrawler>(id); }
@@ -107,7 +107,7 @@ struct FPushRig
     void step(unsigned int tick)
     {
         const SimulationTimeStep s(tick, /*isResimulating=*/false, StepKind::Normal);
-        auto v = view();
+        auto v = makeSystemView<ringout::ScorePostIntegrate>(this->storage);
         this->system.postIntegrate(s, v, this->staticData);
     }
 
