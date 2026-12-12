@@ -2,6 +2,7 @@
 #if WITH_LOW_LEVEL_TESTS
 
 #include <cstdint>
+#include <type_traits>
 #include <vector>
 
 #include "catch_amalgamated.hpp"
@@ -17,6 +18,7 @@
 #include "OGSimulation/SimulationSerialization.h"
 #include "OGSimulation/SimulationTimeContext.h"
 #include "OGSimulation/StorageView.h"
+#include "OGSimulation/SystemDependencies.h"
 #include "OGSimulation/SystemRoleAffinity.h"
 #include "OGSimulation/SystemsExecutor.h"
 
@@ -108,7 +110,14 @@ struct FRespawnRig
 
 TEST_CASE("RingoutRespawnSlot.SatisfiesTheSystemConceptAndIsAuthorityOnly", "[BrawlerRingout]")
 {
-    STATIC_REQUIRE(SimulationSystem<ringout::RespawnSlotSystem, simulatableBrawler::StaticData>);
+    STATIC_REQUIRE(DeclaredSimulationSystem<ringout::RespawnSlotSystem, simulatableBrawler::StaticData>);
+    STATIC_REQUIRE(std::is_same_v<ringout::RespawnSlotSystem::PreIntegrate,
+                                  SystemDependencies<SimulatableDependencies<SimulatableBrawler,
+                                                                             ringout::RespawnPreIntegrateDependencies>>>);
+    STATIC_REQUIRE(std::is_same_v<ringout::RespawnSlotSystem::PostIntegrate,
+                                  SystemDependencies<SimulatableDependencies<SimulatableBrawler,
+                                                                             ringout::RespawnPostIntegrateDependencies>>>);
+    STATIC_REQUIRE(std::is_same_v<ringout::RespawnSlotSystem::OnCharacterRegistered, SystemDependencies<>>);
     STATIC_REQUIRE(ringout::RespawnSlotSystem::kRoleAffinity == SystemRoleAffinity::AuthorityOnly);
     STATIC_REQUIRE_FALSE(Serializable<ringout::RespawnSlotSystem>);
 }
