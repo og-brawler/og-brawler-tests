@@ -17,7 +17,6 @@
 #include "OGSimulation/SimulationObjectStorage.h"
 #include "OGSimulation/SimulationSerialization.h"
 #include "OGSimulation/SimulationTimeContext.h"
-#include "OGSimulation/StorageView.h"
 #include "OGSimulation/SystemDependencies.h"
 #include "OGSimulation/SystemRoleAffinity.h"
 #include "OGSimulation/SystemsExecutor.h"
@@ -110,7 +109,7 @@ struct FRespawnRig
 
 TEST_CASE("RingoutRespawnSlot.SatisfiesTheSystemConceptAndIsAuthorityOnly", "[BrawlerRingout]")
 {
-    STATIC_REQUIRE(DeclaredSimulationSystem<ringout::RespawnSlotSystem, simulatableBrawler::StaticData>);
+    STATIC_REQUIRE(SimulationSystem<ringout::RespawnSlotSystem, simulatableBrawler::StaticData>);
     STATIC_REQUIRE(std::is_same_v<ringout::RespawnSlotSystem::PreIntegrate,
                                   SystemDependencies<SimulatableDependencies<SimulatableBrawler,
                                                                              ringout::RespawnPreIntegrateDependencies>>>);

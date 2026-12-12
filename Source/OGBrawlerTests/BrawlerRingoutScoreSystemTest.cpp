@@ -260,14 +260,14 @@ struct FExecRig
 };
 
 // ============================================================================================
-// THE CONCEPT. The executor's own requires-clause would reject a non-conforming system too —
+// THE CONCEPT. The executor's own class-body assertions would reject a non-conforming system too —
 // but it would reject it inside `OGBrawlerSimulationManager.h`, a UE module file this target cannot
 // compile, so the diagnostic would surface only in an Editor build. Asserted here (and at the
 // class in its own header) so it surfaces in the LLT target as well.
 // ============================================================================================
 TEST_CASE("RingoutScore.SatisfiesTheSimulationSystemConcept", "[BrawlerRingout]")
 {
-    STATIC_REQUIRE(DeclaredSimulationSystem<ringout::ScoreSystem, simulatableBrawler::StaticData>);
+    STATIC_REQUIRE(SimulationSystem<ringout::ScoreSystem, simulatableBrawler::StaticData>);
     STATIC_REQUIRE(std::is_same_v<ringout::ScoreSystem::PostIntegrate,
                                   SystemDependencies<SimulatableDependencies<SimulatableBrawler,
                                                                              ringout::ScorePostIntegrateDependencies>>>);
