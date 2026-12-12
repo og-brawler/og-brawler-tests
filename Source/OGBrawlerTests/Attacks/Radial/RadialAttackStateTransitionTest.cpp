@@ -120,7 +120,7 @@ struct FAttackRig
         , previousSink(::ogblog::g_sink)
     {
         character.setCharacterBindings({ BodyId{ 1 } });
-        routing.onCharacterRegistered(0u, view(), staticData);
+        routing.onCharacterRegistered(0u, makeSystemView<brawlerHitRouting::System::OnCharacterRegistered>(storage), staticData);
         ::ogblog::setGlobal([this](const char* line) { logLines.emplace_back(line); });
     }
 

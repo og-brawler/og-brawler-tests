@@ -47,8 +47,9 @@ The scene is A10a's rework-1 unregister scene, on `DetectionAndRouting` alone:
 1. Brawler 0 (root 20) owns the radial volume; brawler 1 (root 21) carries the guard bindings of the melee rig. Both
    are registered, and the executor fires a pre-integrate pass for tick 0.
 2. Tick 0: brawler 0 presses a swing and brawler 1 presses nothing; post-integrate, then pre-integrate for tick 1.
-3. Brawler 1 is unregistered from the executor, then removed from storage. The executor goes first because routing's
-   `onCharacterUnregistered` reads the leaving brawler from the view.
+3. Brawler 1 is unregistered from the executor, then removed from storage. The executor goes first, the order a session
+   keeps. Until og-brawler-feature-separation task P4a it had to: routing's `onCharacterUnregistered` read the leaving
+   brawler from the view. Since P4a it erases by id and reads no character.
 4. The query fake keeps reporting root 21. Tick 1: the swing is damaging, and the pre-integrate pass for tick 2 issues
    exactly one radial overlap; the case `REQUIRE`s that count, which shows the swing reached detection (the overlap is
    issued only past the radial's swing gate, `RadialHitDetection-guards.md` G-01, its three-target cap, G-09, and its

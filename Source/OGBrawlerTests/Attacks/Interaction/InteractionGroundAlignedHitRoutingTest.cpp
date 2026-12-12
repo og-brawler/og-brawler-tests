@@ -76,8 +76,8 @@ namespace
             storage.add<SimulatableBrawler>(kTarget, SimulatableBrawler(staticData));
             brawler(kAttacker).setCharacterBindings({ BodyId{ 10u } });
             brawler(kTarget).setCharacterBindings({ BodyId{ 11u } });
-            system.onCharacterRegistered(kAttacker, view(), staticData);
-            system.onCharacterRegistered(kTarget, view(), staticData);
+            system.onCharacterRegistered(kAttacker, makeSystemView<brawlerHitRouting::System::OnCharacterRegistered>(storage), staticData);
+            system.onCharacterRegistered(kTarget, makeSystemView<brawlerHitRouting::System::OnCharacterRegistered>(storage), staticData);
         }
 
         StorageView<SimulatableBrawler> view() { return storage.projectTo<SimulatableList<SimulatableBrawler>>(); }
@@ -136,7 +136,8 @@ namespace
         const brawlerInboundHit::DerivedState& route()
         {
             reportPosedHits();
-            system.preIntegrate(SimulationTimeStep(5u, false, false, false, 1.f / 60.f), view(), staticData);
+            system.preIntegrate(SimulationTimeStep(5u, false, false, false, 1.f / 60.f),
+                makeSystemView<brawlerHitRouting::System::PreIntegrate>(storage), staticData);
             return brawler(kTarget).getAllState().getDerivedState().get<brawlerInboundHit::DerivedState>();
         }
     };

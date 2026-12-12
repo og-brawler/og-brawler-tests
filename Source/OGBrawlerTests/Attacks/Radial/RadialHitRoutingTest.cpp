@@ -76,8 +76,8 @@ constexpr float kDt = 1.f / 60.f;
 // Two registered characters, the routing system, and the two handles a case needs to pose a hit:
 // the attacker's radial DerivedState (where `hitsThisTick[]` lives) and the target's inbound slice.
 //
-// ⚠ THE STORAGE IS THE PRODUCTION ONE. `brawlerHitRouting::System` takes a
-// `StorageView<SimulatableBrawler>` and sorts its own snapshot by ascending id (D4), so a rig that
+// ⚠ THE STORAGE IS THE PRODUCTION ONE. `brawlerHitRouting::System` takes a view of it, built by
+// `makeSystemView` as the executor builds it [og-brawler-feature-separation P4a], and walks it by ascending id (D4), so a rig that
 // handed it a hand-built vector would be testing a different walk order from the one that ships.
 struct FRoutingRig
 {
@@ -91,8 +91,8 @@ struct FRoutingRig
         storage.add<SimulatableBrawler>(1u, SimulatableBrawler(staticData));
         brawler(0u).setCharacterBindings({ BodyId{ 10u } });
         brawler(1u).setCharacterBindings({ BodyId{ 11u } });
-        system.onCharacterRegistered(0u, view(), staticData);
-        system.onCharacterRegistered(1u, view(), staticData);
+        system.onCharacterRegistered(0u, makeSystemView<brawlerHitRouting::System::OnCharacterRegistered>(storage), staticData);
+        system.onCharacterRegistered(1u, makeSystemView<brawlerHitRouting::System::OnCharacterRegistered>(storage), staticData);
     }
 
     // The production projection, not a hand-built view: `StorageView`'s constructor is private
@@ -169,14 +169,14 @@ struct FRoutingRig
     {
         reportPosedHits();
         system.preIntegrate(SimulationTimeStep(tick, false, false, false, kDt),
-                            view(), staticData);
+                            makeSystemView<brawlerHitRouting::System::PreIntegrate>(storage), staticData);
     }
 
     // The same pass for an explicit step (a Skip, a Stall, a resim step).
     void routeStep(const SimulationTimeStep& step)
     {
         reportPosedHits();
-        system.preIntegrate(step, view(), staticData);
+        system.preIntegrate(step, makeSystemView<brawlerHitRouting::System::PreIntegrate>(storage), staticData);
     }
 
     // [og-brawler-feature-separation A12b] Routing applies only the hits the attacks REPORTED. In
@@ -390,8 +390,8 @@ struct FEndToEndRig
         targetMovement.parentBodyId   = BodyId{ kTargetRoot };
         targetMovement.queryVolumeIds = { QueryVolumeId{ kMovementVolume } };
 
-        system.onCharacterRegistered(0u, view(), staticData);
-        system.onCharacterRegistered(1u, view(), staticData);
+        system.onCharacterRegistered(0u, makeSystemView<brawlerHitRouting::System::OnCharacterRegistered>(storage), staticData);
+        system.onCharacterRegistered(1u, makeSystemView<brawlerHitRouting::System::OnCharacterRegistered>(storage), staticData);
         // [og-netcode-v2-field-defects task 27] The detector resolves a hit's root body to the
         // struck character's SimCharacterId through its own registration map.
         detection.onCharacterRegistered(0u, view(), staticData);
@@ -459,7 +459,7 @@ struct FEndToEndRig
         {
             const SimulationTimeStep pre(reducingTick, false, false, false, kDt);
             detection.preIntegrate(pre, view(), staticData);
-            system.preIntegrate(pre, view(), staticData);
+            system.preIntegrate(pre, makeSystemView<brawlerHitRouting::System::PreIntegrate>(storage), staticData);
         };
         reduce(0u);   // tick 0's own pre-integrate phase
 
@@ -499,7 +499,6 @@ struct FEndToEndRig
             brawler(0u).integrate(step, attackerInput, phys, query, staticData);
             brawler(1u).integrate(step, targetInput, phys, query, staticData);
             detection.postIntegrate(step, view(), staticData);
-            system.postIntegrate(step, view(), staticData);
 
             // THE ENGINE STEP. Nothing inside integrate advances a body; the generic
             // captureBodyStatesAll pass does, and an engine-free rig has to stand in for it.

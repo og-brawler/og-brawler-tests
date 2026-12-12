@@ -72,8 +72,8 @@ constexpr float kDt = 1.f / 60.f;
 // Two registered characters, the routing system, and the two handles a case needs to pose a hit:
 // the attacker's projectile slots with their per-tick outcomes (`detectedThisTick[]`) and the target's inbound slice.
 //
-// ⚠ THE STORAGE IS THE PRODUCTION ONE. `brawlerHitRouting::System` takes a
-// `StorageView<SimulatableBrawler>` and sorts its own snapshot by ascending id (D4), so a rig that
+// ⚠ THE STORAGE IS THE PRODUCTION ONE. `brawlerHitRouting::System` takes a view of it, built by
+// `makeSystemView` as the executor builds it [og-brawler-feature-separation P4a], and walks it by ascending id (D4), so a rig that
 // handed it a hand-built vector would be testing a different walk order from the one that ships.
 struct FRoutingRig
 {
@@ -87,8 +87,8 @@ struct FRoutingRig
         storage.add<SimulatableBrawler>(1u, SimulatableBrawler(staticData));
         brawler(0u).setCharacterBindings({ BodyId{ 10u } });
         brawler(1u).setCharacterBindings({ BodyId{ 11u } });
-        system.onCharacterRegistered(0u, view(), staticData);
-        system.onCharacterRegistered(1u, view(), staticData);
+        system.onCharacterRegistered(0u, makeSystemView<brawlerHitRouting::System::OnCharacterRegistered>(storage), staticData);
+        system.onCharacterRegistered(1u, makeSystemView<brawlerHitRouting::System::OnCharacterRegistered>(storage), staticData);
     }
 
     // The production projection, not a hand-built view: `StorageView`'s constructor is private
@@ -130,14 +130,14 @@ struct FRoutingRig
     {
         reportPosedHits();
         system.preIntegrate(SimulationTimeStep(tick, false, false, false, kDt),
-                            view(), staticData);
+                            makeSystemView<brawlerHitRouting::System::PreIntegrate>(storage), staticData);
     }
 
     // The same pass for an explicit step (a Skip, a Stall, a resim step).
     void routeStep(const SimulationTimeStep& step)
     {
         reportPosedHits();
-        system.preIntegrate(step, view(), staticData);
+        system.preIntegrate(step, makeSystemView<brawlerHitRouting::System::PreIntegrate>(storage), staticData);
     }
 
     // [og-brawler-feature-separation A12b] Routing applies only the hits the attacks REPORTED. In
@@ -182,6 +182,41 @@ TEST_CASE("HitRouting.KnockbackDwellIsTheLockoutWhenItOutlastsTheTravel", "[Simu
     REQUIRE(slice.reactionKind == HitReactionKind::Knockback);
     REQUIRE(slice.knockbackSpeed == Catch::Approx(12.f).margin(1e-6f));
     REQUIRE(slice.flinchDuration == 0.5f);
+}
+
+// ---------------------------------------------------------------------------
+// [og-brawler-feature-separation P4a] AN UNREGISTERED CHARACTER RECEIVES NO HIT. Routing forgets a
+// character in `onCharacterUnregistered`, by its id since P4a (by its pointer before). Here the
+// character stays in the storage and the shot's report still names its root body (a report resolves
+// its target from the live bindings, not from routing's map), so only routing's map keeps the hit off it.
+// ---------------------------------------------------------------------------
+TEST_CASE("HitRouting.AnUnregisteredCharacterReceivesNoHit", "[SimulatableBrawler][HitRouting]")
+{
+    using namespace hitRoutingTests;
+
+    FRoutingRig rig;
+    rig.setPosition(0u, glm::vec3(0.f));
+    rig.setPosition(1u, glm::vec3(0.f, 0.f, -3.f));
+
+    // CONTROL: registered, the shot reaches it.
+    rig.raiseProjectileHit(0u, 1u, glm::vec3(1.f, 0.f, -0.f));
+    rig.route(13u);
+    REQUIRE(rig.inbound(1u).wasHitThisTick);
+
+    // THE CASE: unregistered through the hook and left in the storage; the same shot is reported on its root body.
+    rig.system.onCharacterUnregistered(1u,
+        makeSystemView<brawlerHitRouting::System::OnCharacterUnregistered>(rig.storage), rig.staticData);
+    rig.raiseProjectileHit(0u, 1u, glm::vec3(1.f, 0.f, -0.f));
+    rig.reportPosedHits();
+    const brawlerAttack::ReportedHits& reported =
+        rig.brawler(0u).getAllState().getDerivedState().get<brawlerAttack::ReportedHits>();
+    REQUIRE(reported.events.size() == 1u);
+    REQUIRE(reported.events[0].targetRootBodyId.value == rig.rootBodyId(1u).value);
+
+    rig.system.preIntegrate(SimulationTimeStep(14u, false, false, false, kDt),
+        makeSystemView<brawlerHitRouting::System::PreIntegrate>(rig.storage), rig.staticData);
+    REQUIRE(reported.events.empty());
+    REQUIRE_FALSE(rig.inbound(1u).wasHitThisTick);
 }
 
 

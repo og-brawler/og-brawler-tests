@@ -129,7 +129,7 @@ struct FAttackRig
         , previousSink(::ogblog::g_sink)
     {
         character.setCharacterBindings({ BodyId{ 1 } });
-        routing.onCharacterRegistered(0u, view(), staticData);
+        routing.onCharacterRegistered(0u, makeSystemView<brawlerHitRouting::System::OnCharacterRegistered>(storage), staticData);
         ::ogblog::setGlobal([this](const char* line) { logLines.emplace_back(line); });
     }
 
@@ -260,7 +260,7 @@ struct FAttackRig
         const auto sorted = view().sortedById<SimulatableBrawler>();
         brawlerProjectile::reportHits(character, brawlerAttack::HitTargets(sorted), staticData,
             character.editAllState().editDerivedState().edit<brawlerAttack::ReportedHits>());
-        routing.preIntegrate(step, view(), staticData);
+        routing.preIntegrate(step, makeSystemView<brawlerHitRouting::System::PreIntegrate>(storage), staticData);
     }
 
     const brawlerProjectileSimulation::ProjectileSlot& blockedSlot() const
