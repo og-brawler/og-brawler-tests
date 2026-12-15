@@ -812,7 +812,7 @@ TEST_CASE("BrawlerMovement.FrozenByHoldGuard", "[BrawlerMovement]")
     REQUIRE_FALSE(free.frozenBit());
     REQUIRE(simFrame::forwardRight(free.state.velocity).x == Catch::Approx(free.sd.maxWalkSpeed).margin(1e-6f));
 
-    // ⭐ CONTROL 2 -- AN UNASSIGNED BIT IS INERT. Bits 1-7 are UNASSIGNED; this pins that
+    // ⭐ CONTROL 2 -- ANOTHER BIT IS INERT. Bit 1 is Pulse's (X1), bits 2-7 UNASSIGNED; this pins that
     // `frozen` reads bit 0 and not "any bit set", so the first flag to land in them cannot
     // silently freeze locomotion.
     ScriptedRig reserved;

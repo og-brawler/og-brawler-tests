@@ -7,9 +7,9 @@ capsule's body transform, so where they attach depends on whether movement has a
 
 ## 1. The edges
 
-`SimulatableBrawler::integrate` runs its seven sub-simulations in a fixed order: since task A23, one call to og-simulation's
+`SimulatableBrawler::integrate` runs its eight sub-simulations in a fixed order: since task A23, one call to og-simulation's
 `integrateSubSimulations` over the list `simulatableBrawler::SubSimulations` (`SimulatableBrawlerTypes.h:425-433`):
-ground sample (since task P3; it writes no body), machine, guard, projectile, radial, ring-out, movement. The guard reads the capsule's transform (`DAttackGuardSimulation.h:261`) and writes its own body
+ground sample (since task P3; it writes no body), machine, guard, projectile, radial, ring-out, movement, Pulse (since X1; it writes no body). The guard reads the capsule's transform (`DAttackGuardSimulation.h:261`) and writes its own body
 (`:332`); the radial does the same for the weapon (`DAttackRadialSimulation.h:446`, `:450`). Movement writes the capsule:
 on a teleport tick it writes the teleport pose (`BrawlerMovementSimulation.h:780`), and on every tick where it drives the
 body it writes the integrated pose (`:924`).

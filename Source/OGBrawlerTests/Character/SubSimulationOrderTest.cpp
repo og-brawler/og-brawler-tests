@@ -119,7 +119,8 @@ TEST_CASE("Character.SubSimulationOrder.TheListIsTodaysRunOrder", "[SimulatableB
     using namespace subSimulationOrder;
 
     CHECK(std::is_same_v<simulatableBrawler::SubSimulations,
-                         SubSimulationList<brawlerGround::SubSimulation, Machine, Guard, Projectile, Radial, Ringout, Movement>>);
+                         SubSimulationList<brawlerGround::SubSimulation, Machine, Guard, Projectile, Radial, Ringout, Movement,
+                             brawlerPulse::SubSimulation>>);
 }
 
 TEST_CASE("Character.SubSimulationOrder.ExecutionOrderIsTheListsDependencies", "[SimulatableBrawler][SubSimulationOrder]")
@@ -131,7 +132,8 @@ TEST_CASE("Character.SubSimulationOrder.ExecutionOrderIsTheListsDependencies", "
     CHECK(std::is_same_v<simulatableBrawler::ExecutionOrder,
                          std::tuple<brawlerGround::SubSimulation::Dependencies, Machine::Dependencies,
                                     Guard::Dependencies, Projectile::Dependencies, Radial::Dependencies,
-                                    Ringout::Dependencies, Movement::Dependencies>>);
+                                    Ringout::Dependencies, Movement::Dependencies,
+                                    brawlerPulse::SubSimulation::Dependencies>>);
     constexpr auto violation =
         findFirstListViolation<simulatableBrawler::SubSimulations, simulatableBrawler::DerivedState>();
     CHECK(violation.kind == compositeDetail::ViolationKind::None);

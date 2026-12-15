@@ -31,8 +31,8 @@
 // constant at bit 0 and task 14's recipe originally read `{ getHoldGuard() }`, which compiles
 // and is correct ONLY because holdGuard happens to sit at bit 0 today. A test that pinned the
 // numeral would keep passing while the writer and the reader disagreed about which bit they
-// meant. Naming the constant makes these cases FOLLOW the bit if it ever moves. Bits 1-7 are
-// UNASSIGNED: no constant names them and no reader tests them.
+// meant. Naming the constant makes these cases FOLLOW the bit if it ever moves. Bit 1 is Pulse's
+// (brawlerPulse::kInputFlagPulse, og-brawler-feature-separation X1); bits 2-7 are UNASSIGNED: no constant names them.
 // ---------------------------------------------------------------------------
 
 namespace

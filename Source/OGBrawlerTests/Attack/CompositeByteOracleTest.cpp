@@ -197,17 +197,17 @@ void requireMatchesThePin(const char* scenario, const OracleRun& run, std::span<
     }
 }
 
-inline constexpr std::size_t kFlatBytesPerTick = 650u;
-inline constexpr Checkpoint kFlatPin[] = { { 100u, 0x1AC6C7C4E7D4208Dull }, { 200u, 0xE6A02BB64984DE9Aull },
-    { 300u, 0x8F8AC9A27768626Bull }, { 400u, 0x334E3913DADB13C5ull }, { 500u, 0x4A68AF857CF2A456ull },
-    { 600u, 0x5D732EBFBE23CC9Aull } };
-inline constexpr std::size_t kSlopeBytesPerTick = 2275u;
-inline constexpr Checkpoint kSlopePin[] = { { 100u, 0x755534ED8B6B68CDull }, { 200u, 0xB4BBD77CCFC88062ull },
-    { 300u, 0x900C316EAA2EBDE3ull }, { 400u, 0xE3F3B57F7BF43EDFull }, { 500u, 0xFFEC948742C6EC79ull },
-    { 600u, 0xBE51BB3ADC790743ull }, { 700u, 0xCB876B2367C4CCDEull }, { 800u, 0x9EC276C3A1F439C1ull },
-    { 900u, 0xFF6A0508A2400610ull }, { 1000u, 0x98BE2191B2501144ull }, { 1100u, 0x9883A9E7724DF8B2ull },
-    { 1200u, 0x5A3B902D68CC3C9Eull }, { 1300u, 0x983094156F0EA864ull }, { 1400u, 0xE505913412B5642Eull },
-    { 1480u, 0xBBF93395CA7144ABull } };
+inline constexpr std::size_t kFlatBytesPerTick = 692u;
+inline constexpr Checkpoint kFlatPin[] = { { 100u, 0x969C219ECFBB7675ull }, { 200u, 0xBF64F9FF5D0268C4ull },
+    { 300u, 0x541701D61488AF9Dull }, { 400u, 0x813DA9BC0060BDF7ull }, { 500u, 0x9EC1089F68F7F6CAull },
+    { 600u, 0x07DE68D47B7CB15Eull } };
+inline constexpr std::size_t kSlopeBytesPerTick = 2422u;
+inline constexpr Checkpoint kSlopePin[] = { { 100u, 0x5950CD679B430C06ull }, { 200u, 0xFBD89C28A6274EE5ull },
+    { 300u, 0xBE9F77F11A04A260ull }, { 400u, 0x83EAD574E337639Aull }, { 500u, 0x8EDA806DD3984AFCull },
+    { 600u, 0xF0B3EEE254C14900ull }, { 700u, 0x299280E1AC5F4441ull }, { 800u, 0x8D12BAE050EE8278ull },
+    { 900u, 0xEB1B5EA8E463265Dull }, { 1000u, 0x1619C2217BE978D3ull }, { 1100u, 0xA9E059BE568A1BAFull },
+    { 1200u, 0x70F9C77ADBE21ACFull }, { 1300u, 0x13EDC771938E0B93ull }, { 1400u, 0x09D4C3E9740E91D3ull },
+    { 1480u, 0x4CF41CEFBC7A1CE0ull } };
 #endif
 
 namespace replay
