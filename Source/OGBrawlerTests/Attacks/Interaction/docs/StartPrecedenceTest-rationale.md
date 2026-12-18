@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
+<!-- lint-external-ref: MachineDifferentialTest-rationale.md -- a RETIRED doc -- retired by og-brawler-feature-separation G2d: the machine differential's doc, deleted with its test; §1 records what it covered until then. It must NOT resolve -->
 # StartPrecedenceTest — rationale
 
 Source: `StartPrecedenceTest.cpp`. This file has no guards document: nothing in it needs a `⛔` tag. It pins two
@@ -8,14 +9,15 @@ before it (A13's tree) and after it.
 
 ## 1. Why these two
 
-The machine differential (`MachineDifferentialTest-rationale.md`) compares the whole machine against a frozen copy of it,
-so it sees every change in behaviour that its random drivers reach. These two cases name the two interactions A14 had to
-place by hand, so that a failure says which one broke:
+Until og-brawler-feature-separation task G2d the machine differential (`MachineDifferentialTest-rationale.md`) compared
+the whole machine against a frozen copy of it, so it saw every change in behaviour that its random drivers reached, and
+these two cases named the two interactions A14 had to place by hand, so that a failure said which one broke. Since G2d
+they are those two interactions' only pins:
 * **The start precedence** (`DAttackMachineSimulation-guards.md` G-11). In `Idle` the projectile is asked before the radial.
 * **The guard-block fall-through.** The `Attacking` case's guard-block recoil has no `break`: the rest of the case runs on the
-  same tick, so the exit to `Idle` can run after it. The closed-loop differential injects guard blocks only while the radial is
-  in a damaging segment, where the radial is busy and the exit cannot run, so it does not reach this; the open loop does, by
-  chance.
+  same tick, so the exit to `Idle` can run after it. The closed-loop differential injected guard blocks only while the
+  radial was in a damaging segment, where the radial is busy and the exit cannot run, so it did not reach this; the open
+  loop did, by chance.
 
 ## 2. The rig
 

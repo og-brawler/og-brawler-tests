@@ -21,8 +21,8 @@ namespace of its own (`coreGoldenCoreData`), as the slope golden does, so no two
 The scene also stores the radial's trace: the radial's fields move in this scene although it has no attack (the weapon
 body follows the capsule every tick). Its test is `Attacks/Radial/RadialCoreSceneGoldenTraceTest.cpp`
 (`RadialCoreSceneGoldenTraceTest-rationale.md`). The projectile's fields hold one value through the scene, so it stores
-no projectile trace; the union check proves the values constant from the stored data
-(`GoldenUnionCheckTest-rationale.md` §2).
+no projectile trace; task A25b's union check proved the values constant from the stored data, until
+og-brawler-feature-separation task G2d deleted it.
 
 The event check runs the scene a second time rather than reading a recording, so it fails on today's code, not on
 a recorded file.
@@ -30,6 +30,7 @@ a recorded file.
 ## 2. The recording
 
 og-brawler-feature-separation task A25b (2026-12-10) recorded the core's trace: 329 samples, 38 fields. Task A0c's
-unsplit trace of the scene (440 ticks, 329 samples, 120 fields) stays here as `BrawlerJoltCoreGolden.inl` until task
-G2; the union check compares the stored traces with it (`GoldenUnionCheckTest-rationale.md`). The recorder requires a
-repeated run to match the first bit for bit before it writes.
+unsplit trace of the scene (440 ticks, 329 samples, 120 fields) stayed here as `BrawlerJoltCoreGolden.inl` for
+A25b's union check, which compared the stored traces with it; og-brawler-feature-separation task G2d deleted both, and
+re-ran the record case: only the golden's generator line changed, to `BrawlerJoltCoreGoldenTrace.RecordCore`. The
+recorder requires a repeated run to match the first bit for bit before it writes.

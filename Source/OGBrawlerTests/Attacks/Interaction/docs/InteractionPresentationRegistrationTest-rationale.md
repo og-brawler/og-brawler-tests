@@ -11,6 +11,8 @@ conditions over scenes that fire both attacks, so it is an interaction case.
 * **The pose's active sequence.** Over the interaction, radial and projectile golden scenes (Jolt, every tick, every
   character), `poseFrameOf` reports the machine's active sequence, and the test compares it with the expression it used
   before A18, the radial initial conditions' `activeAttackSequence`, read from the same state. The two are equal by the
-  pairing invariant that `MachineDifferentialTest.cpp` asserts on every tick of its closed loop. The sweep also requires
-  that the scenes reach real swings and the Hadouken, and that the machine's queued id differs from the active one on
-  some tick, so a pose reading the queued id would fail. Seen failing: `poseFrameOf` reading `m_queuedAttackSequence`.
+  pairing invariant (`DAttackMachineSimulation-rationale.md` §18). This sweep is the invariant's pin since
+  og-brawler-feature-separation task G2d deleted the machine differential, which asserted it on every tick of its closed
+  loop. The sweep also requires that the scenes reach real swings and the Hadouken, and that the machine's queued id
+  differs from the active one on some tick, so a pose reading the queued id would fail. Seen failing: `poseFrameOf`
+  reading `m_queuedAttackSequence`.

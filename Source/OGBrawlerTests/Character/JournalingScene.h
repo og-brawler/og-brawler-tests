@@ -4,21 +4,13 @@
 
 #include "JournalingAdapter.h"
 
-#include "../GoldenTrace/GoldenTraceCoreScenario.h"
-#include "../Attacks/Interaction/GoldenTraceInteractionScenario.h"
 #include "../Attacks/Interaction/InteractionGoldenTraceScenario.h"
-#include "../Attacks/Interaction/InteractionGoldenTraceSlopeScenario.h"
-#include "../Attacks/Projectile/GoldenTraceProjectileScenario.h"
-#include "../Attacks/Radial/GoldenTraceRadialScenario.h"
 #include "../GoldenTrace/GoldenTraceScenario.h"
 #include "../GoldenTrace/GoldenTraceScene.h"
-#include "../GoldenTrace/GoldenTraceSlopeScenario.h"
 
-#include "OGSimulation/CorrectionStateBufferCodec.h"
 #include "OGSimulation/SimulationComposite.h"
 
 #include <cstdint>
-#include <cstring>
 #include <optional>
 #include <span>
 #include <type_traits>
@@ -67,12 +59,6 @@ struct FlatScenario
 };
 
 static_assert(goldenTraceScene::Scenario<FlatScenario>, "the journal's flat scenario is a goldenTraceScene scenario");
-
-using SlopeScenario = goldenTraceSlopeScenario::Scenario;
-using CoreScenario = goldenTraceCoreScenario::Scenario;
-using RadialScenario = goldenTraceRadialScenario::Scenario;
-using ProjectileScenario = goldenTraceProjectileScenario::Scenario;
-using InteractionScenario = goldenTraceInteractionScenario::Scenario;
 
 template <goldenTraceScene::Scenario ScenarioT>
 struct Scene
@@ -191,40 +177,5 @@ struct Scene
     BodySlotOccupancy occupancy;
     brawlerRingout::SpawnSlotAllocator spawnSlots;
 };
-
-struct ByteSink
-{
-    std::vector<std::uint8_t> bytes;
-
-    template <typename T>
-    void writeToBuffer(std::uint32_t offset, const T& value)
-    {
-        if (bytes.size() < offset + sizeof(T))
-            bytes.resize(offset + sizeof(T), 0xCDu);
-        std::memcpy(bytes.data() + offset, &value, sizeof(T));
-    }
-
-    template <typename T>
-    T readFromBuffer(std::uint32_t offset) const
-    {
-        T value;
-        std::memcpy(&value, bytes.data() + offset, sizeof(T));
-        return value;
-    }
-};
-
-template <typename SceneT, typename ScenarioT>
-std::vector<std::uint8_t> stateBytesOf(const SceneT& scene)
-{
-    std::vector<std::uint8_t> all;
-    for (const goldenTraceScene::Character& character : ScenarioT::characters())
-    {
-        ByteSink sink;
-        const std::uint32_t written = writeCompositeToSyncedBuffer(
-            scene.storage.template get<SimulatableBrawler>(character.id).getAllState().getState(), sink, 0u);
-        all.insert(all.end(), sink.bytes.begin(), sink.bytes.begin() + written);
-    }
-    return all;
-}
 
 } // namespace callJournal

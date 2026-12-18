@@ -29,7 +29,8 @@ counters to be 0, so it lives in `Attacks/Interaction/` (`InteractionJoltProject
 ## 2. The recording
 
 og-brawler-feature-separation task A25b (2026-12-10) recorded the two traces, 309 samples each: the core's 38 fields,
-the projectile's 50. Task A0c's unsplit trace of the scene (340 ticks, 309 samples, 120 fields) stays in `GoldenTrace/`
-as `BrawlerJoltProjectileGolden.inl` until task G2; the union check compares the stored traces with it
-(`GoldenUnionCheckTest-rationale.md`). The recorder requires a repeated run to match the first bit for bit before it
+the projectile's 50. Task A0c's unsplit trace of the scene (340 ticks, 309 samples, 120 fields) stayed in `GoldenTrace/`
+as `BrawlerJoltProjectileGolden.inl` for A25b's union check, which compared the stored traces with it;
+og-brawler-feature-separation task G2d deleted both, and re-ran the two record cases: only each golden's generator line
+changed, to its record case's name. The recorder requires a repeated run to match the first bit for bit before it
 writes.

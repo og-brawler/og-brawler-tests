@@ -35,5 +35,7 @@ this folder, included inside `projectileSceneGoldenRadialData`. Each record case
 
 ## 3. The recording
 
-Task A25b recorded it: 309 samples, 32 fields (16 per character), 8 envelope runs. The union check compares it, with the
-scene's core and projectile traces, against the scene's unsplit trace (`GoldenUnionCheckTest-rationale.md`).
+Task A25b recorded it: 309 samples, 32 fields (16 per character), 8 envelope runs. A25b's union check compared it, with
+the scene's core and projectile traces, against the scene's unsplit trace, until og-brawler-feature-separation task G2d
+deleted both. G2d re-ran the record case: only the golden's generator line changed, to
+`BrawlerJoltProjectileSceneRadialGoldenTrace.RecordRadial`.

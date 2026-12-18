@@ -300,11 +300,15 @@ struct Scene
     }
 
     template <typename OwnerT>
-    const typename OwnerT::Log& logOf(unsigned int id) const
+    decltype(auto) logOf(unsigned int id) const
     {
         static_assert((std::same_as<OwnerT, Owners> || ...),
             "goldenTraceScene::Scene::logOf: the owner is not one of the scene's; name it in goldenTraceScene::Scene<ScenarioT, Owners...>");
-        return static_cast<const OwnerLogs<OwnerT>&>(ownerLogs).byId.at(id);
+        static_assert(DeclaresOwnerLog<OwnerT>,
+            "goldenTraceScene::Scene::logOf: the owner declares no Log, so the scene keeps no per-character log for it; read a log only "
+            "from an owner that declares struct Log and its note (was refused by overload resolution alone, C2672 with no message)");
+        if constexpr ((std::same_as<OwnerT, Owners> || ...) && DeclaresOwnerLog<OwnerT>)
+            return static_cast<const OwnerLogs<OwnerT>&>(ownerLogs).byId.at(id);
     }
 
     uint32_t characterIdOfRoot(BodyId rootBodyId) const
@@ -513,6 +517,8 @@ goldenTrace::Trace recordGoldenAndEnvelope(const std::string& goldenFileName, co
     const std::optional<std::string> outDirectory = environmentValue("OG_GOLDEN_OUT");
     REQUIRE(outDirectory.has_value());
     const std::string source = environmentValue("OG_GOLDEN_SOURCE").value_or("unknown");
+    const std::string generator = Catch::getResultCapture().getCurrentTestName();
+    REQUIRE_FALSE(generator.empty());
 
     const goldenTrace::Trace base = runScenario<ScenarioT, Owners...>();
     const goldenTrace::Trace repeat = runScenario<ScenarioT, Owners...>();
@@ -531,7 +537,7 @@ goldenTrace::Trace recordGoldenAndEnvelope(const std::string& goldenFileName, co
     const std::vector<goldenTrace::EnvelopeRow> envelope = goldenTrace::envelopeOf(base, nudgedRuns);
 
     const std::string golden = goldenTrace::writeGoldenInl(base, ScenarioT::kDtSeconds, ScenarioT::kScenarioTicks, source,
-        ScenarioT::kGenerator, docsPointerLine);
+        generator.c_str(), docsPointerLine);
     const std::string envelopeText = goldenTrace::writeEnvelopeInl(base.ticks, envelope, nudges, source, docsPointerLine);
     const std::string directory = *outDirectory + "/";
     REQUIRE(writeBytes(directory + goldenFileName, golden));

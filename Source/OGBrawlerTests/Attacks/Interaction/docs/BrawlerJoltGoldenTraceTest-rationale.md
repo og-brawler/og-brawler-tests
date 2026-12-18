@@ -27,7 +27,9 @@ slope golden (`BrawlerJoltSlopeGoldenTraceTest-rationale.md`) runs through the s
 
 Task A25b (2026-12-10) split the stored trace by owner (`GoldenTraceScene-rationale.md` §7) and moved the test to
 `Attacks/Interaction/`: the scene's script uses both attacks. The scene stores all three owners' traces. The unsplit
-trace of task A0c and before stays in `GoldenTrace/` as `BrawlerJoltGolden.inl` until task G2, for the union check.
+trace of task A0c and before stayed in `GoldenTrace/` as `BrawlerJoltGolden.inl` for A25b's union check, until
+og-brawler-feature-separation task G2d deleted both and re-ran the three record cases (only each golden's generator line
+changed, to its record case's name).
 Its field names index the bodies (`A.body5.CharacterCapsule.position`); the per-owner traces name them by declaration
 (`A.body.CharacterCapsule.position`), and so does the coverage count. The measurements below quote the field names of
 the recording they were made on. Each record case passes the writer the docs pointer line `// ../../GoldenTrace/docs/GoldenTraceFormat-rationale.md`, the path to the format's docs from this folder, so every stored file here carries a pointer that resolves (`GoldenTraceFormat-rationale.md` §3).

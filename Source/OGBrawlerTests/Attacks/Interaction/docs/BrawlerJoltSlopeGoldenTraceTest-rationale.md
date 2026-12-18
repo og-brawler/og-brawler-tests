@@ -9,21 +9,23 @@
 # BrawlerJoltSlopeGoldenTraceTest — rationale
 
 Source: `BrawlerJoltSlopeGoldenTraceTest.cpp`. This file has no guards document: nothing in it needs a `⛔` tag. The
-scenario is in `GoldenTraceSlopeScenario-rationale.md`, its script in `InteractionGoldenTraceSlopeScenario-rationale.md`,
-the harness in `GoldenTraceScene-rationale.md`, the format in
+scenario is in `GoldenTraceSlopeScenario-rationale.md`, its script in
+`InteractionGoldenTraceSlopeScenario-rationale.md`, the harness in `GoldenTraceScene-rationale.md`, the format in
 `GoldenTraceFormat-rationale.md`. The test runs the slope scenario through `goldenTraceScene::Scene` and compares it
 with one stored trace per owner, `BrawlerJoltSlopeGoldenCore.inl`, `BrawlerJoltSlopeGoldenRadial.inl` and
 `BrawlerJoltSlopeGoldenProjectile.inl` and their envelopes, recorded by og-brawler-feature-separation task A25b
 (2026-12-10) when it split the stored trace by owner and moved the test to `Attacks/Interaction/`
-(`GoldenTraceScene-rationale.md` §7). The unsplit trace, `BrawlerJoltSlopeGolden.inl` and its envelope, stays in
-`GoldenTrace/` until task G2 for the union check; the history below is that recording's. It was recorded at og-ground-aligned-attacks
-task 3 as the baseline with the attacks built horizontally, re-recorded at task 3b, when the convex crease pair moved
-(`GoldenTraceSlopeScenario-rationale.md` §5), and re-recorded at task 10, the flip that turned the ground-aligned attacks
-on (the initiative's compile-time knob; task 14 deleted it and the recording stayed exact), and again at task 13b, which gave the movement the attack's ground rule
-(only F's convex-crease hits changed, §4), and at task 14b, which folded the attacks' last two flat branches (only the
-swing initial conditions of F and G on the flat ground changed, §4), and at task 36, which made the movement's support law v2
-the default (§4). Since task 10 five behaviour cases (§7) state what the flip is for. §6
-describes the crease reach sweep in `CreaseReachTest.cpp`, which chose the crease placement.
+(`GoldenTraceScene-rationale.md` §7). The unsplit trace, `BrawlerJoltSlopeGolden.inl` and its envelope, stayed in
+`GoldenTrace/` for A25b's union check until og-brawler-feature-separation task G2d deleted both (G2d re-ran the three
+record cases: only each golden's generator line changed, to its record case's name); the history below is that unsplit
+recording's. It was recorded at og-ground-aligned-attacks task 3 as the baseline with the attacks built horizontally,
+re-recorded at task 3b, when the convex crease pair moved (`GoldenTraceSlopeScenario-rationale.md` §5), and re-recorded
+at task 10, the flip that turned the ground-aligned attacks on (the initiative's compile-time knob; task 14 deleted it
+and the recording stayed exact), and again at task 13b, which gave the movement the attack's ground rule (only F's
+convex-crease hits changed, §4), and at task 14b, which folded the attacks' last two flat branches (only the swing
+initial conditions of F and G on the flat ground changed, §4), and at task 36, which made the movement's support law v2
+the default (§4). Since task 10 five behaviour cases (§7) state what the flip is for. §6 describes the crease reach
+sweep in `CreaseReachTest.cpp`, which chose the crease placement.
 
 ## 1. The golden files and their namespace
 

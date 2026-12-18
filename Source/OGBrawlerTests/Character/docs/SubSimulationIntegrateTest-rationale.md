@@ -10,7 +10,7 @@ ground pre-step's call that `SimulatableBrawler::integrate` made before P3, `bra
 ## 1. The equivalence cases
 
 Each case builds two lanes from the same start: its own `simulatableBrawler::State` and `DerivedState`, a mock physics
-adapter and a mock query adapter (`BrawlerSimulationMocks.h`), each wrapped in the call journal's adapters
+adapter and a mock query adapter (`BrawlerSimulationMocks.h`), each wrapped in the journaling adapters
 (`JournalingAdapter.h`), with the capsule, the weapon and the guard placed off the origin. Both lanes share one default
 `simulatableBrawler::StaticData`, one set of bindings (each body a distinct id; the guard has a shape, the capsule two
 query volumes), the input, the character bindings, the ground sample and `rooted`. Since P3 the sample is a slice of

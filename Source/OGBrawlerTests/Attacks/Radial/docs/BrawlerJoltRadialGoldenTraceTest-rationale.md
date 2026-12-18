@@ -21,8 +21,8 @@ Each record case passes the writer the docs pointer line `// ../../GoldenTrace/d
 | `BrawlerJoltRadialGoldenTrace.RecordRadial` | `[.GoldenRecord]` | hidden; writes the radial's two `.inl` files to `OG_GOLDEN_OUT` (`recordGoldenAndEnvelope`) and prints the event log |
 
 The scene stores the core's and the radial's traces. The fields of the scene's third owner hold one value through the
-scene, so it stores no trace for that owner; the union check proves the values constant from the stored data
-(`GoldenUnionCheckTest-rationale.md` §2).
+scene, so it stores no trace for that owner; task A25b's union check proved the values constant from the stored data,
+until og-brawler-feature-separation task G2d deleted it.
 
 The scene's event check, `BrawlerJoltRadialGoldenTrace.SceneHoldsItsEvents`, also requires the other attack's
 counters to be 0, so it lives in `Attacks/Interaction/` (`InteractionJoltRadialGoldenTraceTest-rationale.md`).
@@ -30,7 +30,8 @@ counters to be 0, so it lives in `Attacks/Interaction/` (`InteractionJoltRadialG
 ## 2. The recording
 
 og-brawler-feature-separation task A25b (2026-12-10) recorded the two traces, 321 samples each: the core's 38 fields,
-the radial's 32. Task A0c's unsplit trace of the scene (400 ticks, 321 samples, 120 fields) stays in `GoldenTrace/` as
-`BrawlerJoltRadialGolden.inl` until task G2; the union check compares the stored traces with it
-(`GoldenUnionCheckTest-rationale.md`). The recorder requires a repeated run to match the first bit for bit before it
+the radial's 32. Task A0c's unsplit trace of the scene (400 ticks, 321 samples, 120 fields) stayed in `GoldenTrace/` as
+`BrawlerJoltRadialGolden.inl` for A25b's union check, which compared the stored traces with it;
+og-brawler-feature-separation task G2d deleted both, and re-ran the two record cases: only each golden's generator line
+changed, to its record case's name. The recorder requires a repeated run to match the first bit for bit before it
 writes.

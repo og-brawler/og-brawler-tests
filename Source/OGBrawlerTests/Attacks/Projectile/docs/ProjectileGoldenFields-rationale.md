@@ -17,8 +17,8 @@ Source: `ProjectileGoldenFields.h`. This file has no guards document: nothing in
   `hit.projectileBlocks`, `hit.lastProjectileTick`, `hit.lastProjectileTarget`.
 
 That is 25 fields per character. Every field except the bodies keeps the unsplit owner's name, tag and read
-(the unsplit trace's, stored by task A0c; its recorder was retired by task A25b); the union check pins it
-(`GoldenUnionCheckTest-rationale.md`).
+(the unsplit trace's, stored by task A0c; its recorder was retired by task A25b); task A25b's union check pinned it
+until og-brawler-feature-separation task G2d deleted the check with the unsplit traces.
 
 ## 2. Its log
 

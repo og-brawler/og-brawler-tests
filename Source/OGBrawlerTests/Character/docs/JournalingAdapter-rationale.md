@@ -1,15 +1,21 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
+<!-- lint-external-ref: CallJournalTest.cpp -- a RETIRED file -- retired by og-brawler-feature-separation G2d: the call journal's test, deleted with its recorded chains; named in the record of what was deleted. It must NOT resolve -->
+<!-- lint-external-ref: CallJournal.JournalingSceneStepsAsTheGoldenScene -- a RETIRED Catch2 case -- retired by og-brawler-feature-separation G2d with CallJournalTest.cpp; §2 records the fidelity it checked. It must NOT resolve -->
+<!-- lint-external-ref: CallJournal.JournalingSceneStepsAsTheReferenceScenes -- a RETIRED Catch2 case -- retired by og-brawler-feature-separation G2d with CallJournalTest.cpp; §2 records the fidelity it checked. It must NOT resolve -->
 # JournalingAdapter — rationale
 
 Sources: `JournalingAdapter.h` (the decorator and the journal) and `JournalingScene.h` (the golden scene that runs on it). Neither
-file has a guards document: nothing in them needs a `⛔` tag. They are the instrument of the call journal of the
-og-brawler-feature-separation initiative (task A0b; design rev 3, §8 item 9), used by `CallJournalTest.cpp` and
-`RespawnAttachmentTest.cpp`.
+file has a guards document: nothing in them needs a `⛔` tag. They were written as the instrument of the call journal of
+the og-brawler-feature-separation initiative (task A0b; design rev 3, §8 item 9). Their users today are
+`RespawnAttachmentTest.cpp`, which runs the flat golden scenario on `callJournal::Scene` and reads the body writes
+from its journal, and `SubSimulationIntegrateTest.cpp`, which wraps its mock adapters in the decorator and compares two
+lanes' journals.
 
-**Transitional.** The journal pins the order of adapter calls, including calls that commute (the projectile's `integrate`
-reads no body, so its writes and the radial's could swap with no effect on the simulation). As a permanent oracle it would
-forbid legitimate reorders, so task G2 deletes it, with `CallJournalTest.cpp` and `CallJournal.inl`. `RespawnAttachmentTest.cpp`
-observes through the same decorator; G2 must keep a recording adapter for it or move it to another observer.
+**The journal's pins are gone.** The call journal pinned the order of adapter calls, including calls that commute (the
+projectile's `integrate` reads no body, so its writes and the radial's could swap with no effect on the simulation). As
+a permanent oracle it would forbid legitimate reorders, so og-brawler-feature-separation task G2d deleted it:
+`CallJournalTest.cpp` with its recorded chains, `CallJournal.inl` and `CallJournalScenes.inl`. The decorator and the
+scene stay for the two users above (the lead's ruling of 2026-12-18 on A26's finding F1).
 
 ## 1. The decorator
 
@@ -54,14 +60,17 @@ the executor's own `captureBodyState` calls, and the detection systems' reads an
 the step are copied from the golden scene, in the same order. What it leaves out makes no adapter call: the nudge and the
 gravity scale (the journal runs the unnudged scene at scale 1), and the owners' logs and the recorder, which only read state.
 
-`CallJournal.JournalingSceneStepsAsTheGoldenScene` checks that the copy is faithful: it runs `goldenTraceScene::Scene` and then
-`callJournal::Scene` on both golden scenarios and compares each character's State, written with
-`writeCompositeToSyncedBuffer`, on every tick. The two are equal on every tick of both scenarios, so the decorator is
-transparent and the journal describes the goldens' own runs.
+Until og-brawler-feature-separation task G2d, `CallJournal.JournalingSceneStepsAsTheGoldenScene` checked that the copy
+was faithful: it ran `goldenTraceScene::Scene` and then `callJournal::Scene` on both golden scenarios and compared each
+character's State, written with `writeCompositeToSyncedBuffer`, on every tick; the two were equal on every tick of both
+scenarios. G2d deleted that check with the journal, so no kept case compares the two scenes: a change to the golden
+scene's construction or step that is not copied here leaves `callJournal::Scene` behind without a failing test.
 
 `callJournal::FlatScenario` copies the flat golden's scenario type, which `BrawlerJoltGoldenTraceTest.cpp` keeps in an
 anonymous namespace; every value is read from `GoldenTraceScenario.h` and the flat script's header,
-`InteractionGoldenTraceScenario.h`, so the copy cannot drift. The slope scenario is used
-directly, and so are the four reference scenes of task A0c (`CoreScenario`, `RadialScenario`, `ProjectileScenario` and
-`InteractionScenario`, aliases of the scenario types in `GoldenTraceCoreScenario.h` and its three siblings);
-`CallJournal.JournalingSceneStepsAsTheReferenceScenes` checks the same fidelity on them. Both test files compile the Jolt cases only where the target links og-simulation-jolt, as the golden tests do.
+`InteractionGoldenTraceScenario.h`, so the copy cannot drift; `RespawnAttachmentTest.cpp` runs it. Until
+og-brawler-feature-separation task G2d the header also named the slope scenario and the four reference scenes of task
+A0c, aliases the call journal ran (`CallJournal.JournalingSceneStepsAsTheReferenceScenes` checked their fidelity), and
+held the byte sink and the State-bytes helper those fidelity checks compared with. G2d deleted them, with the includes
+only they needed, by the lead's ruling of 2026-12-18: nothing else used them. `RespawnAttachmentTest.cpp` compiles its
+Jolt cases only where the target links og-simulation-jolt, as the golden tests do.

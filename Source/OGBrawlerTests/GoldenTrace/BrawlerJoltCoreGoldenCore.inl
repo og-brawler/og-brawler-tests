@@ -13,7 +13,7 @@ inline constexpr goldenTrace::GoldenHeader kGoldenHeader{
     /*dtSeconds*/ 0x1.111276p-6f,
     /*scenarioTicks*/ 440u,
     /*sourceCommit*/ "og-brawler-unreal e4bed00; og-simulation a6ef356; og-simulation-jolt f3cae45; og-brawler 5636007; og-brawler-tests 939eba4 + og-brawler-feature-separation task A25b working tree",
-    /*generator*/ "BrawlerJoltCoreGoldenTrace.Record" };
+    /*generator*/ "BrawlerJoltCoreGoldenTrace.RecordCore" };
 
 inline constexpr goldenTrace::FieldRecord kGoldenFields[] = {
     { "A.body.GuardAxis.position", 'p', 3u },

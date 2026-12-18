@@ -7,9 +7,9 @@ Source: `GoldenTraceScene.h`. This file has no guards document: nothing in it ne
 headless brawler-on-Jolt harness that every golden trace runs: the flat one (`BrawlerJoltGoldenTraceTest.cpp`,
 scenario `GoldenTraceScenario.h`, its script `InteractionGoldenTraceScenario.h`), the slope one
 (`BrawlerJoltSlopeGoldenTraceTest.cpp`, scenario `GoldenTraceSlopeScenario.h`, its script
-`InteractionGoldenTraceSlopeScenario.h`) and the four reference scenes (`GoldenTraceReferenceScene-rationale.md`). The trace
-format, the metrics and the envelope are in `GoldenTraceFormat-rationale.md`. Which fields a sample holds is decided by
-the field owners the scene is given (§6).
+`InteractionGoldenTraceSlopeScenario.h`) and the four reference scenes (`GoldenTraceReferenceScene-rationale.md`).
+The trace format, the metrics and the envelope are in `GoldenTraceFormat-rationale.md`. Which fields a sample holds is
+decided by the field owners the scene is given (§6).
 
 The harness was moved here from `BrawlerJoltGoldenTraceTest.cpp` by og-ground-aligned-attacks task 3, so that a second
 scenario could run through the same code. The flat golden's two `.inl` files and its field names did not change, and the
@@ -22,7 +22,7 @@ type is a struct of static members, because a template parameter cannot name a n
 
 | member | what the scene does with it |
 |---|---|
-| `kGenerator` | the generator name written into a recorded golden's header |
+| `kGenerator` | the generator name of a live run's header (`viewOf`); a recorded golden's header names its record case |
 | `kDtSeconds`, `kScenarioTicks` | the tick length and the number of ticks a run steps |
 | `isSampleTick` | which ticks after tick 0 are recorded |
 | `statics` | the queryable static world (the arena) |
@@ -32,11 +32,15 @@ type is a struct of static members, because a template parameter cannot name a n
 | `spawnTable` | the ring-out spawn points the scene writes into the static data |
 | `teleports` | scripted teleports: character, tick, target point (§4) |
 
-Each scenario's `kGenerator` is still the name of its scene's single record case, `<Scene>GoldenTrace.Record`,
-which task A25b retired when it split each scene's recording into one `Record<Owner>` case per owner (§7). The
-per-owner files keep that name in their header on purpose: the union check requires each stored trace's header to
-equal the unsplit trace's, generator included (`GoldenUnionCheckTest-rationale.md` §2), and the unsplit files were
-written under that name. Task G2's re-record changes it.
+Each golden scene's scenario names in `kGenerator` its scene's single record case, `<Scene>GoldenTrace.Record`, which
+task A25b retired when it split each scene's recording into one `Record<Owner>` case per owner (§7). A recorded
+golden's header does not take that name: `recordGoldenAndEnvelope` writes the name of the Catch2 case that runs it
+(`Catch::getResultCapture().getCurrentTestName()`), so each per-owner file names its own record case, for example
+`BrawlerJoltRadialGoldenTrace.RecordRadial`, or `BrawlerJoltCoreSceneRadialGoldenTrace.RecordRadial` for the core
+scene's radial trace. Until og-brawler-feature-separation task G2d the writer took `kGenerator`, and the per-owner files
+kept the scene's name on purpose: A25b's union check required each stored trace's header to equal the scene's unsplit
+trace's, generator included, and the unsplit files were written under that name. G2d deleted the check and the unsplit
+traces and re-ran the 16 record cases; only each golden's generator line changed (§7).
 
 **An optional member, `configureStaticData`** (since og-ground-aligned-attacks task 33). `simulatableBrawler::StaticData`
 can be neither copied nor moved, so a scenario cannot change one field of the value `staticData` returns. When the
@@ -152,11 +156,14 @@ declares a type `Log` also declares `template <class SceneT> static void note(co
 int id, uint32_t tick)`; `FieldOwner` requires the pair, and the `static_assert`s in `Scene::record` and
 `Scene::noteOwners` state it in their messages. The scene keeps one `Log` per character for each such owner it is
 given, created when it registers the character, and calls `note` each tick where §2 says. A reader takes one with
-`scene.template logOf<OwnerT>(id)`, which refuses, by a `static_assert`, an owner the scene was not given. The
-radial's log counts its melee hits and guard blocks, the projectile's its hits and guard blocks; each `note` is the
-part of the scene's own note function that read its feature's detector outputs, moved unchanged. The core keeps no
-log, and a scene given no owner with a log notes nothing. The reference scenes' helper builds its scene with both
-attacks' owners and reads both logs, as the slope test does; the platform-edge rig reads the radial's.
+`scene.template logOf<OwnerT>(id)`, which refuses, each by a `static_assert` that says why, an owner the scene was not
+given and an owner that declares no `Log`. Its return type is deduced, so an owner without a `Log` reaches the second
+assert; until og-brawler-feature-separation task G2d the signature named `OwnerT::Log` and such a call failed overload
+resolution with no message (C2672). The radial's log counts its melee hits and guard blocks, the projectile's its hits
+and guard blocks; each `note` is the part of the scene's own note function that read its feature's detector outputs,
+moved unchanged. The core keeps no log, and a scene given no owner with a log notes nothing. The reference scenes'
+helper builds its scene with both attacks' owners and reads both logs, as the slope test does; the platform-edge rig
+reads the radial's.
 
 **A scene with no owner records nothing.** `Scene<ScenarioT>` still compiles, so the tests that step a scene and read
 its state without recording build it that way. A recording call cannot: `Scene::record`, `runScenario`,
@@ -177,8 +184,9 @@ The owners today:
 | `radialGolden::RadialGoldenFields` | `Attacks/Radial/RadialGoldenFields.h` | the radial's |
 | `projectileGolden::ProjectileGoldenFields` | `Attacks/Projectile/ProjectileGoldenFields.h` | the projectile's |
 
-The three owners together record the fields of the unsplit traces task A0c stored, under the body-name mapping; the
-union check proves it for every scene from the stored traces (`GoldenUnionCheckTest-rationale.md`).
+The three owners together record the fields of the unsplit traces task A0c stored, under the body-name mapping; task
+A25b's union check proved it for every scene from the stored traces, until og-brawler-feature-separation task G2d
+deleted the check with the unsplit traces.
 
 ## 7. One stored trace per owner
 
@@ -200,5 +208,6 @@ unsplit file's name up to its golden suffix, then the owner: `BrawlerJoltRadialG
 | interaction, flat, slope | core, radial, projectile | `Attacks/Interaction/` |
 
 That is 16 traces. The core and radial scenes store no projectile trace: every projectile field holds one value through
-them, which the union check proves from the stored data. The unsplit traces stay in `GoldenTrace/` until task G2,
-for the union check only.
+them, which A25b's union check proved from the stored data. The unsplit traces stayed in `GoldenTrace/` for that check
+only, until og-brawler-feature-separation task G2d deleted both. G2d re-ran the 16 record cases so that each golden's
+header names its own record case (§1); every other byte of the 32 files is A25b's.

@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
+<!-- lint-external-ref: CallJournalTest.cpp -- a RETIRED file -- retired by og-brawler-feature-separation G2d: the call journal's test, which pinned the same order until then. It must NOT resolve -->
 # SubSimulationOrderTest — rationale
 
 Source: `SubSimulationOrderTest.cpp`. Added by task A23 of the og-brawler-feature-separation initiative (2026-12-10).
@@ -16,7 +17,8 @@ pin fails as a test, not as a compile error.
 
 - `Character.SubSimulationOrder.TheListIsTodaysRunOrder`: the list is ground sample, machine, guard, projectile, radial,
   ring-out, movement: the ground sample first, where its pre-step ran until task P3, then the order the six blocks of
-  `SimulatableBrawler::integrate` ran in before A22, and the order the call journal (`CallJournalTest.cpp`) pins.
+  `SimulatableBrawler::integrate` ran in before A22, and the order the call journal (`CallJournalTest.cpp`) pinned until
+  og-brawler-feature-separation task G2d deleted it.
 - `Character.SubSimulationOrder.ExecutionOrderIsTheListsDependencies`: `ExecutionOrder` is og-simulation's
   `SubSimulationDependencies_t` of the list, which is the tuple of the seven `Dependencies` in the list's order, and
   og-simulation's list-level check, `findFirstListViolation`, finds no violation in the list, told the brawler's derived
