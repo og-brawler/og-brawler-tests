@@ -18,7 +18,7 @@
 #include "OGSimulation/SimulationFrame.h"
 #include "OGSimulationJolt/JoltSpatialQueryAdapter.h"
 #include "OGBrawler/BrawlerGroundFrame.h"
-#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"
@@ -315,7 +315,7 @@ CharacterTick sampleOf(const SceneT& scene, unsigned int id, uint32_t tick)
     const auto& movement = state.get<brawlerMovementSimulation::State>();
     const auto& movementDerived = derived.get<brawlerMovementSimulation::DerivedState>();
     const auto& machine = state.get<dAttackMachineSimulation::State>();
-    const auto& inbound = derived.get<brawlerInboundHit::DerivedState>();
+    const auto& inbound = derived.get<brawlerHitRouting::derivedState::InboundHit>();
     const auto& radialIc = state.get<dAttackRadialSimulation::InitialConditions>();
     const auto& radial = state.get<dAttackRadialSimulation::State>();
     const auto& projectiles = state.get<brawlerProjectileSimulation::State>();

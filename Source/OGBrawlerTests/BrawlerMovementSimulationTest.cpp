@@ -82,7 +82,7 @@
 
 #include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"
-#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/Attack/HitReaction.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 #include "OGBrawler/Guard/GuardSeam.h"
@@ -270,7 +270,7 @@ struct Rig
     // here a case writes it directly, exactly as it writes `machineState`. It is a ONE-SHOT: the
     // routing pass clears the whole slice at the top of every tick, so `tick()` clears it after
     // handing it to `integrate` rather than leaving a hit that fires again next tick.
-    brawlerInboundHit::DerivedState inbound;
+    brawlerHitRouting::derivedState::InboundHit inbound;
 
     brawlerTestMocks::MockPhysicsAdapter phys{ 8u };
     QueryT                               query;
@@ -400,7 +400,7 @@ struct Rig
         SimulationComposite<movement::InitialConditions,
                             movement::State,
                             machine::State> composite(ic, state, machineState);
-        SimulationComposite<movement::DerivedState, brawlerInboundHit::DerivedState> derivedComposite(std::move(derived),
+        SimulationComposite<movement::DerivedState, brawlerHitRouting::derivedState::InboundHit> derivedComposite(std::move(derived),
             inbound);
         auto deps = makeDependencies<movement::Dependencies>(composite, derivedComposite);
 
@@ -414,7 +414,7 @@ struct Rig
         const bool rooted = brawlerGuard::rootsCharacter(simulatableBrawler::SyncedPlayerInput{ .flags = inputFlags });
         movement::integrate(kDt, allInput, sd, deps, bindings, rooted);
         derived = std::move(derivedComposite.edit<movement::DerivedState>());
-        inbound = brawlerInboundHit::DerivedState{};
+        inbound = brawlerHitRouting::derivedState::InboundHit{};
 
         // The composite holds COPIES (it was constructed by value), so sync back.
         ic    = composite.get<movement::InitialConditions>();

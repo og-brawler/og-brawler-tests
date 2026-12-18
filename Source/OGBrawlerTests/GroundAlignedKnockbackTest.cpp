@@ -12,7 +12,7 @@
 #include "catch_amalgamated.hpp"
 
 #include "OGBrawler/BrawlerGroundFrame.h"
-#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"
 #include "OGBrawler/Attack/HitReaction.h"
@@ -180,7 +180,7 @@ struct Rig
     movement::State                 state;
     movement::DerivedState          derived;
     machine::State                  machineState;
-    brawlerInboundHit::DerivedState inbound;
+    brawlerHitRouting::derivedState::InboundHit inbound;
 
     brawlerTestMocks::MockPhysicsAdapter phys{ 8u };
     PlaneGround                          ground;
@@ -279,7 +279,7 @@ struct Rig
     {
         SimulationComposite<movement::InitialConditions, movement::State, machine::State>
             composite(ic, state, machineState);
-        SimulationComposite<movement::DerivedState, brawlerInboundHit::DerivedState> derivedComposite(std::move(derived),
+        SimulationComposite<movement::DerivedState, brawlerHitRouting::derivedState::InboundHit> derivedComposite(std::move(derived),
             inbound);
         auto deps = makeDependencies<movement::Dependencies>(composite, derivedComposite);
         const movement::PlayerInputView pi{ .flags = 0u, .moveDirectionWorld = glm::vec3(0.f) };
@@ -289,7 +289,7 @@ struct Rig
             allInput{ pi, utils };
         movement::integrate(kDt, allInput, sd, deps, bindings, /*rooted*/ false);
         derived = std::move(derivedComposite.edit<movement::DerivedState>());
-        inbound = brawlerInboundHit::DerivedState{};
+        inbound = brawlerHitRouting::derivedState::InboundHit{};
         ic    = composite.get<movement::InitialConditions>();
         state = composite.get<movement::State>();
     }

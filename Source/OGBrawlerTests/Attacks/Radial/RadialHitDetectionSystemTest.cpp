@@ -53,7 +53,7 @@
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 #include "../../BrawlerTestInputs.h"
 #include "OGBrawler/Attack/HitReaction.h"
-#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"
@@ -297,7 +297,7 @@ struct FOrderSwapRig
         s.attackerMachine = attacker.getState().get<dAttackMachineSimulation::State>().m_currentState;
         s.targetMachine   = target.getState().get<dAttackMachineSimulation::State>().m_currentState;
         s.targetReaction  = target.getState().get<dAttackMachineSimulation::State>().m_hitReaction;
-        s.targetWasHit    = target.getDerivedState().get<brawlerInboundHit::DerivedState>().wasHitThisTick;
+        s.targetWasHit    = target.getDerivedState().get<brawlerHitRouting::derivedState::InboundHit>().wasHitThisTick;
         const auto& radial = attacker.getDerivedState().get<dAttackRadialSimulation::DerivedState>();
         const auto& ledger = attacker.getState().get<dAttackRadialSimulation::State>().hitTargets;
         s.ledgerTargets = static_cast<std::size_t>(std::count_if(ledger.begin(), ledger.end(),
@@ -313,7 +313,7 @@ inline void seedStun(FOrderSwapRig& rig)
 {
     const HitReactionSpec& stun = rig.staticData.m_hitReactions[dAttackDirection::kForwardSequenceId].reaction;
     auto& slice = rig.brawler(1u).editAllState().editDerivedState()
-        .edit<brawlerInboundHit::DerivedState>();
+        .edit<brawlerHitRouting::derivedState::InboundHit>();
     slice.wasHitThisTick = true;
     slice.reactionKind   = stun.kind;
     slice.flinchDuration = stun.lockoutDuration;
@@ -490,7 +490,7 @@ TEST_CASE("HitDetection.GuardBlockRoutesThroughTheInboundSlice",
     // The field left the wire: not a member of the radial State, and the slice that carries
     // its replacement is off-wire (no SerializableFields specialization at all).
     STATIC_REQUIRE_FALSE(HasHitGuardMember<dAttackRadialSimulation::State>);
-    STATIC_REQUIRE_FALSE(Serializable<brawlerInboundHit::DerivedState>);
+    STATIC_REQUIRE_FALSE(Serializable<brawlerHitRouting::derivedState::InboundHit>);
 
     const int T = 40;
     FOrderSwapRig rig;
@@ -519,7 +519,7 @@ TEST_CASE("HitDetection.GuardBlockRoutesThroughTheInboundSlice",
         const bool radial = attacker.getDerivedState()
             .get<dAttackRadialSimulation::DerivedState>().getGuardBlockedThisTick();
         const bool slice = attacker.getDerivedState()
-            .get<brawlerInboundHit::DerivedState>().wasGuardBlockedThisTick;
+            .get<brawlerHitRouting::derivedState::InboundHit>().wasGuardBlockedThisTick;
         const DAttackState machine =
             attacker.getState().get<dAttackMachineSimulation::State>().m_currentState;
         if (t == T)

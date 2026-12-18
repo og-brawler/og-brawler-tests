@@ -8,6 +8,7 @@
 // [Task 36] InvalidAttackSequenceId relocated here; this TU
 // references it directly (transitively visible, but made explicit).
 #include "OGBrawler/Attack/AttackId.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 // [Task 35] CharacterBindings relocated here; the fake-bindings construction sites below
 // (brace-init via setCharacterBindings) construct it directly.
 #include "OGBrawler/Movement/BrawlerMovementSimulation.h"
@@ -318,7 +319,7 @@ struct FMachineRig
     {
         const bool knockback = spec.kind == HitReactionKind::Knockback;
         auto& slice = character.editAllState().editDerivedState()
-            .edit<brawlerInboundHit::DerivedState>();
+            .edit<brawlerHitRouting::derivedState::InboundHit>();
         slice.wasHitThisTick = true;
         slice.reactionKind   = spec.kind;
         slice.knockbackSpeed = knockback ? spec.knockbackSpeed : 0.f;
@@ -358,7 +359,7 @@ struct FMachineRig
                             input, physAdapter, queryAdapter, staticData);
         // The routing pass owns the one-shot: it clears the whole slice at the top of every tick.
         character.editAllState().editDerivedState()
-            .edit<brawlerInboundHit::DerivedState>() = brawlerInboundHit::DerivedState{};
+            .edit<brawlerHitRouting::derivedState::InboundHit>() = brawlerHitRouting::derivedState::InboundHit{};
     }
 };
 } // namespace

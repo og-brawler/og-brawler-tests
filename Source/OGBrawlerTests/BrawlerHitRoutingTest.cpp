@@ -42,7 +42,7 @@
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 #include "BrawlerTestInputs.h"
 #include "OGBrawler/Attack/HitReaction.h"
-#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
 #include "OGBrawler/InputSequence/InputSequence.h"
@@ -145,13 +145,13 @@ struct FRoutingRig
         const brawlerAttack::HitTargets targets(sorted);
         for (auto& attacker : sorted)
             brawlerProjectile::reportHits(attacker, targets, staticData,
-                attacker.deps.externalDerived.edit<brawlerAttack::ReportedHits>());
+                attacker.deps.externalDerived.edit<brawlerHitRouting::derivedState::ReportedHits>());
     }
 
-    const brawlerInboundHit::DerivedState& inbound(unsigned int id)
+    const brawlerHitRouting::derivedState::InboundHit& inbound(unsigned int id)
     {
         return brawler(id).getAllState().getDerivedState()
-            .get<brawlerInboundHit::DerivedState>();
+            .get<brawlerHitRouting::derivedState::InboundHit>();
     }
 
     float launchDecel() const { return staticData.m_movementStaticData.launchDecel; }
@@ -172,7 +172,7 @@ TEST_CASE("HitRouting.KnockbackDwellIsTheLockoutWhenItOutlastsTheTravel", "[Simu
     rig.raiseProjectileHit(0u, 1u, glm::vec3(1.f, 0.f, -0.f));
     rig.route(13u);
 
-    const brawlerInboundHit::DerivedState& slice = rig.inbound(1u);
+    const brawlerHitRouting::derivedState::InboundHit& slice = rig.inbound(1u);
     INFO("dwell=" << slice.flinchDuration << " lockout=0.5 travel=" << (12.f / rig.launchDecel()));
     REQUIRE(slice.wasHitThisTick);
     REQUIRE(slice.reactionKind == HitReactionKind::Knockback);
@@ -204,8 +204,8 @@ TEST_CASE("HitRouting.AnUnregisteredCharacterReceivesNoHit", "[SimulatableBrawle
         makeSystemView<brawlerHitRouting::System::OnCharacterUnregistered>(rig.storage), rig.staticData);
     rig.raiseProjectileHit(0u, 1u, glm::vec3(1.f, 0.f, -0.f));
     rig.reportPosedHits();
-    const brawlerAttack::ReportedHits& reported =
-        rig.brawler(0u).getAllState().getDerivedState().get<brawlerAttack::ReportedHits>();
+    const brawlerHitRouting::derivedState::ReportedHits& reported =
+        rig.brawler(0u).getAllState().getDerivedState().get<brawlerHitRouting::derivedState::ReportedHits>();
     REQUIRE(reported.events.size() == 1u);
     REQUIRE(reported.events[0].targetRootBodyId.value == rig.rootBodyId(1u).value);
 
@@ -226,8 +226,8 @@ TEST_CASE("HitRouting.ASelfTargetedReportedEventIsNotApplied", "[SimulatableBraw
 
     FRoutingRig rig;
     const HitReactionSpec spec{ HitReactionKind::Knockback, 12.f, 0.5f };
-    brawlerAttack::ReportedHits& reported =
-        rig.brawler(0u).editAllState().editDerivedState().edit<brawlerAttack::ReportedHits>();
+    brawlerHitRouting::derivedState::ReportedHits& reported =
+        rig.brawler(0u).editAllState().editDerivedState().edit<brawlerHitRouting::derivedState::ReportedHits>();
 
     // CONTROL: the same event naming the other character's root body is applied to it.
     reported.events.push_back(brawlerAttack::HitEvent{ rig.rootBodyId(1u), spec, glm::vec2(1.f, 0.f), glm::vec3(1.f, 0.f, -0.f), 0u });

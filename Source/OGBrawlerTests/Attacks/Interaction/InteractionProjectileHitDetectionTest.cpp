@@ -48,7 +48,7 @@
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 #include "../../BrawlerTestInputs.h"
 #include "../../BrawlerSimulationMocks.h"
-#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"
 #include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"
@@ -311,15 +311,15 @@ struct Rig
     {
         const HitReactionSpec& stun = staticData.m_hitReactions[dAttackDirection::kForwardSequenceId].reaction;
         auto& slice = brawler(1u).editAllState().editDerivedState()
-            .edit<brawlerInboundHit::DerivedState>();
+            .edit<brawlerHitRouting::derivedState::InboundHit>();
         slice.wasHitThisTick = true;
         slice.reactionKind   = stun.kind;
         slice.flinchDuration = stun.lockoutDuration;
     }
 
-    const brawlerInboundHit::DerivedState& inbound(unsigned int id)
+    const brawlerHitRouting::derivedState::InboundHit& inbound(unsigned int id)
     {
-        return brawler(id).getAllState().getDerivedState().get<brawlerInboundHit::DerivedState>();
+        return brawler(id).getAllState().getDerivedState().get<brawlerHitRouting::derivedState::InboundHit>();
     }
 
     // One step: pre(t), the integrates (in `order`, skipping any left out), post(t).

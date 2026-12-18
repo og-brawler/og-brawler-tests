@@ -9,7 +9,7 @@
 #include "../../BrawlerTestInputs.h"
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"
 #include "OGBrawler/Attack/AttackId.h"
-#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
 #include "OGBrawler/Attack/HitTargets.h"
 #include "OGBrawler/Attacks/Projectile/ProjectileHitDetectionSystem.h"
@@ -205,7 +205,7 @@ struct FAttackRig
         if (blockThisTick)
             blockedSlotAtTheBlockTick = projectiles().slots[lastBlockedSlot];
         character.editAllState().editDerivedState()
-            .edit<brawlerInboundHit::DerivedState>() = brawlerInboundHit::DerivedState{};
+            .edit<brawlerHitRouting::derivedState::InboundHit>() = brawlerHitRouting::derivedState::InboundHit{};
         character.editAllState().editDerivedState()
             .edit<brawlerProjectileSimulation::DerivedState>().detectedThisTick.fill(
                 brawlerProjectileSimulation::SlotDetection{});
@@ -255,7 +255,7 @@ struct FAttackRig
         detected.objectPosition     = detected.targetRootPosition - slot.spawnDir * 0.4f;
         auto sorted = makeSystemView<brawlerProjectile::HitDetectionPreIntegrate>(storage).of<SimulatableBrawler>().sortedById();
         brawlerProjectile::reportHits(sorted.front(), brawlerAttack::HitTargets(sorted), staticData,
-            sorted.front().deps.externalDerived.edit<brawlerAttack::ReportedHits>());
+            sorted.front().deps.externalDerived.edit<brawlerHitRouting::derivedState::ReportedHits>());
         routing.preIntegrate(step, makeSystemView<brawlerHitRouting::System::PreIntegrate>(storage), staticData);
     }
 
@@ -618,8 +618,8 @@ TEST_CASE("DAttack.AttackTransitions.ProjectileBlockDoesNotFlinchShooter", "[DAt
         rig.releaseStick();
         rig.tick(false, false);
 
-        brawlerInboundHit::DerivedState& slice =
-            rig.character.editAllState().editDerivedState().edit<brawlerInboundHit::DerivedState>();
+        brawlerHitRouting::derivedState::InboundHit& slice =
+            rig.character.editAllState().editDerivedState().edit<brawlerHitRouting::derivedState::InboundHit>();
         slice.wasHitThisTick = true;
         slice.reactionKind   = HitReactionKind::Stun;
         slice.flinchDuration = 0.05f;

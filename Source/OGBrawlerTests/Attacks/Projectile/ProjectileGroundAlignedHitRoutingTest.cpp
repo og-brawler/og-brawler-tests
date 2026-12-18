@@ -2,7 +2,7 @@
 #if WITH_LOW_LEVEL_TESTS
 
 #include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
-#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/Attack/HitTargets.h"
 #include "OGBrawler/Attacks/Projectile/ProjectileHitDetectionSystem.h"
 #include "OGBrawler/Attacks/Projectile/ProjectileHitReport.h"
@@ -86,15 +86,15 @@ namespace
             const brawlerAttack::HitTargets targets(sorted);
             for (auto& attacker : sorted)
                 brawlerProjectile::reportHits(attacker, targets, staticData,
-                    attacker.deps.externalDerived.edit<brawlerAttack::ReportedHits>());
+                    attacker.deps.externalDerived.edit<brawlerHitRouting::derivedState::ReportedHits>());
         }
 
-        const brawlerInboundHit::DerivedState& route()
+        const brawlerHitRouting::derivedState::InboundHit& route()
         {
             reportPosedHits();
             system.preIntegrate(SimulationTimeStep(5u, false, false, false, 1.f / 60.f),
                 makeSystemView<brawlerHitRouting::System::PreIntegrate>(storage), staticData);
-            return brawler(kTarget).getAllState().getDerivedState().get<brawlerInboundHit::DerivedState>();
+            return brawler(kTarget).getAllState().getDerivedState().get<brawlerHitRouting::derivedState::InboundHit>();
         }
     };
 
@@ -144,7 +144,7 @@ TEST_CASE("GroundAlignedHitRouting.ProjectileOnFlinchKnockbackWritesTheSpawnDire
         Rig rig;
         rig.setPositions(glm::vec3(0.f), glm::vec3(1.f, 0.f, -1.f));
         rig.raiseProjectile(spawnDir, true);
-        const brawlerInboundHit::DerivedState& slice = rig.route();
+        const brawlerHitRouting::derivedState::InboundHit& slice = rig.route();
         INFO("spawnDir " << spawnDir.x << ", " << spawnDir.y << ", " << spawnDir.z
             << ": |world - spawnDir| = " << maxAbsDifference(slice.hitDirectionWorld, spawnDir));
         CHECK(slice.reactionKind == HitReactionKind::Knockback);
@@ -155,7 +155,7 @@ TEST_CASE("GroundAlignedHitRouting.ProjectileOnFlinchKnockbackWritesTheSpawnDire
         Rig rig;
         rig.setPositions(glm::vec3(0.f), glm::vec3(1.f, 0.f, -1.f));
         rig.raiseProjectile(glm::vec3(0.f), true);
-        const brawlerInboundHit::DerivedState& slice = rig.route();
+        const brawlerHitRouting::derivedState::InboundHit& slice = rig.route();
         CHECK(sameBits(slice.hitDirectionXY, glm::vec2(1.f, 0.f)));
         CHECK(sameBits(slice.hitDirectionWorld, simFrame::compose(glm::vec2(1.f, 0.f), 0.f)));
     }

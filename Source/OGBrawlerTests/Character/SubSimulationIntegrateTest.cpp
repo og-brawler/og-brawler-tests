@@ -10,7 +10,7 @@
 #include "OGBrawler/SimulatableBrawler.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 #include "OGBrawler/Character/TickContext.h"
-#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/Attack/HitEvent.h"
 #include "OGBrawler/Guard/GuardSeam.h"
 #include "OGBrawler/Movement/MovementQueries.h"
@@ -58,7 +58,7 @@ inline constexpr BodyId kProjectile2{ 5u };
 static_assert(std::is_same_v<simulatableBrawler::DerivedState,
                   SimulationDerivedComposite<dAttackRadialSimulation::DerivedState, dAttackGuardSimulation::DerivedState,
                       brawlerProjectileSimulation::DerivedState, brawlerMovementSimulation::DerivedState,
-                      brawlerInboundHit::DerivedState, brawlerRingout::DerivedState, brawlerAttack::ReportedHits,
+                      brawlerHitRouting::derivedState::InboundHit, brawlerRingout::DerivedState, brawlerHitRouting::derivedState::ReportedHits,
                       brawlerGround::GroundSample>>,
     "derivedWordsOf below compares these eight derived slices field by field: a slice added to "
     "simulatableBrawler::DerivedState must be added to it, or the equivalence cases stop comparing it");
@@ -318,7 +318,7 @@ std::vector<std::uint32_t> derivedWordsOf(const simulatableBrawler::DerivedState
     out.add(movement.lastPushOut);
     out.add(static_cast<std::uint32_t>(movement.lastSupportState));
 
-    const auto& inbound = derived.get<brawlerInboundHit::DerivedState>();
+    const auto& inbound = derived.get<brawlerHitRouting::derivedState::InboundHit>();
     out.add(inbound.wasHitThisTick);
     out.add(inbound.wasGuardBlockedThisTick);
     out.add(static_cast<std::uint32_t>(inbound.reactionKind));
@@ -329,7 +329,7 @@ std::vector<std::uint32_t> derivedWordsOf(const simulatableBrawler::DerivedState
 
     out.add(derived.get<brawlerRingout::DerivedState>().diedThisTick);
 
-    const auto& reported = derived.get<brawlerAttack::ReportedHits>();
+    const auto& reported = derived.get<brawlerHitRouting::derivedState::ReportedHits>();
     out.add(static_cast<std::uint32_t>(reported.events.size()));
     for (const brawlerAttack::HitEvent& event : reported.events)
     {

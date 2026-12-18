@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "glm/gtc/matrix_transform.hpp"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/BrawlerComposition.h"
 #include "OGBrawler/BrawlerStdTraits.h"
 #include "OGBrawler/CollisionCategoryConstants.h"
@@ -464,7 +465,7 @@ private:
 		out.respawnAtTick = ringout.respawnAtTick;
 		out.hits = m_hits.count(id) != 0u ? m_hits.at(id) : 0u;
 		out.guardBlocks = m_guardBlocks.count(id) != 0u ? m_guardBlocks.at(id) : 0u;
-		const auto& inbound = derived.get<brawlerInboundHit::DerivedState>();
+		const auto& inbound = derived.get<brawlerHitRouting::derivedState::InboundHit>();
 		out.inboundHit = inbound.wasHitThisTick ? 1u : 0u;
 		out.inboundBlocked = inbound.wasGuardBlockedThisTick ? 1u : 0u;
 		ChecksumByteBuffer bytes;

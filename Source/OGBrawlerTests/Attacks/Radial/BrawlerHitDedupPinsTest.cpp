@@ -9,7 +9,7 @@
 #include "OGBrawler/SimulatableBrawler.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 #include "../../BrawlerTestInputs.h"
-#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"
 #include "OGBrawler/Guard/DAttackGuardSimulation.h"
@@ -222,7 +222,7 @@ struct Rig
     }
     bool targetRoutedAHit()
     {
-        return target().getAllState().getDerivedState().get<brawlerInboundHit::DerivedState>().wasHitThisTick;
+        return target().getAllState().getDerivedState().get<brawlerHitRouting::derivedState::InboundHit>().wasHitThisTick;
     }
     static DAttackState machine(SimulatableBrawler& b)
     {
@@ -363,7 +363,7 @@ struct MultiTargetRig
     }
     bool targetRoutedAHit(int i)
     {
-        return target(i).getAllState().getDerivedState().get<brawlerInboundHit::DerivedState>().wasHitThisTick;
+        return target(i).getAllState().getDerivedState().get<brawlerHitRouting::derivedState::InboundHit>().wasHitThisTick;
     }
 };
 

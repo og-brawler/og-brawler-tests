@@ -10,7 +10,7 @@
 #include "OGBrawler/SimulatableBrawler.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 #include "OGBrawler/Attack/HitReaction.h"
-#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"
 #include "OGSimulation/CorrectionStateBufferCodec.h"
 #include "OGSimulation/Network/SimEnvelope.h"
@@ -557,10 +557,10 @@ TEST_CASE("DAttack.SimulatableBrawler.DerivedStateIsOffWire", "[DAttack][Simulat
     STATIC_REQUIRE_FALSE(Serializable<dAttackGuardSimulation::DerivedState>);
     STATIC_REQUIRE_FALSE(Serializable<brawlerProjectileSimulation::DerivedState>);
     STATIC_REQUIRE_FALSE(Serializable<brawlerMovementSimulation::DerivedState>);
-    STATIC_REQUIRE_FALSE(Serializable<brawlerInboundHit::DerivedState>);
+    STATIC_REQUIRE_FALSE(Serializable<brawlerHitRouting::derivedState::InboundHit>);
     //    [og-brawler-feature-separation A12b] And the reported-hits slice (a sixth and seventh since
     //    ringout task 2 and A12b; the heading above counts the first five).
-    STATIC_REQUIRE_FALSE(Serializable<brawlerAttack::ReportedHits>);
+    STATIC_REQUIRE_FALSE(Serializable<brawlerHitRouting::derivedState::ReportedHits>);
     STATIC_REQUIRE_FALSE(Serializable<brawlerGround::GroundSample>);
 
     // 2. ANTI-VACUITY. `Serializable` is not simply false for everything in sight:
@@ -592,14 +592,14 @@ TEST_CASE("DAttack.SimulatableBrawler.DerivedStateIsOffWire", "[DAttack][Simulat
                                           dAttackGuardSimulation::DerivedState,
                                           brawlerProjectileSimulation::DerivedState,
                                           brawlerMovementSimulation::DerivedState,
-                                          brawlerInboundHit::DerivedState,
+                                          brawlerHitRouting::derivedState::InboundHit,
                                           brawlerRingout::DerivedState,
-                                          brawlerAttack::ReportedHits>);
+                                          brawlerHitRouting::derivedState::ReportedHits>);
     STATIC_REQUIRE_FALSE(BrawlerDerivedNameable<dAttackRadialSimulation::DerivedState,
                                                 dAttackGuardSimulation::DerivedState,
                                                 brawlerProjectileSimulation::DerivedState,
                                                 brawlerMovementSimulation::DerivedState,
-                                                brawlerInboundHit::DerivedState,
+                                                brawlerHitRouting::derivedState::InboundHit,
                                                 brawlerRingout::DerivedState,
                                                 dAttackRadialSimulation::State>);
     //    [ringout task 2] AND THE POISON ARM AIMED AT THIS TASK'S OWN SLICE, so the positive
@@ -612,7 +612,7 @@ TEST_CASE("DAttack.SimulatableBrawler.DerivedStateIsOffWire", "[DAttack][Simulat
                                                 dAttackGuardSimulation::DerivedState,
                                                 brawlerProjectileSimulation::DerivedState,
                                                 brawlerMovementSimulation::DerivedState,
-                                                brawlerInboundHit::DerivedState,
+                                                brawlerHitRouting::derivedState::InboundHit,
                                                 brawlerRingout::State>);
 
     // 4. THE ELEMENT LIST IS PINNED. Adding or dropping a derived slice is a
@@ -624,6 +624,8 @@ TEST_CASE("DAttack.SimulatableBrawler.DerivedStateIsOffWire", "[DAttack][Simulat
     //    [og-brawler-feature-separation A12b] Seventh element: `brawlerAttack::ReportedHits`, APPENDED:
     //    each attack's hit events of the tick, written by its detection system and applied and
     //    cleared by routing in the same pre-integrate pass.
+    //    [og-brawler-feature-separation G2b] The fifth and seventh elements are renamed, not moved: routing's two slices are
+    //    brawlerHitRouting::derivedState::InboundHit and ::ReportedHits, in HitRoutingDerivedState.h.
     //    [og-brawler-feature-separation P3] Eighth element: `brawlerGround::GroundSample`, APPENDED, the ground sub-simulation's slice.
     STATIC_REQUIRE(std::is_same_v<
         simulatableBrawler::DerivedState,
@@ -631,9 +633,9 @@ TEST_CASE("DAttack.SimulatableBrawler.DerivedStateIsOffWire", "[DAttack][Simulat
                                    dAttackGuardSimulation::DerivedState,
                                    brawlerProjectileSimulation::DerivedState,
                                    brawlerMovementSimulation::DerivedState,
-                                   brawlerInboundHit::DerivedState,
+                                   brawlerHitRouting::derivedState::InboundHit,
                                    brawlerRingout::DerivedState,
-                                   brawlerAttack::ReportedHits,
+                                   brawlerHitRouting::derivedState::ReportedHits,
                                    brawlerGround::GroundSample>>);
 
     // 5. THE COPY STILL CARRIES THE SCRATCH. AllState is copied wholesale every
@@ -642,24 +644,24 @@ TEST_CASE("DAttack.SimulatableBrawler.DerivedStateIsOffWire", "[DAttack][Simulat
     //    gave memberwise copy for free; this pins that the tuple does the same,
     //    through get<>/edit<> rather than through member names.
     simulatableBrawler::AllState allState;
-    allState.editDerivedState().edit<brawlerInboundHit::DerivedState>().wasHitThisTick = true;
+    allState.editDerivedState().edit<brawlerHitRouting::derivedState::InboundHit>().wasHitThisTick = true;
     // [og-attackstatetransition-cleanup task 4] wasProjectileBlockedThisTick left the slice; the
     // second bool this pin carries is now wasGuardBlockedThisTick.
     allState.editDerivedState()
-        .edit<brawlerInboundHit::DerivedState>().wasGuardBlockedThisTick = true;
+        .edit<brawlerHitRouting::derivedState::InboundHit>().wasGuardBlockedThisTick = true;
     allState.editDerivedState()
         .edit<brawlerProjectileSimulation::DerivedState>().hits.push_back({});
 
     const simulatableBrawler::AllState vizCopy = allState;
-    REQUIRE(vizCopy.getDerivedState().get<brawlerInboundHit::DerivedState>().wasHitThisTick);
+    REQUIRE(vizCopy.getDerivedState().get<brawlerHitRouting::derivedState::InboundHit>().wasHitThisTick);
     REQUIRE(vizCopy.getDerivedState()
-                .get<brawlerInboundHit::DerivedState>().wasGuardBlockedThisTick);
+                .get<brawlerHitRouting::derivedState::InboundHit>().wasGuardBlockedThisTick);
     REQUIRE(vizCopy.getDerivedState()
                 .get<brawlerProjectileSimulation::DerivedState>().hits.size() == 1u);
 
     // ...and the copy is a COPY: mutating the original does not reach into it.
-    allState.editDerivedState().edit<brawlerInboundHit::DerivedState>().wasHitThisTick = false;
-    REQUIRE(vizCopy.getDerivedState().get<brawlerInboundHit::DerivedState>().wasHitThisTick);
+    allState.editDerivedState().edit<brawlerHitRouting::derivedState::InboundHit>().wasHitThisTick = false;
+    REQUIRE(vizCopy.getDerivedState().get<brawlerHitRouting::derivedState::InboundHit>().wasHitThisTick);
 
     // 6. THE DEFAULTED CONSTRUCTION STILL RUNS EACH SLICE'S OWN CONSTRUCTOR.
     //    The radial slice reserves kMaxHitTargetsPerSwing (3) entries in each of its two hit
@@ -684,7 +686,7 @@ TEST_CASE("DAttack.SimulatableBrawler.DerivedStateIsOffWire", "[DAttack][Simulat
         >= dAttackRadialSimulation::kMaxHitTargetsPerSwing);
     REQUIRE(fresh.get<dAttackRadialSimulation::DerivedState>().getGuardHits().capacity()
         >= dAttackRadialSimulation::kMaxHitTargetsPerSwing);
-    REQUIRE_FALSE(fresh.get<brawlerInboundHit::DerivedState>().wasHitThisTick);
+    REQUIRE_FALSE(fresh.get<brawlerHitRouting::derivedState::InboundHit>().wasHitThisTick);
 }
 
 
@@ -1139,7 +1141,7 @@ TEST_CASE("DAttack.SimulatableBrawler.ReplayAnchoredOnHitTickConvergesInOneCorre
     const auto deliverHit = [&](FPeer& peer)
     {
         auto& slice = peer.character.editAllState().editDerivedState()
-            .edit<brawlerInboundHit::DerivedState>();
+            .edit<brawlerHitRouting::derivedState::InboundHit>();
         slice.wasHitThisTick = true;
         slice.reactionKind   = HitReactionKind::Knockback;
         slice.knockbackSpeed = spec.knockbackSpeed;
@@ -1150,7 +1152,7 @@ TEST_CASE("DAttack.SimulatableBrawler.ReplayAnchoredOnHitTickConvergesInOneCorre
     const auto clearSlice = [&](FPeer& peer)
     {
         peer.character.editAllState().editDerivedState()
-            .edit<brawlerInboundHit::DerivedState>() = brawlerInboundHit::DerivedState{};
+            .edit<brawlerHitRouting::derivedState::InboundHit>() = brawlerHitRouting::derivedState::InboundHit{};
     };
 
     // ---- ticks 1..T: no hits anywhere; both peers agree.

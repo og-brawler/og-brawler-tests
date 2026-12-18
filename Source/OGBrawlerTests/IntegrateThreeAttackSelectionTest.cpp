@@ -8,6 +8,7 @@
 // [Task 36] InvalidAttackSequenceId / kHadoukenSequenceSentinel relocated here; this TU
 // references both constants directly (transitively visible, but made explicit).
 #include "OGBrawler/Attack/AttackId.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 // [Task 35] CharacterBindings relocated here; the fake-bindings construction sites below
 // (brace-init via setCharacterBindings) construct it directly.
 #include "OGBrawler/Movement/BrawlerMovementSimulation.h"
@@ -167,7 +168,7 @@ TEST_CASE("DAttack.Integrate3.InboundHitTransitionsToHitFlinch", "[DAttack][HitF
         // bool — and the duration is read from the shipped projectile spec (a Stun at 0.3 s,
         // today's value) rather than re-typed, so this case still measures the authored number.
         auto& slice = character.editAllState().editDerivedState()
-            .edit<brawlerInboundHit::DerivedState>();
+            .edit<brawlerHitRouting::derivedState::InboundHit>();
         slice.wasHitThisTick = inboundHit;
         slice.reactionKind   = staticData.m_projectileHitReaction.kind;
         slice.flinchDuration = staticData.m_projectileHitReaction.lockoutDuration;
@@ -277,7 +278,7 @@ struct FMachineRig
     {
         const bool knockback = spec.kind == HitReactionKind::Knockback;
         auto& slice = character.editAllState().editDerivedState()
-            .edit<brawlerInboundHit::DerivedState>();
+            .edit<brawlerHitRouting::derivedState::InboundHit>();
         slice.wasHitThisTick = true;
         slice.reactionKind   = spec.kind;
         slice.knockbackSpeed = knockback ? spec.knockbackSpeed : 0.f;
@@ -310,7 +311,7 @@ struct FMachineRig
                             input, physAdapter, queryAdapter, staticData);
         // The routing pass owns the one-shot: it clears the whole slice at the top of every tick.
         character.editAllState().editDerivedState()
-            .edit<brawlerInboundHit::DerivedState>() = brawlerInboundHit::DerivedState{};
+            .edit<brawlerHitRouting::derivedState::InboundHit>() = brawlerHitRouting::derivedState::InboundHit{};
     }
 };
 }

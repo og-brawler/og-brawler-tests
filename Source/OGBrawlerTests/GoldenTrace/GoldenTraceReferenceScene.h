@@ -25,6 +25,7 @@
 
 #include "OGSimulation/OGAssert.h"
 #include "OGSimulation/SimulationFrame.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/BrawlerMotionMatching.h"
 #include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
@@ -306,7 +307,7 @@ Events observe(OnTick&& onTick = NoTickPrinter{})
             const simulatableBrawler::PlayerInput input = ScenarioT::inputAt(id, tick);
             const dAttackMachineSimulation::PlayerInputView view = machineViewOf(input);
             const auto& all = scene.storage.template get<SimulatableBrawler>(id).getAllState();
-            const auto& inbound = all.getDerivedState().template get<brawlerInboundHit::DerivedState>();
+            const auto& inbound = all.getDerivedState().template get<brawlerHitRouting::derivedState::InboundHit>();
             const auto& movement = all.getState().template get<brawlerMovementSimulation::State>();
             const auto& capsule = brawlerMovementSimulation::PhysicsDeclaration::bodyStateOf(movement);
 
@@ -444,7 +445,7 @@ Events observe(OnTick&& onTick = NoTickPrinter{})
                     const auto& targetInbound = scene.storage.template get<SimulatableBrawler>(target)
                                                     .getAllState()
                                                     .getDerivedState()
-                                                    .template get<brawlerInboundHit::DerivedState>();
+                                                    .template get<brawlerHitRouting::derivedState::InboundHit>();
                     const HitReactionSpec& row = scene.staticData.m_projectileHitOnFlinchReaction;
                     if (targetInbound.wasHitThisTick && targetInbound.reactionKind == row.kind
                         && row.kind != scene.staticData.m_projectileHitReaction.kind)

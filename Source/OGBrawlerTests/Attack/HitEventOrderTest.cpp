@@ -6,6 +6,7 @@
 
 #include "OGBrawler/Attack/HitEvent.h"
 #include "OGBrawler/Attack/HitReaction.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/Attack/HitTargets.h"
 #include "OGBrawler/SimulatableBrawler.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
@@ -151,14 +152,14 @@ TEST_CASE("HitEventOrder.EqualKeysKeepTheOrderTheyWereReportedIn", "[DAttack]")
 TEST_CASE("HitEventOrder.ReportedHitsReservesAndGrowsPastTheReservation", "[DAttack]")
 {
     using namespace hitEventOrderTests;
-    brawlerAttack::ReportedHits reported;
+    brawlerHitRouting::derivedState::ReportedHits reported;
     CHECK(reported.events.empty());
-    CHECK(reported.events.capacity() >= brawlerAttack::kReportedHitsReservation);
+    CHECK(reported.events.capacity() >= brawlerHitRouting::derivedState::kReportedHitsReservation);
     CHECK_FALSE(reported.attackerGuardBlocked);
-    for (std::uint32_t i = 0u; i <= brawlerAttack::kReportedHitsReservation; ++i)
+    for (std::uint32_t i = 0u; i <= brawlerHitRouting::derivedState::kReportedHitsReservation; ++i)
         reported.events.push_back(event(0u, SameTickPrecedence::Normal, 0u, i).event);
-    CHECK(reported.events.size() == brawlerAttack::kReportedHitsReservation + 1u);
-    CHECK(reported.events.back().targetRootBodyId.value == brawlerAttack::kReportedHitsReservation);
+    CHECK(reported.events.size() == brawlerHitRouting::derivedState::kReportedHitsReservation + 1u);
+    CHECK(reported.events.back().targetRootBodyId.value == brawlerHitRouting::derivedState::kReportedHitsReservation);
 }
 
 TEST_CASE("HitTargets.FindsACharacterByItsRootBody", "[DAttack][SimulatableBrawler]")

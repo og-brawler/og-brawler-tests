@@ -2,7 +2,7 @@
 #if WITH_LOW_LEVEL_TESTS
 
 #include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
-#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/Attack/HitTargets.h"
 #include "OGBrawler/Attacks/Radial/RadialHitDetectionSystem.h"
 #include "OGBrawler/Attacks/Radial/RadialHitReport.h"
@@ -94,15 +94,15 @@ namespace
             const brawlerAttack::HitTargets targets(sorted);
             for (auto& attacker : sorted)
                 brawlerRadial::reportHits(attacker, targets, staticData,
-                    attacker.deps.externalDerived.edit<brawlerAttack::ReportedHits>());
+                    attacker.deps.externalDerived.edit<brawlerHitRouting::derivedState::ReportedHits>());
         }
 
-        const brawlerInboundHit::DerivedState& route()
+        const brawlerHitRouting::derivedState::InboundHit& route()
         {
             reportPosedHits();
             system.preIntegrate(SimulationTimeStep(5u, false, false, false, 1.f / 60.f),
                 makeSystemView<brawlerHitRouting::System::PreIntegrate>(storage), staticData);
-            return brawler(kTarget).getAllState().getDerivedState().get<brawlerInboundHit::DerivedState>();
+            return brawler(kTarget).getAllState().getDerivedState().get<brawlerHitRouting::derivedState::InboundHit>();
         }
     };
 
@@ -193,7 +193,7 @@ TEST_CASE("GroundAlignedHitRouting.MeleeKnockbackWritesTheNormalisedTangent", "[
         rig.setPositions(attacker, target);
         rig.setAim(aimAngle, aimAxis);
         rig.raiseMelee(0u, tangent);
-        const brawlerInboundHit::DerivedState& slice = rig.route();
+        const brawlerHitRouting::derivedState::InboundHit& slice = rig.route();
         const glm::vec3 expected = tangent / std::sqrt(glm::dot(tangent, tangent));
         INFO("tangent " << tangent.x << ", " << tangent.y << ", " << tangent.z << ": |world - t/|t|| = "
             << maxAbsDifference(slice.hitDirectionWorld, expected));
@@ -217,7 +217,7 @@ TEST_CASE("GroundAlignedHitRouting.MeleeTangentWithNoGroundProjectionWritesTheHo
     rig.setPositions(attacker, target);
     rig.setAim(aimAngle, aimAxis);
     rig.raiseMelee(2u, vertical);
-    const brawlerInboundHit::DerivedState& slice = rig.route();
+    const brawlerHitRouting::derivedState::InboundHit& slice = rig.route();
     const glm::vec2 xy = todayMeleeXY(vertical, attacker, target, aimAngle, aimAxis);
     CHECK(sameBits(slice.hitDirectionXY, xy));
     CHECK(sameBits(slice.hitDirectionWorld, simFrame::compose(xy, 0.f)));
@@ -244,7 +244,7 @@ TEST_CASE("GroundAlignedHitRouting.AuthoredRowRotatesIntoTheAttackersGroundFrame
         rig.setPositions(attacker, target);
         rig.setAim(ic.angle, ic.axis);
         rig.raiseMelee(0u, tangent);
-        const brawlerInboundHit::DerivedState& slice = rig.route();
+        const brawlerHitRouting::derivedState::InboundHit& slice = rig.route();
 
         const glm::vec3 expected = glm::normalize(frame * glm::normalize(simFrame::kForward + simFrame::kUp));
         const glm::vec3 aimInPlane = frame * simFrame::kForward;
@@ -290,7 +290,7 @@ TEST_CASE("GroundAlignedHitRouting.DirectionXYIsTodaysOnEveryFallbackPath", "[DA
             rig.setPositions(k.attacker, k.target);
             rig.setAim(k.angle, k.axis);
             rig.raiseMelee(1u, k.tangent);
-            const brawlerInboundHit::DerivedState& slice = rig.route();
+            const brawlerHitRouting::derivedState::InboundHit& slice = rig.route();
             const glm::vec2 expected = todayMeleeXY(k.tangent, k.attacker, k.target, k.angle, k.axis);
             INFO(k.name << ", authored row " << authored << ": xy = " << slice.hitDirectionXY.x << ", " << slice.hitDirectionXY.y
                 << ", today = " << expected.x << ", " << expected.y);

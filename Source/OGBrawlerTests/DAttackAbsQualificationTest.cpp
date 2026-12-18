@@ -45,6 +45,7 @@
 #include "catch_amalgamated.hpp"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSequence.h"
 #include "OGBrawler/Attack/AttackId.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
 #include "OGBrawler/CollisionCategoryConstants.h"
 #include "OGSimulation/SimulationComposite.h"
@@ -175,8 +176,8 @@ static dAttackRadialSimulation::InitialConditions machineTick(const glm::vec3& a
         composite(dAttackMachineSimulation::State{},     // Idle by default
             dAttackRadialSimulation::State{}, dAttackRadialSimulation::InitialConditions{},
             brawlerProjectileSimulation::InitialConditions{});
-    SimulationComposite<brawlerGround::GroundSample, brawlerInboundHit::DerivedState> derived(
-        brawlerGround::GroundSample{}, brawlerInboundHit::DerivedState{});
+    SimulationComposite<brawlerGround::GroundSample, brawlerHitRouting::derivedState::InboundHit> derived(
+        brawlerGround::GroundSample{}, brawlerHitRouting::derivedState::InboundHit{});
     auto deps = makeDependencies<dAttackMachineSimulation::Dependencies>(composite, derived);
     const simulatableBrawler::CharacterBindings bindings{ BodyId{ 1u } };
 

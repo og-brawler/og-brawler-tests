@@ -11,7 +11,7 @@
 #include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
 #include "OGBrawler/Attack/AttackId.h"
 #include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"
-#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
 #include "OGBrawler/Attack/HitTargets.h"
 #include "OGBrawler/Attacks/Projectile/ProjectileHitDetectionSystem.h"
@@ -213,7 +213,7 @@ struct FAttackRig
         if (blockThisTick)
             blockedSlotAtTheBlockTick = projectiles().slots[lastBlockedSlot];
         character.editAllState().editDerivedState()
-            .edit<brawlerInboundHit::DerivedState>() = brawlerInboundHit::DerivedState{};
+            .edit<brawlerHitRouting::derivedState::InboundHit>() = brawlerHitRouting::derivedState::InboundHit{};
         character.editAllState().editDerivedState()
             .edit<brawlerProjectileSimulation::DerivedState>().detectedThisTick.fill(
                 brawlerProjectileSimulation::SlotDetection{});
@@ -263,7 +263,7 @@ struct FAttackRig
         detected.objectPosition     = detected.targetRootPosition - slot.spawnDir * 0.4f;
         auto sorted = makeSystemView<brawlerProjectile::HitDetectionPreIntegrate>(storage).of<SimulatableBrawler>().sortedById();
         brawlerProjectile::reportHits(sorted.front(), brawlerAttack::HitTargets(sorted), staticData,
-            sorted.front().deps.externalDerived.edit<brawlerAttack::ReportedHits>());
+            sorted.front().deps.externalDerived.edit<brawlerHitRouting::derivedState::ReportedHits>());
         routing.preIntegrate(step, makeSystemView<brawlerHitRouting::System::PreIntegrate>(storage), staticData);
     }
 
@@ -582,7 +582,7 @@ TEST_CASE("DAttack.AttackTransitions.DualPressOnAGuardBlockTickQueuesNothing", "
             REQUIRE(rig.radial().attackTimer > 0.3f);
 
         rig.character.editAllState().editDerivedState()
-            .edit<brawlerInboundHit::DerivedState>().wasGuardBlockedThisTick = true;
+            .edit<brawlerHitRouting::derivedState::InboundHit>().wasGuardBlockedThisTick = true;
         const TickRecord blocked = rig.tick(true, true);
 
         INFO((insideRestartWindow ? "block inside the 0.1 s restart window" : "block past 0.3 s") << "\n" << rig.trace());

@@ -42,7 +42,7 @@
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 #include "../../BrawlerTestInputs.h"
 #include "OGBrawler/Attack/HitReaction.h"
-#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
 #include "OGBrawler/InputSequence/InputSequence.h"
@@ -147,7 +147,7 @@ struct FRoutingRig
         const brawlerAttack::HitTargets targets(sorted);
         for (auto& attacker : sorted)
             brawlerProjectile::reportHits(attacker, targets, staticData,
-                attacker.deps.externalDerived.edit<brawlerAttack::ReportedHits>());
+                attacker.deps.externalDerived.edit<brawlerHitRouting::derivedState::ReportedHits>());
     }
 
     // Pose the shooter's projectile slot 1 BLOCKED by a guard, the way the detector's projectile
@@ -173,10 +173,10 @@ struct FRoutingRig
         machine.m_hitReaction  = reaction;
     }
 
-    const brawlerInboundHit::DerivedState& inbound(unsigned int id)
+    const brawlerHitRouting::derivedState::InboundHit& inbound(unsigned int id)
     {
         return brawler(id).getAllState().getDerivedState()
-            .get<brawlerInboundHit::DerivedState>();
+            .get<brawlerHitRouting::derivedState::InboundHit>();
     }
 
     float launchDecel() const { return staticData.m_movementStaticData.launchDecel; }
@@ -205,7 +205,7 @@ TEST_CASE("HitRouting.ProjectileHitStunsInPlace", "[SimulatableBrawler][HitRouti
         rig.raiseProjectileHit(0u, 1u, glm::vec3(1.f, 0.f, -0.f));
         rig.route(13u);
 
-        const brawlerInboundHit::DerivedState& slice = rig.inbound(1u);
+        const brawlerHitRouting::derivedState::InboundHit& slice = rig.inbound(1u);
         INFO("projectile: kind=" << int(slice.reactionKind) << " speed=" << slice.knockbackSpeed
              << " dwell=" << slice.flinchDuration);
         REQUIRE(slice.wasHitThisTick);
@@ -256,7 +256,7 @@ TEST_CASE("HitRouting.ProjectileHitStunsInPlace", "[SimulatableBrawler][HitRouti
         rig.raiseProjectileHit(0u, 1u, glm::vec3(1.f, 0.f, -0.f));  // ...but fired along +Y
         rig.route(13u);
 
-        const brawlerInboundHit::DerivedState& slice = rig.inbound(1u);
+        const brawlerHitRouting::derivedState::InboundHit& slice = rig.inbound(1u);
         INFO("flipped spec: dir=(" << slice.hitDirectionXY.x << ", " << slice.hitDirectionXY.y
              << ") dwell=" << slice.flinchDuration);
         REQUIRE(slice.reactionKind == HitReactionKind::Knockback);
@@ -300,7 +300,7 @@ TEST_CASE("HitRouting.ProjectileOutcomeIsRoutedWhateverTheStepKind",
         rig.raiseProjectileHit(0u, 1u, glm::vec3(0.f, 0.f, -1.f));
         rig.raiseProjectileBlock(0u);
         rig.routeStep(step);
-        const brawlerInboundHit::DerivedState& shooter = rig.inbound(0u);
+        const brawlerHitRouting::derivedState::InboundHit& shooter = rig.inbound(0u);
         return Routed{ rig.inbound(1u).wasHitThisTick,
                        !shooter.wasHitThisTick && !shooter.wasGuardBlockedThisTick };
     };
@@ -394,7 +394,7 @@ TEST_CASE("HitRouting.ProjectileOnFlinchLaunchesElseStuns", "[SimulatableBrawler
         rig.raiseProjectileHit(0u, 1u, glm::vec3(1.f, 0.f, -0.f));
         rig.route(13u);
 
-        const brawlerInboundHit::DerivedState& slice = rig.inbound(1u);
+        const brawlerHitRouting::derivedState::InboundHit& slice = rig.inbound(1u);
         INFO(row.what << ": kind=" << int(slice.reactionKind) << " speed=" << slice.knockbackSpeed
              << " dwell=" << slice.flinchDuration << " dir=(" << slice.hitDirectionXY.x << ", "
              << slice.hitDirectionXY.y << ")");
@@ -448,8 +448,8 @@ TEST_CASE("ProjectileReport.AHitOnTheShooterIsNotReported", "[SimulatableBrawler
     FRoutingRig rig;
     rig.setPosition(0u, glm::vec3(0.f));
     rig.setPosition(1u, glm::vec3(0.f, 0.f, -3.f));
-    const brawlerAttack::ReportedHits& reported =
-        rig.brawler(0u).getAllState().getDerivedState().get<brawlerAttack::ReportedHits>();
+    const brawlerHitRouting::derivedState::ReportedHits& reported =
+        rig.brawler(0u).getAllState().getDerivedState().get<brawlerHitRouting::derivedState::ReportedHits>();
 
     // CONTROL: the same shot posed on the other character is reported.
     rig.raiseProjectileHit(0u, 1u, glm::vec3(1.f, 0.f, -0.f));
@@ -458,7 +458,7 @@ TEST_CASE("ProjectileReport.AHitOnTheShooterIsNotReported", "[SimulatableBrawler
     REQUIRE(reported.events[0].targetRootBodyId.value == rig.rootBodyId(1u).value);
 
     // THE CASE: the shooter's own root body.
-    rig.brawler(0u).editAllState().editDerivedState().edit<brawlerAttack::ReportedHits>().events.clear();
+    rig.brawler(0u).editAllState().editDerivedState().edit<brawlerHitRouting::derivedState::ReportedHits>().events.clear();
     rig.raiseProjectileHit(0u, 0u, glm::vec3(1.f, 0.f, -0.f));
     rig.reportPosedHits();
     REQUIRE(reported.events.empty());

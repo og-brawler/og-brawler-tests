@@ -5,7 +5,7 @@
 #include "GoldenTraceFormat.h"
 #include "GoldenTraceScene.h"
 
-#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"
 #include "OGBrawler/BrawlerRingoutScoreSystem.h"
 #include "OGBrawler/BrawlerRingoutSimulation.h"
@@ -45,7 +45,7 @@ struct CoreGoldenFields
         recorder.exact(prefix + "ringout.respawnAtTick", ringout.respawnAtTick);
         recorder.exact(prefix + "ringout.score", scene.systems.template get<brawlerRingout::ScoreSystem>().scoreOf(id));
 
-        const auto& inbound = derived.get<brawlerInboundHit::DerivedState>();
+        const auto& inbound = derived.get<brawlerHitRouting::derivedState::InboundHit>();
         recorder.exact(prefix + "hit.inboundHit", inbound.wasHitThisTick ? 1u : 0u);
         recorder.exact(prefix + "hit.inboundGuardBlocked", inbound.wasGuardBlockedThisTick ? 1u : 0u);
         recorder.planar(prefix + "hit.inboundDirection", inbound.hitDirectionXY);

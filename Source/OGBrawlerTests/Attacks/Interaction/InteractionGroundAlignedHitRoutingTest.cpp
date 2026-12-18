@@ -2,7 +2,7 @@
 #if WITH_LOW_LEVEL_TESTS
 
 #include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
-#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/Attack/HitTargets.h"
 #include "OGBrawler/Attacks/Projectile/ProjectileHitDetectionSystem.h"
 #include "OGBrawler/Attacks/Projectile/ProjectileHitReport.h"
@@ -38,7 +38,7 @@
 using brawlerRadial::HitDirectionSource;
 
 static_assert(std::is_aggregate_v<HitReactionSpec>);
-static_assert(!Serializable<brawlerInboundHit::DerivedState>);
+static_assert(!Serializable<brawlerHitRouting::derivedState::InboundHit>);
 static_assert(static_cast<std::uint8_t>(HitDirectionSource::SwingTangent) == 0u);
 
 template <typename RowT>
@@ -127,20 +127,20 @@ namespace
             const brawlerAttack::HitTargets radialTargets(radial);
             for (auto& attacker : radial)
                 brawlerRadial::reportHits(attacker, radialTargets, staticData,
-                    attacker.deps.externalDerived.edit<brawlerAttack::ReportedHits>());
+                    attacker.deps.externalDerived.edit<brawlerHitRouting::derivedState::ReportedHits>());
             auto projectile = makeSystemView<brawlerProjectile::HitDetectionPreIntegrate>(storage).of<SimulatableBrawler>().sortedById();
             const brawlerAttack::HitTargets projectileTargets(projectile);
             for (auto& attacker : projectile)
                 brawlerProjectile::reportHits(attacker, projectileTargets, staticData,
-                    attacker.deps.externalDerived.edit<brawlerAttack::ReportedHits>());
+                    attacker.deps.externalDerived.edit<brawlerHitRouting::derivedState::ReportedHits>());
         }
 
-        const brawlerInboundHit::DerivedState& route()
+        const brawlerHitRouting::derivedState::InboundHit& route()
         {
             reportPosedHits();
             system.preIntegrate(SimulationTimeStep(5u, false, false, false, 1.f / 60.f),
                 makeSystemView<brawlerHitRouting::System::PreIntegrate>(storage), staticData);
-            return brawler(kTarget).getAllState().getDerivedState().get<brawlerInboundHit::DerivedState>();
+            return brawler(kTarget).getAllState().getDerivedState().get<brawlerHitRouting::derivedState::InboundHit>();
         }
     };
 
@@ -172,7 +172,7 @@ TEST_CASE("GroundAlignedHitRouting.StunWritesAZeroDirection", "[DAttack]")
         rig.setPositions(glm::vec3(0.f), glm::vec3(1.f, 0.f, -1.f));
         rig.setAim(0.3f, glm::vec3(0.f, 1.f, 0.f));
         rig.raiseMelee(dAttackDirection::kForwardSequenceId, slopeAttackerFrame(0.4f) * glm::vec3(0.f, -1.f, -0.5f));
-        const brawlerInboundHit::DerivedState& slice = rig.route();
+        const brawlerHitRouting::derivedState::InboundHit& slice = rig.route();
         CHECK(slice.wasHitThisTick);
         CHECK(slice.reactionKind == HitReactionKind::Stun);
         CHECK(sameBits(slice.hitDirectionWorld, glm::vec3(0.f)));
@@ -184,7 +184,7 @@ TEST_CASE("GroundAlignedHitRouting.StunWritesAZeroDirection", "[DAttack]")
         rig.staticData.m_radial.m_hitReactions[dAttackDirection::kForwardSequenceId].authoredDirection = glm::normalize(simFrame::kForward + simFrame::kUp);
         rig.setPositions(glm::vec3(0.f), glm::vec3(1.f, 0.f, -1.f));
         rig.raiseMelee(dAttackDirection::kForwardSequenceId, glm::vec3(0.6f, 0.f, -1.7f));
-        const brawlerInboundHit::DerivedState& slice = rig.route();
+        const brawlerHitRouting::derivedState::InboundHit& slice = rig.route();
         CHECK(slice.reactionKind == HitReactionKind::Stun);
         CHECK(sameBits(slice.hitDirectionWorld, glm::vec3(0.f)));
     }
@@ -192,7 +192,7 @@ TEST_CASE("GroundAlignedHitRouting.StunWritesAZeroDirection", "[DAttack]")
         Rig rig;
         rig.setPositions(glm::vec3(0.f), glm::vec3(1.f, 0.f, -1.f));
         rig.raiseProjectile(glm::normalize(glm::vec3(0.3f, 0.5f, -0.8f)), false);
-        const brawlerInboundHit::DerivedState& slice = rig.route();
+        const brawlerHitRouting::derivedState::InboundHit& slice = rig.route();
         CHECK(slice.wasHitThisTick);
         CHECK(slice.reactionKind == HitReactionKind::Stun);
         CHECK(sameBits(slice.hitDirectionWorld, glm::vec3(0.f)));

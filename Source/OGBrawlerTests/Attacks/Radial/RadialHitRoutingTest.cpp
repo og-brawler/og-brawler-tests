@@ -42,7 +42,7 @@
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 #include "../../BrawlerTestInputs.h"
 #include "OGBrawler/Attack/HitReaction.h"
-#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSequence.h"
@@ -184,13 +184,13 @@ struct FRoutingRig
         const brawlerAttack::HitTargets targets(sorted);
         for (auto& attacker : sorted)
             brawlerRadial::reportHits(attacker, targets, staticData,
-                attacker.deps.externalDerived.edit<brawlerAttack::ReportedHits>());
+                attacker.deps.externalDerived.edit<brawlerHitRouting::derivedState::ReportedHits>());
     }
 
-    const brawlerInboundHit::DerivedState& inbound(unsigned int id)
+    const brawlerHitRouting::derivedState::InboundHit& inbound(unsigned int id)
     {
         return brawler(id).getAllState().getDerivedState()
-            .get<brawlerInboundHit::DerivedState>();
+            .get<brawlerHitRouting::derivedState::InboundHit>();
     }
 
     float launchDecel() const { return staticData.m_movementStaticData.launchDecel; }
@@ -523,13 +523,13 @@ struct FEndToEndRig
             }
             sample.hitsThisTick   = radialDerived.getHitsThisTick().size();
             sample.wasHitThisTick = brawler(1u).getAllState().getDerivedState()
-                .get<brawlerInboundHit::DerivedState>().wasHitThisTick;
+                .get<brawlerHitRouting::derivedState::InboundHit>().wasHitThisTick;
             sample.hitDirectionXY = brawler(1u).getAllState().getDerivedState()
-                .get<brawlerInboundHit::DerivedState>().hitDirectionXY;
+                .get<brawlerHitRouting::derivedState::InboundHit>().hitDirectionXY;
             sample.reactionKind   = brawler(1u).getAllState().getDerivedState()
-                .get<brawlerInboundHit::DerivedState>().reactionKind;
+                .get<brawlerHitRouting::derivedState::InboundHit>().reactionKind;
             sample.knockbackSpeed = brawler(1u).getAllState().getDerivedState()
-                .get<brawlerInboundHit::DerivedState>().knockbackSpeed;
+                .get<brawlerHitRouting::derivedState::InboundHit>().knockbackSpeed;
             sample.targetMachine  = targetState.get<dAttackMachineSimulation::State>().m_currentState;
             sample.attackerMachine = brawler(0u).getAllState().getState()
                 .get<dAttackMachineSimulation::State>().m_currentState;
@@ -615,7 +615,7 @@ TEST_CASE("HitRouting.PerAttackReactionTableIsAuthoritative",
         rig.route(7u);
 
         const HitReactionSpec& spec = rig.staticData.m_hitReactions[row.sequenceId].reaction;
-        const brawlerInboundHit::DerivedState& slice = rig.inbound(1u);
+        const brawlerHitRouting::derivedState::InboundHit& slice = rig.inbound(1u);
         INFO(row.what << " (seq " << row.sequenceId << "): kind=" << int(slice.reactionKind)
              << " speed=" << slice.knockbackSpeed << " dwell=" << slice.flinchDuration
              << " dir=(" << slice.hitDirectionXY.x << ", " << slice.hitDirectionXY.y << ")");
@@ -664,7 +664,7 @@ TEST_CASE("HitRouting.PerAttackReactionTableIsAuthoritative",
     // reader remembers to gate on `wasHitThisTick`.
     rig.clearRadialHits(0u);
     rig.route(8u);
-    const brawlerInboundHit::DerivedState& cleared = rig.inbound(1u);
+    const brawlerHitRouting::derivedState::InboundHit& cleared = rig.inbound(1u);
     REQUIRE_FALSE(cleared.wasHitThisTick);
     REQUIRE_FALSE(cleared.wasGuardBlockedThisTick);   // [og-attackstatetransition-cleanup task 4] was the other attack's blocked bit, which left the slice
     REQUIRE(cleared.reactionKind == HitReactionKind::Stun);
@@ -1156,7 +1156,7 @@ namespace hitRoutingTests
 {
 // [og-brawler-feature-separation A12b rework 1] Every field of the slice at its reset value: no
 // reaction, no direction, no guard-block flag.
-inline void requireNoReaction(const brawlerInboundHit::DerivedState& slice)
+inline void requireNoReaction(const brawlerHitRouting::derivedState::InboundHit& slice)
 {
     REQUIRE_FALSE(slice.wasHitThisTick);
     REQUIRE_FALSE(slice.wasGuardBlockedThisTick);
@@ -1219,8 +1219,8 @@ TEST_CASE("RadialReport.AHitOnTheAttackerIsNotReported", "[SimulatableBrawler][D
     rig.setPosition(0u, glm::vec3(0.f, 0.f, 0.f));
     rig.setPosition(1u, glm::vec3(0.f, 0.f, -1.f));
     rig.setSequence(0u, dAttackDirection::kRightSequenceId);
-    const brawlerAttack::ReportedHits& reported =
-        rig.brawler(0u).getAllState().getDerivedState().get<brawlerAttack::ReportedHits>();
+    const brawlerHitRouting::derivedState::ReportedHits& reported =
+        rig.brawler(0u).getAllState().getDerivedState().get<brawlerHitRouting::derivedState::ReportedHits>();
 
     // CONTROL: the same swing posed on the other character is reported.
     rig.raiseRadialHit(0u, 1u);
@@ -1229,7 +1229,7 @@ TEST_CASE("RadialReport.AHitOnTheAttackerIsNotReported", "[SimulatableBrawler][D
     REQUIRE(reported.events[0].targetRootBodyId.value == rig.rootBodyId(1u).value);
 
     // THE CASE: the attacker's own root body.
-    rig.brawler(0u).editAllState().editDerivedState().edit<brawlerAttack::ReportedHits>().events.clear();
+    rig.brawler(0u).editAllState().editDerivedState().edit<brawlerHitRouting::derivedState::ReportedHits>().events.clear();
     rig.clearRadialHits(0u);
     rig.raiseRadialHit(0u, 0u);
     rig.reportPosedHits();

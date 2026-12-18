@@ -38,7 +38,7 @@
 #include "OGBrawler/SimulatableBrawler.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 #include "../../BrawlerTestInputs.h"
-#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"
 #include "OGBrawler/Movement/BrawlerMovementSimulation.h"
@@ -258,9 +258,9 @@ struct Rig
     }
     DAttackState attackerMachine() { return machine(0u); }
 
-    const brawlerInboundHit::DerivedState& inbound(unsigned int id)
+    const brawlerHitRouting::derivedState::InboundHit& inbound(unsigned int id)
     {
-        return brawler(id).getAllState().getDerivedState().get<brawlerInboundHit::DerivedState>();
+        return brawler(id).getAllState().getDerivedState().get<brawlerHitRouting::derivedState::InboundHit>();
     }
 
     // The wire State of both characters at the end of a tick: what prepareResimAll restores.

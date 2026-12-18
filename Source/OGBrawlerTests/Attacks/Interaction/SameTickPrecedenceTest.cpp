@@ -5,9 +5,8 @@
 #include "catch_amalgamated.hpp"
 
 #include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
-#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"
-#include "OGBrawler/Attack/HitEvent.h"
 #include "OGBrawler/Attack/HitReaction.h"
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
 #include "OGBrawler/Attacks/Projectile/ProjectileHitDetectionSystem.h"
@@ -112,15 +111,15 @@ struct Scene
 
 struct Outcome
 {
-    brawlerInboundHit::DerivedState target{};
+    brawlerHitRouting::derivedState::InboundHit target{};
     std::size_t                     radialHits     = 0u;
     std::size_t                     projectileHits = 0u;
     bool                            reportsEmpty   = false;
-    brawlerInboundHit::DerivedState targetNextPass{};
+    brawlerHitRouting::derivedState::InboundHit targetNextPass{};
     bool                            reportsEmptyNextPass = false;
 };
 
-inline bool sameSlice(const brawlerInboundHit::DerivedState& a, const brawlerInboundHit::DerivedState& b)
+inline bool sameSlice(const brawlerHitRouting::derivedState::InboundHit& a, const brawlerHitRouting::derivedState::InboundHit& b)
 {
     return a.wasHitThisTick == b.wasHitThisTick
         && a.wasGuardBlockedThisTick == b.wasGuardBlockedThisTick
@@ -136,7 +135,7 @@ inline bool everyReportEmpty(SimulationObjectStorage<SimulatableBrawler>& storag
     bool empty = true;
     storage.forEachSimulatable<SimulatableBrawler>([&empty](unsigned int, SimulatableBrawler& brawler)
     {
-        const auto& reported = brawler.getAllState().getDerivedState().get<brawlerAttack::ReportedHits>();
+        const auto& reported = brawler.getAllState().getDerivedState().get<brawlerHitRouting::derivedState::ReportedHits>();
         empty = empty && reported.events.empty() && !reported.attackerGuardBlocked;
     });
     return empty;
@@ -208,7 +207,7 @@ Outcome run(const Scene& scene)
     exec.firePreIntegrate(SimulationTimeStep(2u, false, false, false, kDt), storage, staticData, true);
 
     Outcome outcome;
-    outcome.target = brawler(kTarget).getAllState().getDerivedState().get<brawlerInboundHit::DerivedState>();
+    outcome.target = brawler(kTarget).getAllState().getDerivedState().get<brawlerHitRouting::derivedState::InboundHit>();
     for (const Swing& swing : scene.swings)
         outcome.radialHits += brawler(swing.id).getAllState().getDerivedState()
             .get<dAttackRadialSimulation::DerivedState>().getHitsThisTick().size();
@@ -220,7 +219,7 @@ Outcome run(const Scene& scene)
 
     query.overlapsTarget = false;
     exec.firePreIntegrate(SimulationTimeStep(3u, false, false, false, kDt), storage, staticData, true);
-    outcome.targetNextPass       = brawler(kTarget).getAllState().getDerivedState().get<brawlerInboundHit::DerivedState>();
+    outcome.targetNextPass       = brawler(kTarget).getAllState().getDerivedState().get<brawlerHitRouting::derivedState::InboundHit>();
     outcome.reportsEmptyNextPass = everyReportEmpty(storage);
     return outcome;
 }

@@ -9,7 +9,7 @@
 #include "../../GoldenTrace/GoldenTraceSlopeScenario.h"
 #include "InteractionGoldenTraceSlopeScenario.h"
 
-#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"
 #include "OGBrawler/Attack/HitReaction.h"
@@ -193,7 +193,7 @@ struct RigRun
 };
 
 glm::vec3 velocityEnteringTheRedirect(const brawlerMovementSimulation::State& pre, const brawlerMovementSimulation::StaticData& sd,
-    const brawlerInboundHit::DerivedState& inbound, bool committed, float dt)
+    const brawlerHitRouting::derivedState::InboundHit& inbound, bool committed, float dt)
 {
     using namespace brawlerMovementSimulation;
     glm::vec3 velocity = pre.velocity;
@@ -242,7 +242,7 @@ RigRun runRig(World world, const std::vector<RigActor>& actors, const std::vecto
         const SimulatableBrawler& after = scene.storage.template get<SimulatableBrawler>(kTarget);
         const auto& post = after.getAllState().getState().template get<brawlerMovementSimulation::State>();
         const auto& derived = after.getAllState().getDerivedState().template get<brawlerMovementSimulation::DerivedState>();
-        const auto& inbound = after.getAllState().getDerivedState().template get<brawlerInboundHit::DerivedState>();
+        const auto& inbound = after.getAllState().getDerivedState().template get<brawlerHitRouting::derivedState::InboundHit>();
         const auto& machine = after.getAllState().getState().template get<dAttackMachineSimulation::State>();
 
         TickRow row;

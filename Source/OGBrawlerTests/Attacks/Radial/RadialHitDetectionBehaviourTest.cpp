@@ -38,7 +38,7 @@
 #include "OGBrawler/SimulatableBrawler.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 #include "../../BrawlerTestInputs.h"
-#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"
 #include "OGBrawler/Movement/BrawlerMovementSimulation.h"
@@ -235,9 +235,9 @@ struct Rig
     }
     DAttackState attackerMachine() { return machine(0u); }
 
-    const brawlerInboundHit::DerivedState& inbound(unsigned int id)
+    const brawlerHitRouting::derivedState::InboundHit& inbound(unsigned int id)
     {
-        return brawler(id).getAllState().getDerivedState().get<brawlerInboundHit::DerivedState>();
+        return brawler(id).getAllState().getDerivedState().get<brawlerHitRouting::derivedState::InboundHit>();
     }
 
     // The wire State of both characters at the end of a tick: what prepareResimAll restores.
@@ -458,7 +458,7 @@ TEST_CASE("HitDetection.Behaviour.NeverIntegratedBrawlerIsSkippedByTheDetector",
     CHECK(radialDerived.getHitsThisTick().empty());
     CHECK(radial.hitTargets[0] == SimCharacterId::None);
     CHECK_FALSE(radialDerived.getGuardBlockedThisTick());
-    CHECK_FALSE(derived.get<brawlerInboundHit::DerivedState>().wasGuardBlockedThisTick);
+    CHECK_FALSE(derived.get<brawlerHitRouting::derivedState::InboundHit>().wasGuardBlockedThisTick);
 
     // One integrate normalises the pair (IC Invalid + State 0 -> deactivate branch -> Invalid).
     ResolvedInputs<SimulatableBrawler> withId2 = rig.inputsFor(2, -1);

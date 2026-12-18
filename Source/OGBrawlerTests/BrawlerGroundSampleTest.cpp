@@ -9,7 +9,7 @@
 #include "catch_amalgamated.hpp"
 
 #include "OGBrawler/BrawlerGroundFrame.h"
-#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
@@ -58,7 +58,7 @@ struct Rig
     movement::State                 state;
     movement::DerivedState          derived;
     machine::State                  machineState;
-    brawlerInboundHit::DerivedState inbound;
+    brawlerHitRouting::derivedState::InboundHit inbound;
 
     brawlerTestMocks::MockPhysicsAdapter     phys{ 8u };
     brawlerTestMocks::MockSpatialQueryAdapter query;
@@ -79,7 +79,7 @@ struct Rig
     {
         SimulationComposite<movement::InitialConditions, movement::State, machine::State>
             composite(ic, state, machineState);
-        SimulationComposite<movement::DerivedState, brawlerInboundHit::DerivedState> derivedComposite(std::move(derived),
+        SimulationComposite<movement::DerivedState, brawlerHitRouting::derivedState::InboundHit> derivedComposite(std::move(derived),
             inbound);
         auto deps = makeDependencies<movement::Dependencies>(composite, derivedComposite);
         const movement::PlayerInputView pi{ .flags = 0u, .moveDirectionWorld = glm::vec3(0.f) };

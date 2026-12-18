@@ -5,7 +5,7 @@
 #include "catch_amalgamated.hpp"
 
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"
-#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
 #include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
@@ -48,7 +48,7 @@ struct Rig
     Phys phys;
     Composite state;
     simulatableBrawler::CharacterBindings characterBindings{ BodyId{ 1 } };
-    brawlerInboundHit::DerivedState inbound;
+    brawlerHitRouting::derivedState::InboundHit inbound;
     brawlerGround::GroundSample ground;
     std::vector<std::string> logLines;
     std::function<void(const char*)> previousSink;
@@ -80,7 +80,7 @@ struct Rig
         namespace machine = dAttackMachineSimulation;
         const machine::IntegrationUtils<Phys> utils(kDt, kTick, staticData.m_attackSequences, phys,
             staticData.m_projectileStaticData);
-        SimulationComposite<brawlerGround::GroundSample, brawlerInboundHit::DerivedState> derived(ground, inbound);
+        SimulationComposite<brawlerGround::GroundSample, brawlerHitRouting::derivedState::InboundHit> derived(ground, inbound);
         auto deps = makeDependencies<machine::Dependencies>(state, derived);
         machine::integrate3(kDt, machine::AllInput<Phys>(view, utils), deps, characterBindings);
     }

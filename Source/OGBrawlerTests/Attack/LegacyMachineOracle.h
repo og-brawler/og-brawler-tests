@@ -14,7 +14,7 @@
 #include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
 #include "OGBrawler/BrawlerCharacterBindings.h"
-#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/BrawlerSyncedPlayerInput.h"
 #include "OGBrawler/BrawlerGroundFrame.h"
 #include "OGBrawler/InputSequence/InputSequence.h"
@@ -606,7 +606,7 @@ void integrate3(float deltaTime,
 	const AllInput<PhysicsAdapterType>& input,
 	Dependencies deps,
 	const simulatableBrawler::CharacterBindings& characterBindings,
-	const brawlerInboundHit::DerivedState& inboundHit,
+	const brawlerHitRouting::derivedState::InboundHit& inboundHit,
 	const brawlerGround::GroundSample& ground)
 {
 	const dAttackRadialSimulation::State& attackState = deps.external.get<dAttackRadialSimulation::State>();

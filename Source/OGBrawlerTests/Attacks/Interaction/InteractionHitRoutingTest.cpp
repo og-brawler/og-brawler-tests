@@ -43,7 +43,7 @@
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 #include "../../BrawlerTestInputs.h"
 #include "OGBrawler/Attack/HitReaction.h"
-#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSequence.h"
@@ -203,12 +203,12 @@ struct FRoutingRig
         const brawlerAttack::HitTargets radialTargets(radial);
         for (auto& attacker : radial)
             brawlerRadial::reportHits(attacker, radialTargets, staticData,
-                attacker.deps.externalDerived.edit<brawlerAttack::ReportedHits>());
+                attacker.deps.externalDerived.edit<brawlerHitRouting::derivedState::ReportedHits>());
         auto projectile = makeSystemView<brawlerProjectile::HitDetectionPreIntegrate>(storage).of<SimulatableBrawler>().sortedById();
         const brawlerAttack::HitTargets projectileTargets(projectile);
         for (auto& attacker : projectile)
             brawlerProjectile::reportHits(attacker, projectileTargets, staticData,
-                attacker.deps.externalDerived.edit<brawlerAttack::ReportedHits>());
+                attacker.deps.externalDerived.edit<brawlerHitRouting::derivedState::ReportedHits>());
     }
 
     // Pose the shooter's projectile slot 1 BLOCKED by a guard, the way the detector's projectile
@@ -234,10 +234,10 @@ struct FRoutingRig
         machine.m_hitReaction  = reaction;
     }
 
-    const brawlerInboundHit::DerivedState& inbound(unsigned int id)
+    const brawlerHitRouting::derivedState::InboundHit& inbound(unsigned int id)
     {
         return brawler(id).getAllState().getDerivedState()
-            .get<brawlerInboundHit::DerivedState>();
+            .get<brawlerHitRouting::derivedState::InboundHit>();
     }
 
     float launchDecel() const { return staticData.m_movementStaticData.launchDecel; }
@@ -699,13 +699,13 @@ struct FEndToEndRig
             }
             sample.hitsThisTick   = radialDerived.getHitsThisTick().size();
             sample.wasHitThisTick = brawler(1u).getAllState().getDerivedState()
-                .get<brawlerInboundHit::DerivedState>().wasHitThisTick;
+                .get<brawlerHitRouting::derivedState::InboundHit>().wasHitThisTick;
             sample.hitDirectionXY = brawler(1u).getAllState().getDerivedState()
-                .get<brawlerInboundHit::DerivedState>().hitDirectionXY;
+                .get<brawlerHitRouting::derivedState::InboundHit>().hitDirectionXY;
             sample.reactionKind   = brawler(1u).getAllState().getDerivedState()
-                .get<brawlerInboundHit::DerivedState>().reactionKind;
+                .get<brawlerHitRouting::derivedState::InboundHit>().reactionKind;
             sample.knockbackSpeed = brawler(1u).getAllState().getDerivedState()
-                .get<brawlerInboundHit::DerivedState>().knockbackSpeed;
+                .get<brawlerHitRouting::derivedState::InboundHit>().knockbackSpeed;
             sample.targetMachine  = targetState.get<dAttackMachineSimulation::State>().m_currentState;
             sample.attackerMachine = brawler(0u).getAllState().getState()
                 .get<dAttackMachineSimulation::State>().m_currentState;
@@ -935,7 +935,7 @@ TEST_CASE("HitRouting.ProjectileOnFlinchSameTickStaysAStun", "[SimulatableBrawle
         rig.raiseProjectileHit(0u, 1u, glm::vec3(0.f, 0.f, -1.f));
         rig.route(19u);
 
-        const brawlerInboundHit::DerivedState& slice = rig.inbound(1u);
+        const brawlerHitRouting::derivedState::InboundHit& slice = rig.inbound(1u);
         INFO("same pass: kind=" << int(slice.reactionKind) << " speed=" << slice.knockbackSpeed
              << " dwell=" << slice.flinchDuration);
         REQUIRE(slice.wasHitThisTick);

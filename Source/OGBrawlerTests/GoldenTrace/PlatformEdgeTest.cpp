@@ -10,7 +10,7 @@
 #include "QuarterCylinderPlatform.inl"
 #include "../Attacks/Radial/RadialGoldenFields.h"
 
-#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"
 #include "OGBrawler/Attack/HitReaction.h"
@@ -282,7 +282,7 @@ struct Mirror
 
 Mirror mirrorIntegrate(const brawlerMovementSimulation::State& pre, const brawlerMovementSimulation::StaticData& sd,
     const brawlerMovementSimulation::GroundSupport& ground, bool supported, bool committed,
-    const brawlerInboundHit::DerivedState& inbound, uint32_t tick, float dt)
+    const brawlerHitRouting::derivedState::InboundHit& inbound, uint32_t tick, float dt)
 {
     using namespace brawlerMovementSimulation;
     Mirror m;
@@ -397,7 +397,7 @@ RunResult runOnce(const Placement& placement, const PlatformFrame& frame, const 
         const SimulatableBrawler& after = scene.storage.template get<SimulatableBrawler>(kTarget);
         const auto& post = after.getAllState().getState().template get<brawlerMovementSimulation::State>();
         const auto& derived = after.getAllState().getDerivedState().template get<brawlerMovementSimulation::DerivedState>();
-        const auto& inbound = after.getAllState().getDerivedState().template get<brawlerInboundHit::DerivedState>();
+        const auto& inbound = after.getAllState().getDerivedState().template get<brawlerHitRouting::derivedState::InboundHit>();
         const auto& machine = after.getAllState().getState().template get<dAttackMachineSimulation::State>();
 
         TickRow row;

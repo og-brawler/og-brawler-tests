@@ -9,7 +9,7 @@
 #include "OGBrawler/SimulatableBrawler.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 #include "../../BrawlerTestInputs.h"
-#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
 #include "OGBrawler/Guard/DAttackGuardSimulation.h"
 #include "OGBrawler/CollisionCategoryConstants.h"
@@ -302,7 +302,7 @@ TEST_CASE("HitDetectionSystems.TheRadialSystemForgetsATargetUnregisteredMidSwing
     REQUIRE(hits.size() == 1u);
     CHECK(static_cast<unsigned int>(hits[0].targetId) == 2u);
     CHECK(hits[0].hitRootBodyId == BodyId{ kTargetRoot });
-    CHECK(brawler(2u).getAllState().getDerivedState().get<brawlerInboundHit::DerivedState>().wasHitThisTick);
+    CHECK(brawler(2u).getAllState().getDerivedState().get<brawlerHitRouting::derivedState::InboundHit>().wasHitThisTick);
     CHECK(attackerOutcome(brawler(0u)) == "ledger: 0 0 0 hits 1; ");
 }
 

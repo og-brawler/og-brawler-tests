@@ -9,7 +9,7 @@
 
 #include "OGBrawler/BrawlerCharacterBindings.h"
 #include "OGBrawler/BrawlerGroundFrame.h"
-#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/Attacks/Projectile/BrawlerProjectileSimulation.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSequence.h"
 #include "OGBrawler/Attacks/Radial/DAttackRadialSimulation.h"
@@ -261,7 +261,7 @@ struct Lane
 struct TickEvents
 {
     dAttackMachineSimulation::PlayerInputView input;
-    brawlerInboundHit::DerivedState inbound;
+    brawlerHitRouting::derivedState::InboundHit inbound;
     brawlerGround::GroundSample ground;
     std::array<brawlerProjectileSimulation::SlotDetection, brawlerProjectileSimulation::kMaxProjectilePoolSize> detections{};
 };
@@ -282,7 +282,7 @@ void stepMachine(Lane<MachineState>& lane, Phys& phys, const simulatableBrawler:
     {
         namespace machine = dAttackMachineSimulation;
         const machine::IntegrationUtils<Phys> utils(kDt, tick, staticData.m_attackSequences, phys, staticData.m_projectileStaticData);
-        SimulationComposite<brawlerGround::GroundSample, brawlerInboundHit::DerivedState> derived(events.ground, events.inbound);
+        SimulationComposite<brawlerGround::GroundSample, brawlerHitRouting::derivedState::InboundHit> derived(events.ground, events.inbound);
         auto deps = makeDependencies<machine::Dependencies>(lane.state, derived);
         machine::integrate3(kDt, machine::AllInput<Phys>(events.input, utils), deps, lane.characterBindings);
     }

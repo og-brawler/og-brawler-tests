@@ -12,7 +12,7 @@
 #include "OGBrawler/Attacks/Radial/RadialAttackIds.h"
 #include "OGBrawler/Attack/AttackId.h"
 #include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"
-#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
 #include "OGBrawler/Attack/HitTargets.h"
 #include "OGBrawler/Movement/BrawlerMovementSimulation.h"
@@ -176,7 +176,7 @@ struct FAttackRig
         const SimulationTimeStep step(t, false, false, false, dt);
         character.integrate(step, input, physAdapter, queryAdapter, staticData);
         character.editAllState().editDerivedState()
-            .edit<brawlerInboundHit::DerivedState>() = brawlerInboundHit::DerivedState{};
+            .edit<brawlerHitRouting::derivedState::InboundHit>() = brawlerHitRouting::derivedState::InboundHit{};
 
         TickRecord record;
         record.tick           = t;
@@ -427,7 +427,7 @@ TEST_CASE("DAttack.AttackTransitions.MeleeGuardBlockRecoilIsUnchanged", "[DAttac
             rig.tick(false, false);
 
         rig.character.editAllState().editDerivedState()
-            .edit<brawlerInboundHit::DerivedState>().wasGuardBlockedThisTick = true;
+            .edit<brawlerHitRouting::derivedState::InboundHit>().wasGuardBlockedThisTick = true;
         const TickRecord blocked = rig.tick(false, false);
         REQUIRE(blocked.state == DAttackState::GuardFlinch);
         while (rig.nextTick <= blocked.tick + 2u * kMeleeGuardBlockRecoilTicks

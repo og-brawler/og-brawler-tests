@@ -9,7 +9,7 @@
 #include "glm/vec3.hpp"
 
 #include "OGBrawler/BrawlerGroundFrame.h"
-#include "OGBrawler/Attack/BrawlerInboundHit.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGBrawler/Attack/DAttackMachineSimulation.h"
 #include "OGBrawler/InputSequence/InputSequence.h"
@@ -44,8 +44,8 @@ namespace groundAlignedMachineRig
         const dAttackMachineSimulation::AllInput<brawlerTestMocks::MockPhysicsAdapter> allInput{playerInput, utils};
 
         simulatableBrawler::State state{};
-        SimulationComposite<brawlerGround::GroundSample, brawlerInboundHit::DerivedState> derived(ground,
-            brawlerInboundHit::DerivedState{});
+        SimulationComposite<brawlerGround::GroundSample, brawlerHitRouting::derivedState::InboundHit> derived(ground,
+            brawlerHitRouting::derivedState::InboundHit{});
         auto deps = makeDependencies<dAttackMachineSimulation::Dependencies>(state, derived);
         const simulatableBrawler::CharacterBindings bindings{BodyId{kCapsuleBodyIndex}};
 
