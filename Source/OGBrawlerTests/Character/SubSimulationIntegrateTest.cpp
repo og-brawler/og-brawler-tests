@@ -59,8 +59,8 @@ static_assert(std::is_same_v<simulatableBrawler::DerivedState,
                   SimulationDerivedComposite<dAttackRadialSimulation::DerivedState, dAttackGuardSimulation::DerivedState,
                       brawlerProjectileSimulation::DerivedState, brawlerMovementSimulation::DerivedState,
                       brawlerInboundHit::DerivedState, brawlerRingout::DerivedState, brawlerAttack::ReportedHits,
-                      brawlerGround::GroundSample, brawlerPulse::DerivedState>>,
-    "derivedWordsOf below compares these nine derived slices field by field: a slice added to "
+                      brawlerGround::GroundSample>>,
+    "derivedWordsOf below compares these eight derived slices field by field: a slice added to "
     "simulatableBrawler::DerivedState must be added to it, or the equivalence cases stop comparing it");
 
 Bodies makeBodies()
@@ -345,7 +345,6 @@ std::vector<std::uint32_t> derivedWordsOf(const simulatableBrawler::DerivedState
     out.add(reported.attackerGuardBlocked);
 
     out.add(derived.get<brawlerGround::GroundSample>().normal);
-    out.add(derived.get<brawlerPulse::DerivedState>().firedThisTick);
     return out.words;
 }
 
@@ -640,7 +639,6 @@ TEST_CASE("Character.SubSimulationIntegrate.TheContextRootedIsRootsCharacterOnAH
         integrateSubSimulation<dAttackRadialSimulation::SubSimulation>(context);
         integrateSubSimulation<brawlerRingout::SubSimulation>(context);
         integrateSubSimulation<brawlerMovementSimulation::SubSimulation>(context);
-        integrateSubSimulation<brawlerPulse::SubSimulation>(context);
     };
 
     BrawlerLane product(staticData, bodies);

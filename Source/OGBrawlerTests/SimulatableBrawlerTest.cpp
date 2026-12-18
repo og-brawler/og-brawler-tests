@@ -351,14 +351,14 @@ TEST_CASE("DAttack.SimulatableBrawler.WireFootprint", "[DAttack][SimulatableBraw
     //    that the dated blocks above say are "pinned in section 2 below" moved with those pins:
     //    RadialWireSizeTest.cpp and ProjectileWireSizeTest.cpp.
     static_assert(FCompositeWireSize<simulatableBrawler::State>::value
-                      == kCoreBytes + dAttackRadialSimulation::wireSyncSize() + brawlerProjectileSimulation::wireSyncSize() + brawlerPulse::wireSyncSize(),
+                      == kCoreBytes + dAttackRadialSimulation::wireSyncSize() + brawlerProjectileSimulation::wireSyncSize(),
         "The simulatableBrawler::State wire footprint moved. That is a WIRE FORMAT "
         "CHANGE: re-measure it, re-price RoundVsPacketBudgetTest.cpp, and bump the brawler's "
         "state version (SimulationStateVersion<simulatableBrawler::State> in "
         "SimulatableBrawlerTypes.h) if the layout moved OR if a whole "
         "sub-simulation entered or left the composite - an append that only grows an "
         "EXISTING slice is the one case that does not need the bump.");
-    REQUIRE(kComposite == kCoreBytes + dAttackRadialSimulation::wireSyncSize() + brawlerProjectileSimulation::wireSyncSize() + brawlerPulse::wireSyncSize());
+    REQUIRE(kComposite == kCoreBytes + dAttackRadialSimulation::wireSyncSize() + brawlerProjectileSimulation::wireSyncSize());
 
     // 2. WHICH SLICE, so a break says what moved rather than only that something did.
     //
@@ -516,15 +516,15 @@ TEST_CASE("DAttack.SimulatableBrawler.StateVersion", "[DAttack][SimulatableBrawl
     static_assert(DeclaresSimulationStateVersion<simulatableBrawler::State>,
         "simulatableBrawler::State declares its state version: SimulationStateVersion<simulatableBrawler::State> "
         "in SimulatableBrawlerTypes.h. Was og-simulation's constant until og-brawler-feature-separation W3.");
-    static_assert(SimulationStateVersion<simulatableBrawler::State>::value == 16u,
-        "The brawler's state version moved from 16. A change is a bump of the brawler's version: read "
+    static_assert(SimulationStateVersion<simulatableBrawler::State>::value == 15u,
+        "The brawler's state version moved from 15. A change is a bump of the brawler's version: read "
         "og-brawler's docs/SimulatableBrawlerStateVersion-rationale.md (when to bump, and the history of "
-        "1-16), add the new number there, and re-pin it here.");
-    static_assert(BrawlerShape::kStateVersion == 16u,
+        "1-15), add the new number there, and re-pin it here.");
+    static_assert(BrawlerShape::kStateVersion == 15u,
         "The brawler's envelope shape carries the version the brawler declares "
         "(docs/SimulatableBrawlerStateVersion-rationale.md): it is the version byte of every brawler "
         "correction on the wire.");
-    REQUIRE(static_cast<unsigned>(SimulationStateVersion<simulatableBrawler::State>::value) == 16u);
+    REQUIRE(static_cast<unsigned>(SimulationStateVersion<simulatableBrawler::State>::value) == 15u);
 }
 
 
@@ -625,7 +625,6 @@ TEST_CASE("DAttack.SimulatableBrawler.DerivedStateIsOffWire", "[DAttack][Simulat
     //    each attack's hit events of the tick, written by its detection system and applied and
     //    cleared by routing in the same pre-integrate pass.
     //    [og-brawler-feature-separation P3] Eighth element: `brawlerGround::GroundSample`, APPENDED, the ground sub-simulation's slice.
-    //    [og-brawler-feature-separation X1] Ninth element: `brawlerPulse::DerivedState`, APPENDED, Pulse's slice (temporary).
     STATIC_REQUIRE(std::is_same_v<
         simulatableBrawler::DerivedState,
         SimulationDerivedComposite<dAttackRadialSimulation::DerivedState,
@@ -635,8 +634,7 @@ TEST_CASE("DAttack.SimulatableBrawler.DerivedStateIsOffWire", "[DAttack][Simulat
                                    brawlerInboundHit::DerivedState,
                                    brawlerRingout::DerivedState,
                                    brawlerAttack::ReportedHits,
-                                   brawlerGround::GroundSample,
-                                   brawlerPulse::DerivedState>>);
+                                   brawlerGround::GroundSample>>);
 
     // 5. THE COPY STILL CARRIES THE SCRATCH. AllState is copied wholesale every
     //    render step by OGBrawlerSimulatableComponent's updateVizState(), and the viz

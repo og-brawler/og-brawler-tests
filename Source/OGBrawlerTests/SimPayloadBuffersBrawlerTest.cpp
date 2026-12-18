@@ -53,7 +53,7 @@ namespace simPayloadBuffersBrawlerTest
         "SimNetChannel's SyncedCorrectionBufferType. Was 'as FSimulationStateSyncBuffer does' (deleted by "
         "og-input-latency task P5-9)");
 
-    static_assert(kCorrectionUsedBytes == 8u + kCoreBytes + dAttackRadialSimulation::wireSyncSize() + brawlerProjectileSimulation::wireSyncSize() + brawlerPulse::wireSyncSize(),
+    static_assert(kCorrectionUsedBytes == 8u + kCoreBytes + dAttackRadialSimulation::wireSyncSize() + brawlerProjectileSimulation::wireSyncSize(),
         "the brawler correction payload is 8 B of header plus the state composite: the core's kCoreBytes and each "
         "attack feature's wireSyncSize(). A change here is a state footprint change: re-check og-abilities' "
         "footprint and the 384 B buffer");

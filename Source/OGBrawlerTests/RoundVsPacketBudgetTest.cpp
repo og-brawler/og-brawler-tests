@@ -69,7 +69,7 @@ namespace roundVsPacketBudgetTest
         INFO("encoded=" << encodedCorrectionBytes() << " candidate=" << candidateCorrectionBytes());
         CHECK(encodedCorrectionBytes() == candidateCorrectionBytes());
         CHECK(encodedCorrectionBytes() == 2u + 2u + 8u + kCoreBytes + dAttackRadialSimulation::wireSyncSize()
-            + brawlerProjectileSimulation::wireSyncSize() + brawlerPulse::wireSyncSize());
+            + brawlerProjectileSimulation::wireSyncSize());
     }
 
     TEST_CASE("PacketBudget.AtTheShippedBudgetEveryAdmittedCharactersCorrectionFitsOneFlush", "[PacketBudget][SimNetServer]")
@@ -80,7 +80,7 @@ namespace roundVsPacketBudgetTest
              << " largestFitting=" << largestFittingRound(allowance));
         CHECK(allowance == 6250u);
         CHECK(roundBytes(ceiling) <= allowance);
-        CHECK(largestFittingRound(allowance) == 17u);
+        CHECK(largestFittingRound(allowance) == 18u);
     }
 
     TEST_CASE("PacketBudget.AtOgNetsFloorBudgetTheTier1RoundFitsAndTheFenceBitesOneCharacterLater", "[PacketBudget][SimNetServer]")

@@ -119,8 +119,7 @@ TEST_CASE("Character.SubSimulationOrder.TheListIsTodaysRunOrder", "[SimulatableB
     using namespace subSimulationOrder;
 
     CHECK(std::is_same_v<simulatableBrawler::SubSimulations,
-                         SubSimulationList<brawlerGround::SubSimulation, Machine, Guard, Projectile, Radial, Ringout, Movement,
-                             brawlerPulse::SubSimulation>>);
+                         SubSimulationList<brawlerGround::SubSimulation, Machine, Guard, Projectile, Radial, Ringout, Movement>>);
 }
 
 TEST_CASE("Character.SubSimulationOrder.ExecutionOrderIsTheListsDependencies", "[SimulatableBrawler][SubSimulationOrder]")
@@ -132,8 +131,7 @@ TEST_CASE("Character.SubSimulationOrder.ExecutionOrderIsTheListsDependencies", "
     CHECK(std::is_same_v<simulatableBrawler::ExecutionOrder,
                          std::tuple<brawlerGround::SubSimulation::Dependencies, Machine::Dependencies,
                                     Guard::Dependencies, Projectile::Dependencies, Radial::Dependencies,
-                                    Ringout::Dependencies, Movement::Dependencies,
-                                    brawlerPulse::SubSimulation::Dependencies>>);
+                                    Ringout::Dependencies, Movement::Dependencies>>);
     constexpr auto violation =
         findFirstListViolation<simulatableBrawler::SubSimulations, simulatableBrawler::DerivedState>();
     CHECK(violation.kind == compositeDetail::ViolationKind::None);
@@ -172,7 +170,7 @@ TEST_CASE("Character.SubSimulationOrder.TheRenderSnapshotCountsTheListsBodies", 
 
     constexpr std::size_t bodiesPerSlot =
         apply_t<brawlerComposition::BodiesPerSlotOf, SimulatableList<SimulatableBrawler>>::value;
-    CHECK(bodiesPerSlot == 7u);
+    CHECK(bodiesPerSlot == 6u);
     CHECK(bodiesPerSlot == BodiesDeclaredBy<simulatableBrawler::SubSimulations>::value);
 }
 

@@ -2,7 +2,7 @@
 # SubSimulationIntegrateTest — rationale
 
 Source: `SubSimulationIntegrateTest.cpp`. Added by task A22 of the og-brawler-feature-separation initiative (2026-12-10).
-It pins the eight `SubSimulation`s of og-brawler and the brawler's tick context (`TickContext.h`, and its rationale in
+It pins the seven `SubSimulation`s of og-brawler and the brawler's tick context (`TickContext.h`, and its rationale in
 og-brawler's `TickContext-rationale.md`): one tick through og-simulation's `integrateSubSimulation` equals the call each
 sub-simulation's block in `SimulatableBrawler::integrate` made before A22. For the ground sample (task P3) it is the
 ground pre-step's call that `SimulatableBrawler::integrate` made before P3, `brawlerMovement::attackGroundOf`.
@@ -30,7 +30,7 @@ their dependencies.
 * **the journal**, entry by entry, as `callJournal::Journal::describe` prints it: the tick, the operation, the body and
   every argument word, bit for bit;
 * **the State**, as its wire bytes (`writeCompositeToSyncedBuffer`, as `CompositeByteOracleTest.cpp` reads it);
-* **the DerivedState**, field by field, over its nine slices. A `static_assert` names the nine, so a slice added to
+* **the DerivedState**, field by field, over its eight slices. A `static_assert` names the eight, so a slice added to
   the composite fails the build here until the comparison reads it.
 
 Eight cases, each with a check that the tick did the work the comparison needs:
@@ -58,7 +58,7 @@ drives `integrate` through its rig.
 * Three `SimulatableBrawler`s start equal. The input holds the guard (`kInputFlagHoldGuard`) with the stick forward,
   so `rootsCharacter(input)` is true.
 * The first runs the product's `SimulatableBrawler::integrate`.
-* The second runs the eight `integrateSubSimulation` calls (Pulse's last, since X1), the ground sample's first, through a context whose `rooted`
+* The second runs the seven `integrateSubSimulation` calls, the ground sample's first, through a context whose `rooted`
   is `rootsCharacter(input)`; the third does the same with `rooted` false. Until P3 they ran the ground pre-step and six
   calls.
 * The second and third differ in their State bytes (movement writes its frozen flag), so the pin can fail.

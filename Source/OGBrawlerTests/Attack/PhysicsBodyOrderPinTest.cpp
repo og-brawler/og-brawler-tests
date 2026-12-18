@@ -21,7 +21,7 @@ TEST_CASE("DAttack.PhysicsBodyOrder.DeclarationNamesArePinnedInOrder", "[Simulat
         names.emplace_back(D::name);
     });
 
-    const std::vector<std::string> pinned{ "WeaponAxis", "GuardAxis", "Projectile0", "Projectile1", "Projectile2", "CharacterCapsule", "PulseEmitter" };
+    const std::vector<std::string> pinned{ "WeaponAxis", "GuardAxis", "Projectile0", "Projectile1", "Projectile2", "CharacterCapsule" };
     CHECK(names == pinned);
 }
 

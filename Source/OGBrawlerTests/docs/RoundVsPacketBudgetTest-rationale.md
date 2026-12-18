@@ -18,22 +18,22 @@ Tags: `[PacketBudget]` puts every case in the `[@og]` whitelist; `[SimNetServer]
 ## 2. The cases
 
 - **`PacketBudget.ABrawlerCorrectionIsTheSizeTheServerPricesIt`.** A default `simulatableBrawler::State` written into a
-  `CorrectionStateBuffer` and encoded by `simEnvelope::writeCorrectionState` is 358 B: the 4 B envelope (version, kind, sim
-  id, correction version), the correction codec's 8 B header and the 346 B state composite (`SimPayloadBuffersBrawlerTest.cpp`
-  pins the 354 B payload). Since og-brawler-feature-separation task A24d the pin is written as that sum: `2u + 2u + 8u`,
+  `CorrectionStateBuffer` and encoded by `simEnvelope::writeCorrectionState` is 337 B: the 4 B envelope (version, kind, sim
+  id, correction version), the correction codec's 8 B header and the 325 B state composite (`SimPayloadBuffersBrawlerTest.cpp`
+  pins the 333 B payload). Since og-brawler-feature-separation task A24d the pin is written as that sum: `2u + 2u + 8u`,
   plus the composite as `DAttack.SimulatableBrawler.WireFootprint` spells it, the core's `kCoreBytes`
   (`Character/CoreWireBytes.h`) and each attack feature's `wireSyncSize()`. The first 2 is `simEnvelope::kHeaderBytes`
   (version, kind), the second 2 the sim id and state version `simEnvelope::writeCorrectionState` writes after it, and the
   8 is `correctionStateBuffer::kHeaderBytes` (the tick and the applied capture tick). The case also checks that this equals the size `SimNetServer::flushCorrections` gives the policy as
   the candidate's `bytes` (`simEnvelope::kHeaderBytes + 2 + payload`), so the budget is compared with what is sent.
 - **`PacketBudget.AtTheShippedBudgetEveryAdmittedCharactersCorrectionFitsOneFlush`.** At the shipped budget, 1,250,000 B/s, the
-  allowance at 60 Hz is 6,250 B: 17 brawler corrections. The server refuses the login after `hardPlayerCeiling` (8) players
-  (`SessionConstants.h`), and a full round of 8 corrections is 2,864 B, so a session the server admits never counts
+  allowance at 60 Hz is 6,250 B: 18 brawler corrections. The server refuses the login after `hardPlayerCeiling` (8) players
+  (`SessionConstants.h`), and a full round of 8 corrections is 2,696 B, so a session the server admits never counts
   `overBudget` on correction size alone.
 - **`PacketBudget.AtOgNetsFloorBudgetTheTier1RoundFitsAndTheFenceBitesOneCharacterLater`.** At og-net's floor,
   `ognet::lanes::kDefaultBudget` (250,000 B/s), the allowance is 1,250 B (og-sim-net's `SimNetServerTest.cpp` pins the same
-  number): 3 corrections, exactly Tier 1's `maxPlayersPerServer`. A fourth character (1,432 B) does not fit, and neither does
-  Tier 2's round of 6 (2,148 B). These two are the negative controls: they show the comparison can fail.
+  number): 3 corrections, exactly Tier 1's `maxPlayersPerServer`. A fourth character (1,348 B) does not fit, and neither does
+  Tier 2's round of 6 (2,022 B). These two are the negative controls: they show the comparison can fail.
 
 The tick rate is `TimeConfig{}.tickFrequency` (60 Hz). The Unreal session passes its `NetConfig::tickFrequencyHz` instead,
 which the game module's `UEBrawlerNetConfigConceptTest.cpp` pins at the same 60.
@@ -67,4 +67,4 @@ since og-input-latency task P5-7, and the relay actors and the Iris buffers it p
 priced nothing that is sent. P5-10's finding F1 asked for the file to be retired or re-based; the lead's ruling was to re-base
 it on og-sim-net's per-connection sim-lane budget if a budget function exists, and `correctionAllowanceBytes` is that function.
 The file name and the `[PacketBudget]` tag are kept, so the references to it in `SimulatableBrawlerTest.cpp`'s state-footprint
-assertion ("re-price RoundVsPacketBudgetTest.cpp") still hold: a state footprint change moves the 358 B correction.
+assertion ("re-price RoundVsPacketBudgetTest.cpp") still hold: a state footprint change moves the 337 B correction.

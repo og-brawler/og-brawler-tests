@@ -23,8 +23,8 @@ The test pins the bytes per tick (both characters together) and the running hash
 
 | Scenario | Ticks | Bytes per tick | Final hash |
 |---|---|---|---|
-| flat | 600 | 692 | `0x07DE68D47B7CB15E` |
-| slope | 1480 | 2422 | `0x4CF41CEFBC7A1CE0` |
+| flat | 600 | 650 | `0x5D732EBFBE23CC9A` |
+| slope | 1480 | 2275 | `0xBBF93395CA7144AB` |
 
 On a mismatch it prints the whole table it measured (`[CompositeByteOracle.table]`, ready to paste) and names the first
 checkpoint that differs, which bounds the first differing tick to a 100-tick window.
@@ -35,7 +35,7 @@ namespace. The copy reads every value from `GoldenTraceScenario.h` and the flat 
 directly. The two Jolt cases compile only where the test target links og-simulation-jolt, as the golden tests do.
 
 The hash is the tree's own: it pins this build of the State composite on Win64, the platform the goldens are recorded on. A
-deliberate layout change re-pins it, and the notes of that task say why. og-brawler-feature-separation task X1 (2026-12-15) re-pinned both scenarios when Pulse's State (21 B per character) was appended: 650 to 692 and 2275 to 2422 bytes per tick; its notes record a run with Pulse's slice trimmed from each character's bytes that matched the earlier pins at every checkpoint.
+deliberate layout change re-pins it, and the notes of that task say why.
 
 ## 3. The replay round trip
 

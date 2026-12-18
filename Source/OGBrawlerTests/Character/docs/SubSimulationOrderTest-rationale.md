@@ -15,10 +15,10 @@ All five carry `[SimulatableBrawler][SubSimulationOrder]`. Every check is on a c
 pin fails as a test, not as a compile error.
 
 - `Character.SubSimulationOrder.TheListIsTodaysRunOrder`: the list is ground sample, machine, guard, projectile, radial,
-  ring-out, movement, Pulse: Pulse last (og-brawler-feature-separation task X1, a temporary test feature that makes no adapter call), the ground sample first, where its pre-step ran until task P3, then the order the six blocks of
+  ring-out, movement: the ground sample first, where its pre-step ran until task P3, then the order the six blocks of
   `SimulatableBrawler::integrate` ran in before A22, and the order the call journal (`CallJournalTest.cpp`) pins.
 - `Character.SubSimulationOrder.ExecutionOrderIsTheListsDependencies`: `ExecutionOrder` is og-simulation's
-  `SubSimulationDependencies_t` of the list, which is the tuple of the eight `Dependencies` in the list's order, and
+  `SubSimulationDependencies_t` of the list, which is the tuple of the seven `Dependencies` in the list's order, and
   og-simulation's list-level check, `findFirstListViolation`, finds no violation in the list, told the brawler's derived
   composite (`simulatableBrawler::DerivedState`). It asks the question og-simulation's loop asks; until task P1 the case
   called the raw `findFirstViolation` on `ExecutionOrder`, which carries no `IntegratesBefore`. Until A23
@@ -36,8 +36,8 @@ pin fails as a test, not as a compile error.
   the value at the start of the tick. Such a read would compile without a word; this case makes adding one a reviewed
   change (its test fails).
 - `Character.SubSimulationOrder.TheRenderSnapshotCountsTheListsBodies`: `brawlerComposition::BodiesPerSlotOf`
-  (`BrawlerComposition.h`), applied to the brawler's pack, is 7 (6, the literal it replaced in A23, until X1b), and equals the number
-  of distinct physics declarations the eight sub-simulations list (guard 1, projectile 3, radial 1, movement 1, Pulse 1 since X1b; the
+  (`BrawlerComposition.h`), applied to the brawler's pack, is 6, the literal it replaced in A23, and equals the number
+  of distinct physics declarations the seven sub-simulations list (guard 1, projectile 3, radial 1, movement 1; the
   ground sample's one entry is movement's declaration, counted once). Until P3 the case summed the lists' sizes; with the
   ground sample listing movement's declaration, a sum would count the capsule twice.
 
