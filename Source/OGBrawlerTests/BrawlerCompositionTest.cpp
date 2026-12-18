@@ -35,7 +35,8 @@ using Composition = BrawlerComposition<JoltEngineTraits>;
 
 static_assert(std::is_same_v<Composition::Systems,
 	SystemList<brawlerRadial::HitDetectionSystem<JoltPhysicsBodyAdapter, JoltSpatialQueryAdapter>,
-		brawlerProjectile::HitDetectionSystem<JoltPhysicsBodyAdapter, JoltSpatialQueryAdapter>, brawlerPulse::HitDetectionSystem,
+		brawlerProjectile::HitDetectionSystem<JoltPhysicsBodyAdapter, JoltSpatialQueryAdapter>,
+		brawlerPulse::HitDetectionSystem<JoltPhysicsBodyAdapter, JoltSpatialQueryAdapter>,
 		brawlerHitRouting::System, brawlerRingout::ScoreSystem, brawlerRingout::RespawnSlotSystem>>,
 	"BrawlerComposition over a non-Unreal engine traits type builds the brawler's six systems over that type's adapters");
 static_assert(std::is_same_v<Composition::IntegrationExec,

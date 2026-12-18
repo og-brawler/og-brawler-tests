@@ -18,8 +18,8 @@ adapters), with no nudge and gravity scale 1. Per scenario, `CallJournalTest.cpp
 
 | Scenario | Ticks | Entries | Final hash |
 |---|---|---|---|
-| flat | 600 | 21 940 | `0x440AE6B21A283B16` |
-| slope | 1480 | 189 359 | `0xE232C52F46EFE79C` |
+| flat | 600 | 25 540 | `0x9C6E3F5AFA6769D3` |
+| slope | 1480 | 220 439 | `0xC77897EFE1B1D002` |
 
 The hash is FNV-1a 64 over 32-bit words, each fed low byte first (`callJournal::Fnv1a64`). An entry contributes its tick, op,
 body, argument count and argument words (`Journal::hashEntry`), so two journals that agree on the hash agree on every call, in
@@ -33,7 +33,7 @@ bytes (the record case writes that file as `CallJournalEntries.inl` and prints i
 
 `CallJournal.inl` holds, per scenario, one `{entries, hash}` pair per tick from 0 to the last (`callJournal::tickChain`): the
 hash is a running hash that adds the tick number and then that tick's entries, read at the end of the tick, and the count is
-that tick's entries. Tick 0 is the scene's construction; it makes no journaled call, so its count is 0. The file is 78 983
+that tick's entries. Tick 0 is the scene's construction; it makes no journaled call, so its count is 0. The file is 78 970
 bytes. Compile-time checks tie it to the pins in the source: one pin per tick, the last hash equal to the pinned final hash,
 and the counts summing to the pinned entry count.
 
@@ -58,6 +58,13 @@ first differing tick is the first tick whose calls changed. The expected entries
 The cases compile only where the target links og-simulation-jolt. Without `CallJournal.inl` the pin cases fail on the empty
 chain and the record case still runs, so the file can be recorded from scratch.
 
+**Re-recorded by task X1b (2026-12-18).** Pulse's emitter body adds three calls per character per tick (its snap reads the
+capsule's transform and sets the emitter's; the executor captures the emitter's state) and, with seven bodies per slot,
+renumbers every body, shape and volume id after the first character's. With Pulse's calls dropped and the ids mapped back, the
+flat and slope journals equal the pins they replaced on every tick (final hashes `0x440AE6B21A283B16` and
+`0xE232C52F46EFE79C`); the four scene journals grew by exactly three calls per character per tick. The tables in §1 and
+§5 hold X1b's values.
+
 ## 4. Seen failing (task A0b)
 
 Projectile and radial blocks of `SimulatableBrawler::integrate` swapped: the flat journal first differs at tick 462, the slope
@@ -80,12 +87,12 @@ three siblings), and the same machinery runs them:
 
 | Scene | Ticks | Entries | Final hash |
 |---|---|---|---|
-| core | 440 | 15 956 | `0xE367AFA5C8FDB65F` |
-| radial | 400 | 14 962 | `0x057AD63649F991F3` |
-| projectile | 340 | 12 367 | `0x4D45A577602F4913` |
-| interaction | 330 | 12 524 | `0xF385B9F8969C64F4` |
+| core | 440 | 18 596 | `0xAAE9124353372A43` |
+| radial | 400 | 17 362 | `0xADD80BB902118E55` |
+| projectile | 340 | 14 407 | `0xEAEEAFFEE3BDC24F` |
+| interaction | 330 | 14 504 | `0x9423CEFE5C653C8E` |
 
-The chains are in `CallJournalScenes.inl` (namespace `callJournalSceneData`, 56 625 bytes), a second file so that
+The chains are in `CallJournalScenes.inl` (namespace `callJournalSceneData`, 56 620 bytes), a second file so that
 `CallJournal.inl` and its pins stay byte-unchanged; the same compile-time checks tie it to the pins. The cases are
 `CallJournal.CoreSceneJournalIsPinned`, `CallJournal.RadialSceneJournalIsPinned`, `CallJournal.ProjectileSceneJournalIsPinned`
 and `CallJournal.InteractionSceneJournalIsPinned`, and `CallJournal.JournalingSceneStepsAsTheReferenceScenes` checks the

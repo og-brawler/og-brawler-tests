@@ -172,7 +172,7 @@ TEST_CASE("Character.SubSimulationOrder.TheRenderSnapshotCountsTheListsBodies", 
 
     constexpr std::size_t bodiesPerSlot =
         apply_t<brawlerComposition::BodiesPerSlotOf, SimulatableList<SimulatableBrawler>>::value;
-    CHECK(bodiesPerSlot == 6u);
+    CHECK(bodiesPerSlot == 7u);
     CHECK(bodiesPerSlot == BodiesDeclaredBy<simulatableBrawler::SubSimulations>::value);
 }
 

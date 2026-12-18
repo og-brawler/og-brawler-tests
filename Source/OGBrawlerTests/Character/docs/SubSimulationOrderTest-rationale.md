@@ -36,8 +36,8 @@ pin fails as a test, not as a compile error.
   the value at the start of the tick. Such a read would compile without a word; this case makes adding one a reviewed
   change (its test fails).
 - `Character.SubSimulationOrder.TheRenderSnapshotCountsTheListsBodies`: `brawlerComposition::BodiesPerSlotOf`
-  (`BrawlerComposition.h`), applied to the brawler's pack, is 6, the literal it replaced in A23, and equals the number
-  of distinct physics declarations the eight sub-simulations list (guard 1, projectile 3, radial 1, movement 1, Pulse none; the
+  (`BrawlerComposition.h`), applied to the brawler's pack, is 7 (6, the literal it replaced in A23, until X1b), and equals the number
+  of distinct physics declarations the eight sub-simulations list (guard 1, projectile 3, radial 1, movement 1, Pulse 1 since X1b; the
   ground sample's one entry is movement's declaration, counted once). Until P3 the case summed the lists' sizes; with the
   ground sample listing movement's declaration, a sum would count the capsule twice.
 

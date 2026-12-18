@@ -44,18 +44,18 @@ using callJournal::RadialScenario;
 using callJournal::SlopeScenario;
 using callJournal::TickPin;
 
-inline constexpr std::uint64_t kFlatJournalHash = 0x440AE6B21A283B16ull;
-inline constexpr std::size_t kFlatJournalEntries = 21940u;
-inline constexpr std::uint64_t kSlopeJournalHash = 0xE232C52F46EFE79Cull;
-inline constexpr std::size_t kSlopeJournalEntries = 189359u;
-inline constexpr std::uint64_t kCoreJournalHash = 0xE367AFA5C8FDB65Full;
-inline constexpr std::size_t kCoreJournalEntries = 15956u;
-inline constexpr std::uint64_t kRadialJournalHash = 0x057AD63649F991F3ull;
-inline constexpr std::size_t kRadialJournalEntries = 14962u;
-inline constexpr std::uint64_t kProjectileJournalHash = 0x4D45A577602F4913ull;
-inline constexpr std::size_t kProjectileJournalEntries = 12367u;
-inline constexpr std::uint64_t kInteractionJournalHash = 0xF385B9F8969C64F4ull;
-inline constexpr std::size_t kInteractionJournalEntries = 12524u;
+inline constexpr std::uint64_t kFlatJournalHash = 0x9C6E3F5AFA6769D3ull;
+inline constexpr std::size_t kFlatJournalEntries = 25540u;
+inline constexpr std::uint64_t kSlopeJournalHash = 0xC77897EFE1B1D002ull;
+inline constexpr std::size_t kSlopeJournalEntries = 220439u;
+inline constexpr std::uint64_t kCoreJournalHash = 0xAAE9124353372A43ull;
+inline constexpr std::size_t kCoreJournalEntries = 18596u;
+inline constexpr std::uint64_t kRadialJournalHash = 0xADD80BB902118E55ull;
+inline constexpr std::size_t kRadialJournalEntries = 17362u;
+inline constexpr std::uint64_t kProjectileJournalHash = 0xEAEEAFFEE3BDC24Full;
+inline constexpr std::size_t kProjectileJournalEntries = 14407u;
+inline constexpr std::uint64_t kInteractionJournalHash = 0x9423CEFE5C653C8Eull;
+inline constexpr std::size_t kInteractionJournalEntries = 14504u;
 
 constexpr std::size_t entriesOf(std::span<const TickPin> ticks)
 {
