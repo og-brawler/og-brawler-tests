@@ -9,12 +9,13 @@ capsule's body transform, so where they attach depends on whether movement has a
 
 `SimulatableBrawler::integrate` runs its seven sub-simulations in a fixed order: since task A23, one call to og-simulation's
 `integrateSubSimulations` over the list `simulatableBrawler::SubSimulations` (`SimulatableBrawlerTypes.h`):
-ground sample (since task P3; it writes no body), machine, guard, projectile, radial, ring-out, movement. The guard reads the capsule's transform (`DAttackGuardSimulation.h:261`) and writes its own body
-(`:332`); the radial does the same for the weapon (`DAttackRadialSimulation.h:446`, `:450`). Movement writes the capsule:
-on a teleport tick it writes the teleport pose (`BrawlerMovementSimulation.h:780`), and on every tick where it drives the
-body it writes the integrated pose (`:924`).
-A ring-out respawn is a teleport: when `respawnIsDue`, the ring-out block writes the spawn point into movement's initial
-conditions (`BrawlerRingoutSimulation.h:257`, `:264`), and movement consumes it in the same tick.
+ground sample (since task P3; it writes no body), machine, guard, projectile, radial, ring-out, movement. The guard reads
+the capsule's transform (the parent read in `dAttackGuardSimulation::integrate`) and writes its own body (the same
+function's `setBodyTransform`); the radial does the same for the weapon (`DAttackRadialSimulation.h:446`, `:450`). Movement
+writes the capsule: on a teleport tick it writes the teleport pose (`BrawlerMovementSimulation.h:780`), and on every tick
+where it drives the body it writes the integrated pose (`:924`). A ring-out respawn is a teleport: when `respawnIsDue`, the
+ring-out block writes the spawn point into movement's initial conditions (`BrawlerRingoutSimulation.h:257`, `:264`), and
+movement consumes it in the same tick.
 
 Because guard and radial run before movement, they read the capsule as the previous tick left it. On a respawn tick that is
 the pre-teleport position: the guard and weapon are written one tick away from the capsule, where it died. On a normal tick
