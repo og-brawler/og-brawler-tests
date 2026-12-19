@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
+<!-- lint-external-ref: UNetConnection::GetMaxSingleBunchSizeBits -- Unreal Engine method (Engine/Classes/Engine/NetConnection.h), outside every scan root; named in the provenance section only -->
 # RoundVsPacketBudgetTest — rationale
 
 Source: `RoundVsPacketBudgetTest.cpp`. This file has no guards document: nothing in it carries a `⛔` tag.
@@ -19,7 +20,11 @@ Tags: `[PacketBudget]` puts every case in the `[@og]` whitelist; `[SimNetServer]
 - **`PacketBudget.ABrawlerCorrectionIsTheSizeTheServerPricesIt`.** A default `simulatableBrawler::State` written into a
   `CorrectionStateBuffer` and encoded by `simEnvelope::writeCorrectionState` is 337 B: the 4 B envelope (version, kind, sim
   id, correction version), the correction codec's 8 B header and the 325 B state composite (`SimPayloadBuffersBrawlerTest.cpp`
-  pins the 333 B payload). The case also checks that this equals the size `SimNetServer::flushCorrections` gives the policy as
+  pins the 333 B payload). Since og-brawler-feature-separation task A24d the pin is written as that sum: `2u + 2u + 8u`,
+  plus the composite as `DAttack.SimulatableBrawler.WireFootprint` spells it, the core's `kCoreBytes`
+  (`Character/CoreWireBytes.h`) and each attack feature's `wireSyncSize()`. The first 2 is `simEnvelope::kHeaderBytes`
+  (version, kind), the second 2 the sim id and state version `simEnvelope::writeCorrectionState` writes after it, and the
+  8 is `correctionStateBuffer::kHeaderBytes` (the tick and the applied capture tick). The case also checks that this equals the size `SimNetServer::flushCorrections` gives the policy as
   the candidate's `bytes` (`simEnvelope::kHeaderBytes + 2 + payload`), so the budget is compared with what is sent.
 - **`PacketBudget.AtTheShippedBudgetEveryAdmittedCharactersCorrectionFitsOneFlush`.** At the shipped budget, 1,250,000 B/s, the
   allowance at 60 Hz is 6,250 B: 18 brawler corrections. The server refuses the login after `hardPlayerCeiling` (8) players

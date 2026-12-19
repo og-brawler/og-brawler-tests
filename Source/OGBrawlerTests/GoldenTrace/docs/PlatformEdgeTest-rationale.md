@@ -273,7 +273,7 @@ setup is the same and a changed class is the changed law):
 ### 7.2 Task 20's re-run (the melee capsule hit test)
 
 og-ground-aligned-attacks task 20 made the melee detector test the target's movement capsule against the attack band
-instead of its centre (`BrawlerHitDetectionSystem-rationale.md` §11 in og-brawler). Its before and after outputs are in
+instead of its centre (`RadialHitDetection-rationale.md` §5 in og-brawler). Its before and after outputs are in
 the initiative workspace, under impl/scratch/ga20_impl/logs (pe_before.txt and pe_final.txt).
 
 ```text
@@ -298,7 +298,8 @@ after   [PlatformEdge.summary] runs=395 placements=266 unreachable=4 lifts=66 do
 ## 8. The support-law scorecard additions (task 31)
 
 og-ground-aligned-attacks task 31 made this case the third rig of the support-law scorecard; the other two are in
-`SupportLawScorecardTest.cpp` (`SupportLawScorecardTest-rationale.md`). Nothing it measured before changed: the summary,
+`RadialSupportLawScorecardTest.cpp` and `InteractionSupportLawScorecardTest.cpp` (their rationale documents; one
+file until og-brawler-feature-separation task A25c split it by case). Nothing it measured before changed: the summary,
 decomposition and site lines are byte-identical to the tree before task 31, and so are the 234 run lines of the
 pre-task capture that could be compared (its other 32 were garbled by interleaved error output).
 

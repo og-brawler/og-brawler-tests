@@ -8,6 +8,9 @@ slope, while the brawler built its swings, guard and projectiles horizontally; s
 initiative's compile-time knob, which task 14 deleted) they follow each brawler's ground, and the golden records that. Task 10 also added
 three teleports and C's overhead (§3, §4). Since task 36 the brawler movement's support law v2 is the default, which
 changed every crease knockback and F's stance at the convex rim (§3).
+Since og-brawler-feature-separation task A25c (2026-12-10) the scene's script, with the helpers only it uses, is in
+`InteractionGoldenTraceSlopeScenario.h` (`InteractionGoldenTraceSlopeScenario-rationale.md`): it swings and fires
+projectiles, so it names both attacks. §3 and two bullets of §5 moved with it.
 
 Every length, point and direction is a native literal: metres, og axes (+Y up, forward −Z, right +X), each the float
 nearest the double-precision derivation given below. The static data and the box material are the flat scenario's
@@ -51,31 +54,12 @@ Their aims (`kLowerFToG` and the others) are the horizontal directions to each o
 
 ## 3. The script
 
-The script (`kInputScript`) gives every character exactly one row on every tick (the rows are built by the helpers
-`still`, `guard`, `walk`, `shoot` and `swing`). After 60 idle ticks (`kIdleTicks`) it runs ten **slots**. A slot starts
-with the crease pair's teleport (§4), and its action comes `kSettleTicks` (35) ticks later (`actionTick`), by when every
-character has been Supported and still for at least 20 ticks (measured: `unsettledPhaseStarts=0`,
-`BrawlerJoltSlopeGoldenTraceTest-rationale.md` §2). In slots 1 to 8 the A group and the crease pair act on the same
-tick, 10 m or more apart. The ticks are those of the recorded trace (`slotStart`, `actionTick`).
-
-| slot | ticks | action | A group | crease pair | what the trace shows |
-|---|---|---|---|---|---|
-| — | 1–60 | — | all land and idle | F, G land at the concave crease | A's horizontal drift 0 |
-| 1 | 61–240 | 96 | A right swing aimed up the fall line at B | F left swing at G | B hit at 120, slides 5.17 m along the contour; G hit at 120, thrown from the landing up the slope's plane: it launches (95 ticks Unsupported; under Legacy one tick, then a slide) |
-| 2 | 241–350 | 276 | A right swing down the fall line at C | F right swing at G | C hit at 300, slides 5.17 m along the contour; G hit at 300, thrown into the landing and redirected along it, no hop (under Legacy a 0.28 m hop) |
-| 3 | 351–460 | 386 | A left swing at D (aim −X) | G right swing at F | D hit at 410, slides 5.17 m down the fall line; F hit at 410, thrown into the slope and redirected up it, no hop (under Legacy 31 ticks Unsupported, a 1.96 m rise above the ground) |
-| 4 | 461–640 | 496 | A left swing at E (aim +X) | G left swing at F | E hit at 520, slides 5.17 m up the fall line; F hit at 520, thrown off the slope onto the landing (13 ticks Unsupported) |
-| 5 | 641–820 | 676 | B guards facing A; A overhead | F, G at the convex crease; F left swing at G | B's guard blocks the overhead; G hit at 700 by F's swing, tilted with the slope since task 36, thrown up off the plateau (119 ticks Unsupported; under Legacy along the plateau) |
-| 6 | 821–930 | 856 | C guards turned for a right swing; A right swing at C | F right swing at G | C's guard blocks the swing; G hit at 880, thrown into the plateau and redirected along it, off the edge onto the slope (34 ticks Unsupported from 882) |
-| 7 | 931–1040 | 966 | C guards turned for a left swing; A left swing at C | G right swing at F | C's guard blocks the swing; F hit at 990, thrown into the slope and redirected up it, over the crest (a ski jump: still airborne when slot 8's teleport takes it at 1041; under Legacy thrown onto the plateau) |
-| 8 | 1041–1220 | 1076 | B fires a projectile at A | G left swing at F | the projectile hits A; F hit at 1100, thrown down the slope off the edge (43 ticks Unsupported) |
-| 9 | 1221–1315 | 1256 | C guards facing A; A fires at C | — | C's guard blocks the projectile |
-| 10 | 1316–1480 | 1351, 1426 | D is teleported 2 m down the fall line from C (`kFaceBelowC`); C turns down the slope and swings overhead at D (1351). A is teleported 1 m up the face from the concave crease (`kCreaseWalkStart`), walks down the fall line on ticks 1341–1400 and swings right across the crease (1426) | — | C's overhead stuns D at 1369 (D does not move); A stops with its capsule at z 10.3925, over the crease (10.3923) |
-
-Directions in the trace's inbound hit direction are in the (forward, left) chart: (−1, 0) is +Z, down the fall line.
-The knockback numbers are the test's `[GoldenTrace.slope]` line (`BrawlerJoltSlopeGoldenTraceTest-rationale.md` §3, §4
-and §7). With the attacks built horizontally (the baseline, §4 there) slots 1, 2, 6, 7, 8 and 9 hit or blocked nothing
-in the A group, D left the face for a tick and E hopped.
+The script (`kInputScript`), the helpers only it uses (`guard`, `shoot` and the aims `kTowardUpSlope`,
+`kTowardDownSlope`, `kTowardMinusX`, `kCGuardBlocksRightSwing` and `kCGuardBlocksLeftSwing`), `scriptRowAt`, `inputAt`
+and `Scenario` are in `InteractionGoldenTraceSlopeScenario-rationale.md` §1, with the slot table. The slots
+themselves are this file's: after 60 idle ticks (`kIdleTicks`) ten slots follow (`slotStart`), each with its action
+`kSettleTicks` (35) ticks after its start (`actionTick`). The row helpers `still`, `walk` and `swing` stay here,
+because other tests use them.
 
 ## 4. Teleports
 
@@ -101,13 +85,7 @@ Each teleport is a short drop (0.08 to 0.14 m) to the hover height, settled well
   `BrawlerJoltSlopeGoldenTraceTest-rationale.md` §7), each inside its slot. Since task 36 (the support law v2) the
   long flights are slot 1's, 95 ticks (120 to 214), slot 5's, 119 (700 to 818, two ticks before the slot ends), and
   slot 7's ski jump, which the slot cuts: on 1040, its last tick, F is still rising, and slot 8's teleport takes it.
-- **Swing sides.** A knockback goes along the swing's tangent at the target, and the tangent depends on where the target
-  is and on the swing's turning sense, not on the aim. Two targets on opposite sides of the attacker, struck by opposite
-  swing sides, are thrown the same way: measured with a left swing at D and a right swing at E, both slid down the fall
-  line with the same inbound direction (−1, 0). So A takes a left swing at both; D goes down the fall line and E up it.
-  At the creases, with F aiming about +X, F's left swing throws G up the fall line (towards the slope or onto the
-  plateau) and its right swing down; G aims about −X, so its right swing throws F up and its left swing down. Each pair
-  runs up first, then down.
+- **Swing sides** are the script's (`InteractionGoldenTraceSlopeScenario-rationale.md` §2).
 - **Which crease swings land (task 3b).** The melee detector measures from the attacker's weapon pivot to the target's
   root body: the radial body sits `attachmentOffset` (0.3 m up) above its capsule, and the query reports the position of
   the struck character's root, its capsule (`JoltSpatialQueryAdapter-guards.md` G-08). The hit needs that offset, along
@@ -151,7 +129,7 @@ Each teleport is a short drop (0.08 to 0.14 m) to the hover height, settled well
   the flip (task 10) all eight land (`creaseHits=8/8`), as it predicted.
 - **The capsule test (og-ground-aligned-attacks task 20).** The two bullets above describe the point test the detector
   ran until task 20. Since then a swing connects when the band overlaps the target's movement capsule
-  (`BrawlerHitDetectionSystem-rationale.md` §11): on a vertical axis the target's capsule centre may sit from 1.01 m
+  (`RadialHitDetection-rationale.md` §5): on a vertical axis the target's capsule centre may sit from 1.01 m
   below to 1.61 m above the attacker's, and the on-plane reach is 0.48 m to 3.42 m. The sweep then connects every pair
   in every row: each of the sixteen `[GoldenTrace.creaseReach]` lines reads `connecting=400/400`, where the table above
   has none, 96 (F within 0.20 m, or G at 0.05 m) and 80 (F within 0.20 m). Predicted launches after the flip: concave
@@ -162,8 +140,5 @@ Each teleport is a short drop (0.08 to 0.14 m) to the hover height, settled well
   (g·dt) on some ticks, with a vertical position dither of about 3 mm (seen on F and G at the concave crease and on E
   after its hop); the horizontal position does not move. The settle check therefore requires Supported and at most 1 mm
   of horizontal travel per tick.
-- **C's overhead in slot 10 (task 10).** The scenario's only overhead before it went into B's guard, so nothing showed
-  that an overhead still only stuns once the swing follows the ground. D stands 2 m down the fall line from C, the same
-  distance as B from A in slot 5, and the overhead lands on it. It runs while A walks to the concave crease, more than
-  6 m away, and is not one of the actions the settle check reads.
+- **C's overhead in slot 10** is the script's (`InteractionGoldenTraceSlopeScenario-rationale.md` §2).
 - **Sampling** is the flat scenario's: every tick through tick 300, every fifth tick after (`isSampleTick`).

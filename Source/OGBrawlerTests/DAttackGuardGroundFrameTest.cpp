@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 #if WITH_LOW_LEVEL_TESTS
 
-#include "OGBrawler/DAttackGuardSimulation.h"
+#include "OGBrawler/Guard/DAttackGuardSimulation.h"
 
 #include <algorithm>
 #include <cmath>
@@ -18,8 +18,7 @@
 #include "glm/vec3.hpp"
 
 #include "OGBrawler/BrawlerGroundFrame.h"
-#include "OGBrawler/DAttackCircle.h"
-#include "OGBrawler/DAttackMachineSimulation.h"
+#include "OGBrawler/Attack/DAttackMachineSimulation.h"
 #include "OGSimulation/PhysicsBodyAdapter.h"
 #include "OGSimulation/PhysicsBodyState.h"
 #include "OGSimulation/QueryGeometry.h"
@@ -91,8 +90,7 @@ namespace guardGroundFrameTests
     {
         using namespace dAttackGuardSimulation;
 
-        DAttackCircle circle{8u, 0.5f, 1.f, 0.1f, false, 1.f};
-        StaticData staticData{circle};
+        StaticData staticData{};
         DerivedState derived{};
 
         dAttackMachineSimulation::State machine{};
@@ -100,7 +98,8 @@ namespace guardGroundFrameTests
 
         SimulationComposite<InitialConditions, State, dAttackMachineSimulation::State> composite(
             InitialConditions{}, State{}, machine);
-        auto deps = makeDependencies<Dependencies>(composite);
+        SimulationComposite<DerivedState, brawlerGround::GroundSample> derivedComposite(std::move(derived), ground);
+        auto deps = makeDependencies<Dependencies>(composite, derivedComposite);
 
         MockPhysicsAdapter physics{2};
         physics.transforms[kParentBodyValue] = glm::translate(glm::mat4(1.f), kParentPos);
@@ -117,7 +116,8 @@ namespace guardGroundFrameTests
         bindings.attachmentOffset = kAttachOffset;
         bindings.shapeIds = {ShapeId{7u}};
 
-        integrate(kDt, allInput, staticData, deps, bindings, derived, ground);
+        integrate(kDt, allInput, staticData, deps, bindings);
+        derived = std::move(derivedComposite.edit<DerivedState>());
 
         return GuardTick{physics.transforms[kOwnBodyValue], composite.get<State>()};
     }

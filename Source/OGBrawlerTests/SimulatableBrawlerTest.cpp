@@ -9,18 +9,21 @@
 #include "catch_amalgamated.hpp"
 #include "OGBrawler/SimulatableBrawler.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
-#include "OGBrawler/HitReaction.h"
-#include "OGBrawler/BrawlerInboundHit.h"
-#include "OGBrawler/DAttackDirectionClassifier.h"
+#include "OGBrawler/Attack/HitReaction.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
+#include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"
 #include "OGSimulation/CorrectionStateBufferCodec.h"
+#include "OGSimulation/Network/SimEnvelope.h"
 #include "OGSimulation/Network/SimPayloadBuffers.h"
 #include "OGSimulation/SimulationComposite.h"
+#include "OGSimulation/SimulationStateVersion.h"
 #include "OGSimulation/PhysicsBodyAdapter.h"
 #include "OGSimulation/SpatialQueryAdapter.h"
 #include "OGSimulation/PhysicsBodyState.h"
 #include "OGSimulation/QueryGeometry.h"
 #include "OGSimulation/SpatialQueryResult.h"
 #include "OGSimulation/SimulationFrame.h"
+#include "Character/CoreWireBytes.h"
 
 // ---------------------------------------------------------------------------
 // Mock physics body adapter — satisfies PhysicsBodyAdapter concept.
@@ -267,7 +270,8 @@ TEST_CASE("DAttack.SimulatableBrawler.WireFootprint", "[DAttack][SimulatableBraw
          << " B, headroom=" << (kStateSyncBufferBytes - kBufferUsed) << " B");
 
     // 1. THE ABSOLUTE SIZE. A diff that moves this is a wire change, and a wire
-    //    change is a deliberate, versioned act (correctionStateBuffer::kWireFormatVersion).
+    //    change is a deliberate, versioned act (the brawler's state version,
+    //    SimulationStateVersion<simulatableBrawler::State> in SimulatableBrawlerTypes.h).
     //    [ringout task 2, 2026-09-13] 326 -> 335 B, +9 B, and the slice that moved is
     //    RING-OUT's — a NEW sub-simulation appended to the composite, not a neighbour that
     //    grew. `brawlerRingout::InitialConditions` (4 B: `spawnSlot`) and
@@ -289,9 +293,9 @@ TEST_CASE("DAttack.SimulatableBrawler.WireFootprint", "[DAttack][SimulatableBraw
     //    whatever the fixed-capacity buffer last held. Mixed archives are ordinary practice
     //    in this project (three independently-cooked targets; see PLAYTEST_PORTABLE_README.md),
     //    so the version byte is the only thing between that and a loud refusal. The full
-    //    reasoning lives at the constant in CorrectionStateBufferCodec.h; the cost side — a
-    //    stale peer now gets a build-mismatch error instead of a silent ring-out-shaped hole —
-    //    is written out in impl_notes_ringout_2.md §5/§5a.
+    //    reasoning lives in og-brawler's docs/SimulatableBrawlerStateVersion-rationale.md §3;
+    //    the cost side — a stale peer now gets a build-mismatch error instead of a silent
+    //    ring-out-shaped hole — is written out in impl_notes_ringout_2.md §5/§5a.
     //
     //    [movement-sim task 84, 2026-09-20] 335 -> 339 B, +4 B, and the slice that moved is the
     //    MACHINE's -- an EXISTING slice growing by one field, not a new sub-simulation. The field
@@ -307,7 +311,7 @@ TEST_CASE("DAttack.SimulatableBrawler.WireFootprint", "[DAttack][SimulatableBraw
     //
     //    [og-netcode-v2-field-defects task 9, 2026-09-23] 339 -> 338 B, -1 B, and the slice that
     //    moved is the RADIAL's: `dAttackRadialSimulation::State::hasHitGuard` LEFT THE WIRE. Hit
-    //    detection moved out of the attacker's integrate into `brawlerHitDetection::System`, and the
+    //    detection moved out of the attacker's integrate into the hit detection system, and the
     //    guard block it used to write into the radial State is now the radial DerivedState's per-tick
     //    `guardBlockedThisTick`, routed onto the inbound slice -- derived, recomputed on every replayed
     //    tick, never restored. ⛔ `correctionStateBuffer::kWireFormatVersion` IS BUMPED 3 -> 4, and
@@ -320,7 +324,7 @@ TEST_CASE("DAttack.SimulatableBrawler.WireFootprint", "[DAttack][SimulatableBraw
     //    moved is the PROJECTILE's: `brawlerProjectileSimulation::ProjectileSlot::hitRootBodyId`
     //    (a 4 B BodyId) LEFT THE WIRE, once per pool slot, and the pool's SIM_VECTOR is priced at
     //    its capacity of 3 (115 -> 103 B). Projectile detection moved out of the shooter's
-    //    integrate into `brawlerHitDetection::System`; the struck character now travels in the
+    //    integrate into the hit detection system; the struck character now travels in the
     //    projectile DerivedState's per-pass `detectedThisTick`, read by routing in the same pass.
     //    `endReason` stays: the shooter's integrate still ends the slot with it, and it is what the
     //    correction gate compares when two peers disagree about a shot's outcome.
@@ -339,13 +343,22 @@ TEST_CASE("DAttack.SimulatableBrawler.WireFootprint", "[DAttack][SimulatableBraw
     //    the composite's FIRST slice, so every later offset moved. Measured: this static_assert
     //    compiled at 325 on the tree after the change (it fired at 326). Both radial slices are
     //    pinned in section 2 below.
-    static_assert(FCompositeWireSize<simulatableBrawler::State>::value == 325u,
+    //
+    //    [og-brawler-feature-separation A24c, 2026-12-10] 325 B, unchanged, now written as its
+    //    three owners' sizes: the core's kCoreBytes (111, pinned by
+    //    DAttack.SimulatableBrawler.CoreWireBytes below) plus each attack feature's wireSyncSize()
+    //    (83 and 131, pinned in the features' own test folders). The radial and projectile slices
+    //    that the dated blocks above say are "pinned in section 2 below" moved with those pins:
+    //    RadialWireSizeTest.cpp and ProjectileWireSizeTest.cpp.
+    static_assert(FCompositeWireSize<simulatableBrawler::State>::value
+                      == kCoreBytes + dAttackRadialSimulation::wireSyncSize() + brawlerProjectileSimulation::wireSyncSize(),
         "The simulatableBrawler::State wire footprint moved. That is a WIRE FORMAT "
-        "CHANGE: re-measure it, re-price RoundVsPacketBudgetTest.cpp, and bump "
-        "correctionStateBuffer::kWireFormatVersion if the layout moved OR if a whole "
+        "CHANGE: re-measure it, re-price RoundVsPacketBudgetTest.cpp, and bump the brawler's "
+        "state version (SimulationStateVersion<simulatableBrawler::State> in "
+        "SimulatableBrawlerTypes.h) if the layout moved OR if a whole "
         "sub-simulation entered or left the composite - an append that only grows an "
         "EXISTING slice is the one case that does not need the bump.");
-    REQUIRE(kComposite == 325u);
+    REQUIRE(kComposite == kCoreBytes + dAttackRadialSimulation::wireSyncSize() + brawlerProjectileSimulation::wireSyncSize());
 
     // 2. WHICH SLICE, so a break says what moved rather than only that something did.
     //
@@ -374,9 +387,9 @@ TEST_CASE("DAttack.SimulatableBrawler.WireFootprint", "[DAttack][SimulatableBraw
     // reasoning tasks 11 and 50 recorded for the movement slice.
     // ⚠ [ringout task 2, rework, 2026-09-13] STILL TRUE FOR TASK 27, BUT DO NOT GENERALISE IT.
     // Ring-out DID bump the version (2 -> 3) on an append, because it appended a whole
-    // SUB-SIMULATION rather than growing an existing slice — see the block above and the rule at
-    // the constant in CorrectionStateBufferCodec.h. Task 27 grew a sub-sim both builds compile in,
-    // which is the case that correctly declines.
+    // SUB-SIMULATION rather than growing an existing slice — see the block above and the rule in
+    // og-brawler's docs/SimulatableBrawlerStateVersion-rationale.md. Task 27 grew a sub-sim both
+    // builds compile in, which is the case that correctly declines.
     // ⭐ [movement-sim task 84, 2026-09-20] THE MACHINE SLICE 21 -> 25 B, composite 335 -> 339 B,
     // +4 B, and the INPUT wire DOES NOT MOVE (ZeroInputIsTheFold re-quoted 77 B unchanged -- its successor
     // since og-syncedInput-rework task 3 is SyncedPlayerInputTest.cpp, 39 B;
@@ -387,21 +400,9 @@ TEST_CASE("DAttack.SimulatableBrawler.WireFootprint", "[DAttack][SimulatableBraw
     // task 27 immediately above, and the same declined version bump for the same reason.
     REQUIRE(syncSize<dAttackMachineSimulation::State>() == 25u);
 
-    // [og-netcode-v2-field-defects task 9, 2026-09-23] THE RADIAL SLICE, first pinned here, one
-    // byte smaller than it was: `hasHitGuard` left it (see section 1). 61 -> 60 B, measured on the
-    // tree after the removal (a probe pin's failure expansion read `60 == 1`), not derived.
-    //
-    // [og-netcode-v2-field-defects task 27, 2026-09-26] 60 -> 63 B: `hitTargets`, 3 x 1 B, appended.
-    // The InitialConditions half is pinned here for the first time, at 20 B (4 + 12 + 4) after
-    // `activeRootBodyId` (4 B) left it.
-    REQUIRE(syncSize<dAttackRadialSimulation::State>() == 63u);
-    REQUIRE(syncSize<dAttackRadialSimulation::InitialConditions>() == 20u);
-
-    // [og-netcode-v2-field-defects task 17, 2026-09-24] THE PROJECTILE SLICE, first pinned here:
-    // 4 (SIM_VECTOR count) + 3 slots x 33 B = 103 B, down from 115 B (3 x 37) when each slot
-    // still carried hitRootBodyId. The per-slot footprint is pinned beside the type, in
-    // BrawlerProjectileSimulationTest.cpp "BrawlerProjectile.WireFootprint".
-    REQUIRE(syncSize<brawlerProjectileSimulation::State>() == 103u);
+    // [og-brawler-feature-separation A24c, 2026-12-10] The attack features' slices are pinned in
+    // their own test folders, each beside its wireSyncSize(); their pins and comments moved there
+    // verbatim. This section keeps the core's slices, which sum to kCoreBytes.
 
     // [movement-sim task 29] The guard slice, both halves, at zero. This is the term
     // the -56 B came out of, and pinning it HERE — beside the total — is what makes a
@@ -476,6 +477,56 @@ TEST_CASE("DAttack.SimulatableBrawler.WireFootprint", "[DAttack][SimulatableBraw
          << (kStateSyncBufferBytes - kBufferUsed) << " B");
 }
 
+// [og-brawler-feature-separation A24c, 2026-12-10] THE CORE'S BYTES. kCoreBytes (Character/CoreWireBytes.h)
+// is the one line a deliberate core wire change edits, beside the state-version bump when one is due
+// (the rule is WireFootprint's static_assert message above). Here it must
+// equal og-simulation's compositeSyncSize of the core's slices, named one by one, in the composite's
+// wire order: the guard's two (0 B), the machine's State, movement's two, ring-out's two. A slice
+// that joins or leaves the core is a new line in this list; the attack features' slices are
+// pinned in their own test folders.
+TEST_CASE("DAttack.SimulatableBrawler.CoreWireBytes", "[DAttack][SimulatableBrawler]")
+{
+    constexpr std::uint32_t kCoreSlices = compositeSyncSize<
+        dAttackGuardSimulation::State,
+        dAttackGuardSimulation::InitialConditions,
+        dAttackMachineSimulation::State,
+        brawlerMovementSimulation::InitialConditions,
+        brawlerMovementSimulation::State,
+        brawlerRingout::InitialConditions,
+        brawlerRingout::State>();
+
+    static_assert(kCoreBytes == kCoreSlices,
+        "kCoreBytes (Character/CoreWireBytes.h) is not the size of the core's slices. A core wire change edits "
+        "kCoreBytes and bumps the brawler's state version (SimulationStateVersion<simulatableBrawler::State> in "
+        "SimulatableBrawlerTypes.h) if the layout moved or a whole sub-simulation entered or left the composite.");
+    INFO("kCoreBytes=" << kCoreBytes << " B, the core slices=" << kCoreSlices << " B");
+    REQUIRE(kCoreBytes == kCoreSlices);
+}
+
+// [og-brawler-feature-separation W3] The brawler declares its own state version, and the
+// envelope shape its SimNetServer derives (ShapeFor of SimulatableBrawler's input and state
+// types, the server's `Shape`) carries it. The fallback for a state that declares nothing is
+// also 15, so only the shape pin under a poison (declare 16) shows the shape reads the
+// declaration.
+TEST_CASE("DAttack.SimulatableBrawler.StateVersion", "[DAttack][SimulatableBrawler]")
+{
+    using BrawlerShape =
+        simEnvelope::ShapeFor<SimulatableBrawler::InputType, SimulatableBrawler::StateType>;
+
+    static_assert(DeclaresSimulationStateVersion<simulatableBrawler::State>,
+        "simulatableBrawler::State declares its state version: SimulationStateVersion<simulatableBrawler::State> "
+        "in SimulatableBrawlerTypes.h. Was og-simulation's constant until og-brawler-feature-separation W3.");
+    static_assert(SimulationStateVersion<simulatableBrawler::State>::value == 15u,
+        "The brawler's state version moved from 15. A change is a bump of the brawler's version: read "
+        "og-brawler's docs/SimulatableBrawlerStateVersion-rationale.md (when to bump, and the history of "
+        "1-15), add the new number there, and re-pin it here.");
+    static_assert(BrawlerShape::kStateVersion == 15u,
+        "The brawler's envelope shape carries the version the brawler declares "
+        "(docs/SimulatableBrawlerStateVersion-rationale.md): it is the version byte of every brawler "
+        "correction on the wire.");
+    REQUIRE(static_cast<unsigned>(SimulationStateVersion<simulatableBrawler::State>::value) == 15u);
+}
+
 
 // ---------------------------------------------------------------------------
 // [movement-sim task 23] simulatableBrawler::DerivedState is a
@@ -506,7 +557,11 @@ TEST_CASE("DAttack.SimulatableBrawler.DerivedStateIsOffWire", "[DAttack][Simulat
     STATIC_REQUIRE_FALSE(Serializable<dAttackGuardSimulation::DerivedState>);
     STATIC_REQUIRE_FALSE(Serializable<brawlerProjectileSimulation::DerivedState>);
     STATIC_REQUIRE_FALSE(Serializable<brawlerMovementSimulation::DerivedState>);
-    STATIC_REQUIRE_FALSE(Serializable<brawlerInboundHit::DerivedState>);
+    STATIC_REQUIRE_FALSE(Serializable<brawlerHitRouting::derivedState::InboundHit>);
+    //    [og-brawler-feature-separation A12b] And the reported-hits slice (a sixth and seventh since
+    //    ringout task 2 and A12b; the heading above counts the first five).
+    STATIC_REQUIRE_FALSE(Serializable<brawlerHitRouting::derivedState::ReportedHits>);
+    STATIC_REQUIRE_FALSE(Serializable<brawlerGround::GroundSample>);
 
     // 2. ANTI-VACUITY. `Serializable` is not simply false for everything in sight:
     //    the State SLICES in the same TU satisfy it.
@@ -537,13 +592,14 @@ TEST_CASE("DAttack.SimulatableBrawler.DerivedStateIsOffWire", "[DAttack][Simulat
                                           dAttackGuardSimulation::DerivedState,
                                           brawlerProjectileSimulation::DerivedState,
                                           brawlerMovementSimulation::DerivedState,
-                                          brawlerInboundHit::DerivedState,
-                                          brawlerRingout::DerivedState>);
+                                          brawlerHitRouting::derivedState::InboundHit,
+                                          brawlerRingout::DerivedState,
+                                          brawlerHitRouting::derivedState::ReportedHits>);
     STATIC_REQUIRE_FALSE(BrawlerDerivedNameable<dAttackRadialSimulation::DerivedState,
                                                 dAttackGuardSimulation::DerivedState,
                                                 brawlerProjectileSimulation::DerivedState,
                                                 brawlerMovementSimulation::DerivedState,
-                                                brawlerInboundHit::DerivedState,
+                                                brawlerHitRouting::derivedState::InboundHit,
                                                 brawlerRingout::DerivedState,
                                                 dAttackRadialSimulation::State>);
     //    [ringout task 2] AND THE POISON ARM AIMED AT THIS TASK'S OWN SLICE, so the positive
@@ -556,7 +612,7 @@ TEST_CASE("DAttack.SimulatableBrawler.DerivedStateIsOffWire", "[DAttack][Simulat
                                                 dAttackGuardSimulation::DerivedState,
                                                 brawlerProjectileSimulation::DerivedState,
                                                 brawlerMovementSimulation::DerivedState,
-                                                brawlerInboundHit::DerivedState,
+                                                brawlerHitRouting::derivedState::InboundHit,
                                                 brawlerRingout::State>);
 
     // 4. THE ELEMENT LIST IS PINNED. Adding or dropping a derived slice is a
@@ -565,14 +621,22 @@ TEST_CASE("DAttack.SimulatableBrawler.DerivedStateIsOffWire", "[DAttack][Simulat
     //    [ringout task 2, 2026-09-13] Sixth element: `brawlerRingout::DerivedState`, APPENDED.
     //    DerivedState never rides the wire, so unlike the State composite this order carries
     //    no byte offsets and appending is a convention here rather than a requirement.
+    //    [og-brawler-feature-separation A12b] Seventh element: `brawlerAttack::ReportedHits`, APPENDED:
+    //    each attack's hit events of the tick, written by its detection system and applied and
+    //    cleared by routing in the same pre-integrate pass.
+    //    [og-brawler-feature-separation G2b] The fifth and seventh elements are renamed, not moved: routing's two slices are
+    //    brawlerHitRouting::derivedState::InboundHit and ::ReportedHits, in HitRoutingDerivedState.h.
+    //    [og-brawler-feature-separation P3] Eighth element: `brawlerGround::GroundSample`, APPENDED, the ground sub-simulation's slice.
     STATIC_REQUIRE(std::is_same_v<
         simulatableBrawler::DerivedState,
         SimulationDerivedComposite<dAttackRadialSimulation::DerivedState,
                                    dAttackGuardSimulation::DerivedState,
                                    brawlerProjectileSimulation::DerivedState,
                                    brawlerMovementSimulation::DerivedState,
-                                   brawlerInboundHit::DerivedState,
-                                   brawlerRingout::DerivedState>>);
+                                   brawlerHitRouting::derivedState::InboundHit,
+                                   brawlerRingout::DerivedState,
+                                   brawlerHitRouting::derivedState::ReportedHits,
+                                   brawlerGround::GroundSample>>);
 
     // 5. THE COPY STILL CARRIES THE SCRATCH. AllState is copied wholesale every
     //    render step by OGBrawlerSimulatableComponent's updateVizState(), and the viz
@@ -580,24 +644,24 @@ TEST_CASE("DAttack.SimulatableBrawler.DerivedStateIsOffWire", "[DAttack][Simulat
     //    gave memberwise copy for free; this pins that the tuple does the same,
     //    through get<>/edit<> rather than through member names.
     simulatableBrawler::AllState allState;
-    allState.editDerivedState().edit<brawlerInboundHit::DerivedState>().wasHitThisTick = true;
+    allState.editDerivedState().edit<brawlerHitRouting::derivedState::InboundHit>().wasHitThisTick = true;
     // [og-attackstatetransition-cleanup task 4] wasProjectileBlockedThisTick left the slice; the
     // second bool this pin carries is now wasGuardBlockedThisTick.
     allState.editDerivedState()
-        .edit<brawlerInboundHit::DerivedState>().wasGuardBlockedThisTick = true;
+        .edit<brawlerHitRouting::derivedState::InboundHit>().wasGuardBlockedThisTick = true;
     allState.editDerivedState()
         .edit<brawlerProjectileSimulation::DerivedState>().hits.push_back({});
 
     const simulatableBrawler::AllState vizCopy = allState;
-    REQUIRE(vizCopy.getDerivedState().get<brawlerInboundHit::DerivedState>().wasHitThisTick);
+    REQUIRE(vizCopy.getDerivedState().get<brawlerHitRouting::derivedState::InboundHit>().wasHitThisTick);
     REQUIRE(vizCopy.getDerivedState()
-                .get<brawlerInboundHit::DerivedState>().wasGuardBlockedThisTick);
+                .get<brawlerHitRouting::derivedState::InboundHit>().wasGuardBlockedThisTick);
     REQUIRE(vizCopy.getDerivedState()
                 .get<brawlerProjectileSimulation::DerivedState>().hits.size() == 1u);
 
     // ...and the copy is a COPY: mutating the original does not reach into it.
-    allState.editDerivedState().edit<brawlerInboundHit::DerivedState>().wasHitThisTick = false;
-    REQUIRE(vizCopy.getDerivedState().get<brawlerInboundHit::DerivedState>().wasHitThisTick);
+    allState.editDerivedState().edit<brawlerHitRouting::derivedState::InboundHit>().wasHitThisTick = false;
+    REQUIRE(vizCopy.getDerivedState().get<brawlerHitRouting::derivedState::InboundHit>().wasHitThisTick);
 
     // 6. THE DEFAULTED CONSTRUCTION STILL RUNS EACH SLICE'S OWN CONSTRUCTOR.
     //    The radial slice reserves kMaxHitTargetsPerSwing (3) entries in each of its two hit
@@ -622,7 +686,7 @@ TEST_CASE("DAttack.SimulatableBrawler.DerivedStateIsOffWire", "[DAttack][Simulat
         >= dAttackRadialSimulation::kMaxHitTargetsPerSwing);
     REQUIRE(fresh.get<dAttackRadialSimulation::DerivedState>().getGuardHits().capacity()
         >= dAttackRadialSimulation::kMaxHitTargetsPerSwing);
-    REQUIRE_FALSE(fresh.get<brawlerInboundHit::DerivedState>().wasHitThisTick);
+    REQUIRE_FALSE(fresh.get<brawlerHitRouting::derivedState::InboundHit>().wasHitThisTick);
 }
 
 
@@ -760,8 +824,8 @@ namespace movementResim
     }
 
     // One peer: a character, its adapters and its own StaticData instance.
-    // ⚠ `simulatableBrawler::StaticData` is non-copyable and non-movable (its
-    // sub-StaticData members hold references into its own siblings), so it must be
+    // ⚠ `simulatableBrawler::StaticData` is non-copyable and non-movable (the sub-StaticData in
+    // its brawlerRadial::StaticDataSet holds references into that set's members), so it must be
     // a named member constructed in place -- which is also why this struct is
     // neither copied nor returned by value anywhere below.
     struct FPeer
@@ -1046,7 +1110,7 @@ TEST_CASE("DAttack.SimulatableBrawler.AgreeingAnchorKeepsPushOut",
 // not while the attacker's per-swing ledger (derived, never restored) still held the target, i.e.
 // whenever the correction landed mid-swing. That case is what this rig models (no routing runs
 // here; the slice is delivered by hand). Task 27 put the ledger on the wire, and the end-to-end
-// pin is BrawlerHitDetectionBehaviourTest.cpp, `...BodyHitTickFlinchesTheTarget`, section
+// pin is RadialHitDetectionBehaviourTest.cpp, `...BodyHitTickFlinchesTheTarget`, section
 // "frontier mid-swing", now HitFlinch on the replay.
 TEST_CASE("DAttack.SimulatableBrawler.ReplayAnchoredOnHitTickConvergesInOneCorrection",
           "[DAttack][SimulatableBrawler][MovementResim]")
@@ -1070,14 +1134,14 @@ TEST_CASE("DAttack.SimulatableBrawler.ReplayAnchoredOnHitTickConvergesInOneCorre
     // swing: a knockback at the authored speed, dwelling for its own slide time. Read from the
     // authority's OWN StaticData so the row moves with a retune.
     const HitReactionSpec& spec =
-        authority.staticData.m_hitReactions[dAttackDirection::kRightSequenceId];
+        authority.staticData.m_hitReactions[dAttackDirection::kRightSequenceId].reaction;
     const float dwell = spec.knockbackSpeed / authority.staticData.m_movementStaticData.launchDecel;
     REQUIRE(spec.kind == HitReactionKind::Knockback);
 
     const auto deliverHit = [&](FPeer& peer)
     {
         auto& slice = peer.character.editAllState().editDerivedState()
-            .edit<brawlerInboundHit::DerivedState>();
+            .edit<brawlerHitRouting::derivedState::InboundHit>();
         slice.wasHitThisTick = true;
         slice.reactionKind   = HitReactionKind::Knockback;
         slice.knockbackSpeed = spec.knockbackSpeed;
@@ -1088,7 +1152,7 @@ TEST_CASE("DAttack.SimulatableBrawler.ReplayAnchoredOnHitTickConvergesInOneCorre
     const auto clearSlice = [&](FPeer& peer)
     {
         peer.character.editAllState().editDerivedState()
-            .edit<brawlerInboundHit::DerivedState>() = brawlerInboundHit::DerivedState{};
+            .edit<brawlerHitRouting::derivedState::InboundHit>() = brawlerHitRouting::derivedState::InboundHit{};
     };
 
     // ---- ticks 1..T: no hits anywhere; both peers agree.

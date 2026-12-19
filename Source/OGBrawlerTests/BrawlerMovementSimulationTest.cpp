@@ -80,11 +80,12 @@
 
 #include "catch_amalgamated.hpp"
 
-#include "OGBrawler/BrawlerMovementSimulation.h"
-#include "OGBrawler/DAttackMachineSimulation.h"
-#include "OGBrawler/BrawlerInboundHit.h"
-#include "OGBrawler/HitReaction.h"
+#include "OGBrawler/Movement/BrawlerMovementSimulation.h"
+#include "OGBrawler/Attack/DAttackMachineSimulation.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
+#include "OGBrawler/Attack/HitReaction.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
+#include "OGBrawler/Guard/GuardSeam.h"
 #include "OGSimulation/PhysicsBodyState.h"
 #include "OGSimulation/QueryGeometry.h"
 #include "OGSimulation/SimulationComposite.h"
@@ -269,7 +270,7 @@ struct Rig
     // here a case writes it directly, exactly as it writes `machineState`. It is a ONE-SHOT: the
     // routing pass clears the whole slice at the top of every tick, so `tick()` clears it after
     // handing it to `integrate` rather than leaving a hit that fires again next tick.
-    brawlerInboundHit::DerivedState inbound;
+    brawlerHitRouting::derivedState::InboundHit inbound;
 
     brawlerTestMocks::MockPhysicsAdapter phys{ 8u };
     QueryT                               query;
@@ -316,7 +317,7 @@ struct Rig
     // the SAME production aggregate `sd` is a copy of, so R-P1 still holds — the literal is
     // spelled once, in `SimulatableBrawlerTypes.h`.
     float knockbackSpeed() const
-    { return game.m_hitReactions[dAttackDirection::kRightSequenceId].knockbackSpeed; }
+    { return game.m_hitReactions[dAttackDirection::kRightSequenceId].reaction.knockbackSpeed; }
 
     // The closed form ruling #13 authored: v^2 / (2a). 5 m at the shipped pair.
     float knockbackDistance() const
@@ -399,7 +400,9 @@ struct Rig
         SimulationComposite<movement::InitialConditions,
                             movement::State,
                             machine::State> composite(ic, state, machineState);
-        auto deps = makeDependencies<movement::Dependencies>(composite);
+        SimulationComposite<movement::DerivedState, brawlerHitRouting::derivedState::InboundHit> derivedComposite(std::move(derived),
+            inbound);
+        auto deps = makeDependencies<movement::Dependencies>(composite, derivedComposite);
 
         const movement::PlayerInputView pi{ .flags = inputFlags, .moveDirectionWorld = stickWorld };
 
@@ -408,8 +411,10 @@ struct Rig
         movement::AllInput<brawlerTestMocks::MockPhysicsAdapter, QueryT>
             allInput{ pi, utils };
 
-        movement::integrate(kDt, allInput, sd, deps, bindings, derived, inbound);
-        inbound = brawlerInboundHit::DerivedState{};
+        const bool rooted = brawlerGuard::rootsCharacter(simulatableBrawler::SyncedPlayerInput{ .flags = inputFlags });
+        movement::integrate(kDt, allInput, sd, deps, bindings, rooted);
+        derived = std::move(derivedComposite.edit<movement::DerivedState>());
+        inbound = brawlerHitRouting::derivedState::InboundHit{};
 
         // The composite holds COPIES (it was constructed by value), so sync back.
         ic    = composite.get<movement::InitialConditions>();
@@ -3963,9 +3968,11 @@ TEST_CASE("BrawlerMovement.WallContactStillKillsIntoWallComponent", "[BrawlerMov
 // inbound slice together, which is exactly the pair the routing pass and the machine veto produce.
 //
 // ⛔ WHAT THIS FILE MEASURES AND WHAT IT DOES NOT. The lockout's LENGTH and its retrigger are
-// the machine's, and they are pinned in `IntegrateThreeAttackSelectionTest.cpp` where the machine
-// actually runs; the reaction TABLE and the resolved dwell are the routing system's, pinned in
-// `BrawlerHitRoutingTest.cpp`. Everything below is about what the BODY does while the machine
+// the machine's, and they are pinned in `IntegrateThreeAttackSelectionTest.cpp` and
+// `RadialIntegrateThreeAttackSelectionTest.cpp` where the machine actually runs; the reaction TABLE
+// and the resolved dwell are the routing system's, pinned in `BrawlerHitRoutingTest.cpp` (the dwell)
+// and in `RadialHitRoutingTest.cpp` and `ProjectileHitRoutingTest.cpp` (each attack's rows).
+// Everything below is about what the BODY does while the machine
 // holds it, which is this file's subject and the one the rig can drive without a second sub-sim.
 // ===========================================================================
 

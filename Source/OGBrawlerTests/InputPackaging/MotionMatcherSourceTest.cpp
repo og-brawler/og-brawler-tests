@@ -206,7 +206,7 @@ TEST_CASE("MotionMatcherSource.BlindSpot.FinalStepWindowIsFullyReachable",
 	using namespace motionsourcetests;
 
 	constexpr std::uint32_t kCurrentTick = 100u;
-	// windowAfterFinalStep of every shipped definition in kGameMotions.
+	// windowAfterFinalStep of every shipped definition in brawlerAttack::gameMotions().
 	constexpr int kWindowAfterFinalStep = 6;
 
 	int discriminatingPairs = 0;
@@ -237,12 +237,12 @@ TEST_CASE("MotionMatcherSource.BlindSpot.FinalStepWindowIsFullyReachable",
 
 			const std::uint32_t newSource = simulatableBrawler::resolveTriggeredActionId(
 				RawCaptureHistory(feed), kCurrentTick, fields,
-				/*leftAttack*/ true, /*rightAttack*/ false, kDeadzone, kGameMotions);
+				/*leftAttack*/ true, /*rightAttack*/ false, kDeadzone, brawlerAttack::gameMotions());
 			REQUIRE(newSource == inputSequence::kHadoukenActionId);
 
 			const std::uint32_t oldSource = simulatableBrawler::resolveTriggeredActionId(
 				AppliedColumnHistory(feed, delay), kCurrentTick, fields,
-				/*leftAttack*/ true, /*rightAttack*/ false, kDeadzone, kGameMotions);
+				/*leftAttack*/ true, /*rightAttack*/ false, kDeadzone, brawlerAttack::gameMotions());
 
 			if (k < delay)
 			{
@@ -321,7 +321,7 @@ TEST_CASE("MotionMatcherSource.RisingEdge.HeldButtonEdgesExactlyOnce",
 
 			if (simulatableBrawler::resolveTriggeredActionId(
 					RawCaptureHistory(feed), currentTick, fields,
-					live->attackLeft, live->attackRight, kDeadzone, kGameMotions)
+					live->attackLeft, live->attackRight, kDeadzone, brawlerAttack::gameMotions())
 				== inputSequence::kHadoukenActionId)
 			{
 				newFireTicks.push_back(tick);
@@ -329,7 +329,7 @@ TEST_CASE("MotionMatcherSource.RisingEdge.HeldButtonEdgesExactlyOnce",
 
 			if (simulatableBrawler::resolveTriggeredActionId(
 					AppliedColumnHistory(feed, delay), currentTick, fields,
-					live->attackLeft, live->attackRight, kDeadzone, kGameMotions)
+					live->attackLeft, live->attackRight, kDeadzone, brawlerAttack::gameMotions())
 				== inputSequence::kHadoukenActionId)
 			{
 				oldFireTicks.push_back(tick);
@@ -434,7 +434,7 @@ TEST_CASE("MotionMatcherSource.TickZero.DelayLineHasNoPhantomSlot",
 	const auto fields = liveFields();
 	REQUIRE(simulatableBrawler::resolveTriggeredActionId(
 		        simulatableBrawler::DelayLineMotionHistory(line), 1u, fields,
-		        /*leftAttack*/ true, /*rightAttack*/ false, kDeadzone, kGameMotions)
+		        /*leftAttack*/ true, /*rightAttack*/ false, kDeadzone, brawlerAttack::gameMotions())
 	        == inputSequence::kNoMatch);
 }
 

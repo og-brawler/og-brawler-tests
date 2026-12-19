@@ -22,8 +22,8 @@
 #include "OGSimulation/StaticGeometry.h"
 #include "OGSimulation/SystemsExecutor.h"
 
-#include "OGBrawler/BrawlerHitDetectionSystem.h"
-#include "OGBrawler/BrawlerHitRoutingSystem.h"
+#include "OGBrawler/BrawlerComposition.h"
+#include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
 #include "OGBrawler/BrawlerRingoutRespawnSystem.h"
 #include "OGBrawler/BrawlerRingoutScoreSystem.h"
 #include "OGBrawler/BrawlerRingoutSimulation.h"
@@ -90,12 +90,12 @@ concept Scenario = requires(unsigned int id, uint32_t tick, float gravityScale) 
 using Storage = SimulationObjectStorage<SimulatableBrawler>;
 using Executor = SimulationIntegrationExecutor<simulatableBrawler::StaticData, JoltPhysicsBodyAdapter, JoltSpatialQueryAdapter,
     SimulatableBrawler>;
-using HitDetection = brawlerHitDetection::System<JoltPhysicsBodyAdapter, JoltSpatialQueryAdapter>;
-using SystemsExec = SimulationSystemsExecutor<SimulatableList<SimulatableBrawler>, simulatableBrawler::StaticData, HitDetection,
-    brawlerHitRouting::System, brawlerRingout::ScoreSystem, brawlerRingout::RespawnSlotSystem>;
-
-static_assert(brawlerHitDetection::firesBefore<SystemsExec, HitDetection, brawlerHitRouting::System>,
-    "The golden harness fires the hit detector before hit routing, as the game's composition does (BrawlerCompositionUImpl)");
+struct JoltAdapters
+{
+    using BodyAdapter  = JoltPhysicsBodyAdapter;
+    using QueryAdapter = JoltSpatialQueryAdapter;
+};
+using SystemsExec = BrawlerComposition<JoltAdapters>::SystemsExec;
 
 inline constexpr uint32_t kMappedCategories = (1u << collisionCategory::body) | (1u << collisionCategory::guard)
     | (1u << collisionCategory::queryRouting) | (1u << collisionCategory::projectile) | (1u << collisionCategory::world)
@@ -128,20 +128,56 @@ inline glm::vec3 nudged(glm::vec3 point, unsigned int characterId, const std::op
     return point;
 }
 
-struct DetectionLog
+template <typename OwnerT>
+concept DeclaresOwnerLog = requires { typename OwnerT::Log; };
+
+template <typename OwnerT>
+struct OwnerLogs
 {
-    uint32_t meleeHits = 0;
-    uint32_t lastMeleeHitTick = 0;
-    uint32_t lastMeleeTarget = 0;
-    uint32_t guardBlocks = 0;
-    uint32_t lastGuardBlockTick = 0;
-    uint32_t projectileHits = 0;
-    uint32_t projectileBlocks = 0;
-    uint32_t lastProjectileTick = 0;
-    uint32_t lastProjectileTarget = 0;
 };
 
-template <Scenario ScenarioT>
+template <DeclaresOwnerLog OwnerT>
+struct OwnerLogs<OwnerT>
+{
+    std::unordered_map<unsigned int, typename OwnerT::Log> byId;
+};
+
+template <typename... Owners>
+struct OwnerLogSet : OwnerLogs<Owners>...
+{
+};
+
+template <typename OwnerT, typename SceneT>
+concept FieldOwner = requires(const SceneT& scene, goldenTrace::Recorder& recorder, const std::string& prefix, unsigned int id) {
+    { OwnerT::template record<SceneT>(scene, recorder, prefix, id) } -> std::same_as<void>;
+} && (!DeclaresOwnerLog<OwnerT> || requires(const SceneT& scene, typename OwnerT::Log& log, unsigned int id, uint32_t tick) {
+    { OwnerT::template note<SceneT>(scene, log, id, tick) } -> std::same_as<void>;
+});
+
+template <typename DeclarationT, typename StateT>
+void recordDeclaredBody(goldenTrace::Recorder& recorder, const std::string& prefix, const StateT& state)
+{
+    const PhysicsBodyState body = static_cast<PhysicsBodyState>(DeclarationT::bodyStateOf(state.template get<typename DeclarationT::StateType>()));
+    const std::string field = prefix + "body." + DeclarationT::name;
+    recorder.position(field + ".position", body.position);
+    recorder.rotation(field + ".rotation", body.rotation);
+    recorder.position(field + ".linearVelocity", body.linearVelocity);
+    recorder.axial(field + ".angularVelocity", body.angularVelocity);
+}
+
+template <typename StateT, typename... DeclarationTs>
+void recordDeclaredBodies(goldenTrace::Recorder& recorder, const std::string& prefix, const StateT& state, PhysicsDeclarationList<DeclarationTs...>)
+{
+    (recordDeclaredBody<DeclarationTs>(recorder, prefix, state), ...);
+}
+
+template <typename SubSimulationT, typename StateT>
+void recordBodiesOf(goldenTrace::Recorder& recorder, const std::string& prefix, const StateT& state)
+{
+    recordDeclaredBodies(recorder, prefix, state, typename SubSimulationT::PhysicsDeclarations{});
+}
+
+template <Scenario ScenarioT, typename... Owners>
 struct Scene
 {
     explicit Scene(std::optional<goldenTrace::Nudge> nudge, float gravityScale)
@@ -155,8 +191,7 @@ struct Scene
         , staticBodies(joltTickWorldHost::buildStatics(world, queryableStatics, physicsOnlyStatics, &logJoltProblems))
         , bodies(world)
         , query(world, &logJoltProblems, JoltSpatialQueryConfig{ kMappedCategories })
-        , systems(std::piecewise_construct, HitDetection(bodies, query), brawlerHitRouting::System{}, brawlerRingout::ScoreSystem{},
-              brawlerRingout::RespawnSlotSystem{})
+        , systems(systemsFromServices, bodies, query)
         , executor(storage, staticData, bodies, query)
     {
         if constexpr (requires { ScenarioT::configureStaticData(staticData); })
@@ -166,7 +201,7 @@ struct Scene
             staticData.m_ringoutStaticData.spawnPoints[spawnPoint.slot] = spawnPoint.point;
         for (const Character& character : ScenarioT::characters())
         {
-            detections.emplace(character.id, DetectionLog{});
+            (addLogOf<Owners>(character.id), ...);
             registerCharacter(character.id, character.slot, nudged(character.spawn, character.id, nudge));
         }
     }
@@ -232,43 +267,48 @@ struct Scene
         for (const Character& character : ScenarioT::characters())
             byId.emplace(character.id, ScenarioT::inputAt(character.id, tick));
         systems.firePreIntegrate(timeStep, storage, staticData, /*isAuthority*/ true);
-        noteDetections(tick);
+        noteOwners(tick);
         executor.integrateAll(timeStep, inputs);
         systems.firePostIntegrate(timeStep, storage, staticData, /*isAuthority*/ true);
         world.step(ScenarioT::kDtSeconds);
         executor.captureBodyStatesAll();
     }
 
-    void noteDetections(uint32_t tick)
+    void noteOwners(uint32_t tick)
     {
-        for (const Character& character : ScenarioT::characters())
-        {
-            const auto& derived = storage.get<SimulatableBrawler>(character.id).getAllState().getDerivedState();
-            DetectionLog& log = detections[character.id];
-            const auto& radialDerived = derived.get<dAttackRadialSimulation::DerivedState>();
-            for (const auto& hit : radialDerived.getHitsThisTick())
-            {
-                ++log.meleeHits;
-                log.lastMeleeHitTick = tick;
-                log.lastMeleeTarget = static_cast<uint32_t>(hit.targetId);
-            }
-            if (radialDerived.getGuardBlockedThisTick())
-            {
-                ++log.guardBlocks;
-                log.lastGuardBlockTick = tick;
-            }
-            for (const auto& detected : derived.get<brawlerProjectileSimulation::DerivedState>().detectedThisTick)
-            {
-                const bool hit = detected.outcome == brawlerProjectileSimulation::SlotOutcome::Hit;
-                const bool blocked = detected.outcome == brawlerProjectileSimulation::SlotOutcome::BlockedByGuard;
-                if (!hit && !blocked)
-                    continue;
-                log.projectileHits += hit ? 1u : 0u;
-                log.projectileBlocks += blocked ? 1u : 0u;
-                log.lastProjectileTick = tick;
-                log.lastProjectileTarget = characterIdOfRoot(detected.struckRootBodyId);
-            }
-        }
+        static_assert((FieldOwner<Owners, Scene> && ...),
+            "goldenTraceScene::Scene::noteOwners: every owner declares template <class SceneT> static void record(const SceneT& scene, "
+            "goldenTrace::Recorder& recorder, const std::string& prefix, unsigned int id); an owner that declares a per-character "
+            "Log also declares template <class SceneT> static void note(const SceneT& scene, Log& log, unsigned int id, uint32_t tick)");
+        if constexpr ((FieldOwner<Owners, Scene> && ...))
+            for (const Character& character : ScenarioT::characters())
+                (noteOwner<Owners>(character.id, tick), ...);
+    }
+
+    template <typename OwnerT>
+    void noteOwner(unsigned int id, uint32_t tick)
+    {
+        if constexpr (DeclaresOwnerLog<OwnerT>)
+            OwnerT::template note<Scene>(*this, static_cast<OwnerLogs<OwnerT>&>(ownerLogs).byId[id], id, tick);
+    }
+
+    template <typename OwnerT>
+    void addLogOf(unsigned int id)
+    {
+        if constexpr (DeclaresOwnerLog<OwnerT>)
+            static_cast<OwnerLogs<OwnerT>&>(ownerLogs).byId.emplace(id, typename OwnerT::Log{});
+    }
+
+    template <typename OwnerT>
+    decltype(auto) logOf(unsigned int id) const
+    {
+        static_assert((std::same_as<OwnerT, Owners> || ...),
+            "goldenTraceScene::Scene::logOf: the owner is not one of the scene's; name it in goldenTraceScene::Scene<ScenarioT, Owners...>");
+        static_assert(DeclaresOwnerLog<OwnerT>,
+            "goldenTraceScene::Scene::logOf: the owner declares no Log, so the scene keeps no per-character log for it; read a log only "
+            "from an owner that declares struct Log and its note (was refused by overload resolution alone, C2672 with no message)");
+        if constexpr ((std::same_as<OwnerT, Owners> || ...) && DeclaresOwnerLog<OwnerT>)
+            return static_cast<const OwnerLogs<OwnerT>&>(ownerLogs).byId.at(id);
     }
 
     uint32_t characterIdOfRoot(BodyId rootBodyId) const
@@ -277,77 +317,19 @@ struct Scene
         return found == characterIdByRootBodyId.end() ? 0u : found->second;
     }
 
-    void recordCharacter(goldenTrace::Recorder& recorder, const std::string& prefix, unsigned int id) const
-    {
-        const SimulatableBrawler& brawler = storage.get<SimulatableBrawler>(id);
-        const auto& state = brawler.getAllState().getState();
-        const auto& derived = brawler.getAllState().getDerivedState();
-
-        uint32_t declarationIndex = 0;
-        brawler.getPhysicsComposite().forEach([&](const auto& decl)
-        {
-            using D = std::decay_t<decltype(decl)>;
-            const PhysicsBodyState body = static_cast<PhysicsBodyState>(D::bodyStateOf(state.template get<typename D::StateType>()));
-            const std::string field = prefix + "body" + std::to_string(declarationIndex++) + "." + D::name;
-            recorder.position(field + ".position", body.position);
-            recorder.rotation(field + ".rotation", body.rotation);
-            recorder.position(field + ".linearVelocity", body.linearVelocity);
-            recorder.axial(field + ".angularVelocity", body.angularVelocity);
-        });
-
-        const auto& movement = state.get<brawlerMovementSimulation::State>();
-        recorder.position(prefix + "movement.velocity", movement.velocity);
-        recorder.planar(prefix + "movement.committedStepDir", movement.committedStepDir);
-        recorder.exact(prefix + "movement.flags", movement.flags);
-
-        const auto& radialIc = state.get<dAttackRadialSimulation::InitialConditions>();
-        const auto& radial = state.get<dAttackRadialSimulation::State>();
-        recorder.scalar(prefix + "radial.initialAimAngle", radialIc.initialAimAngle);
-        recorder.axial(prefix + "radial.initialAimRotationAxis", radialIc.initialAimRotationAxis);
-        recorder.exact(prefix + "radial.activeAttackSequence", radialIc.activeAttackSequence);
-        recorder.exact(prefix + "radial.currenSequenceId", radial.currenSequenceId);
-        for (std::size_t index = 0; index < radial.hitTargets.size(); ++index)
-            recorder.exact(prefix + "radial.hitTargets" + std::to_string(index), static_cast<uint32_t>(radial.hitTargets[index]));
-
-        const auto& machine = state.get<dAttackMachineSimulation::State>();
-        recorder.exact(prefix + "machine.currentState", static_cast<uint32_t>(machine.m_currentState));
-        recorder.exact(prefix + "machine.activeAttackSequence", machine.m_activeAttackSequence);
-
-        const auto& projectiles = state.get<brawlerProjectileSimulation::State>();
-        for (std::size_t slot = 0; slot < projectiles.slots.size(); ++slot)
-        {
-            const std::string field = prefix + "projectile.slot" + std::to_string(slot);
-            recorder.exact(field + ".spawnTick", projectiles.slots[slot].spawnTick);
-            recorder.exact(field + ".endTick", projectiles.slots[slot].endTick);
-            recorder.exact(field + ".endReason", projectiles.slots[slot].endReason);
-        }
-
-        const auto& ringout = state.get<brawlerRingout::State>();
-        recorder.exact(prefix + "ringout.flags", ringout.flags);
-        recorder.exact(prefix + "ringout.respawnAtTick", ringout.respawnAtTick);
-        recorder.exact(prefix + "ringout.score", systems.template get<brawlerRingout::ScoreSystem>().scoreOf(id));
-
-        const DetectionLog& log = detections.at(id);
-        recorder.exact(prefix + "hit.meleeHits", log.meleeHits);
-        recorder.exact(prefix + "hit.lastMeleeHitTick", log.lastMeleeHitTick);
-        recorder.exact(prefix + "hit.lastMeleeTarget", log.lastMeleeTarget);
-        recorder.exact(prefix + "hit.guardBlocks", log.guardBlocks);
-        recorder.exact(prefix + "hit.lastGuardBlockTick", log.lastGuardBlockTick);
-        recorder.exact(prefix + "hit.projectileHits", log.projectileHits);
-        recorder.exact(prefix + "hit.projectileBlocks", log.projectileBlocks);
-        recorder.exact(prefix + "hit.lastProjectileTick", log.lastProjectileTick);
-        recorder.exact(prefix + "hit.lastProjectileTarget", log.lastProjectileTarget);
-        const auto& inbound = derived.get<brawlerInboundHit::DerivedState>();
-        recorder.exact(prefix + "hit.inboundHit", inbound.wasHitThisTick ? 1u : 0u);
-        recorder.exact(prefix + "hit.inboundGuardBlocked", inbound.wasGuardBlockedThisTick ? 1u : 0u);
-        recorder.planar(prefix + "hit.inboundDirection", inbound.hitDirectionXY);
-    }
-
     void record(goldenTrace::Recorder& recorder, uint32_t tick) const
     {
+        static_assert(sizeof...(Owners) > 0u,
+            "goldenTraceScene::Scene::record: the scene names no field owner, so a sample would record no field; "
+            "name the owners as goldenTraceScene::Scene<ScenarioT, Owners...>");
+        static_assert((FieldOwner<Owners, Scene> && ...),
+            "goldenTraceScene::Scene::record: every owner declares template <class SceneT> static void record(const SceneT& scene, "
+            "goldenTrace::Recorder& recorder, const std::string& prefix, unsigned int id); an owner that declares a per-character "
+            "Log also declares template <class SceneT> static void note(const SceneT& scene, Log& log, unsigned int id, uint32_t tick)");
         recorder.beginSample(tick);
-        for (const Character& character : ScenarioT::characters())
-            recordCharacter(recorder, character.prefix, character.id);
+        if constexpr ((FieldOwner<Owners, Scene> && ...))
+            for (const Character& character : ScenarioT::characters())
+                (Owners::template record<Scene>(*this, recorder, character.prefix, character.id), ...);
         recorder.endSample();
     }
 
@@ -367,15 +349,17 @@ struct Scene
     BodySlotOccupancy occupancy;
     brawlerRingout::SpawnSlotAllocator spawnSlots;
     std::unordered_map<uint32_t, uint32_t> characterIdByRootBodyId;
-    std::unordered_map<unsigned int, DetectionLog> detections;
+    OwnerLogSet<Owners...> ownerLogs;
 };
 
-template <Scenario ScenarioT>
+template <Scenario ScenarioT, typename... Owners>
 goldenTrace::Trace runScenario(std::optional<goldenTrace::Nudge> nudge = std::nullopt, float gravityScale = 1.f)
 {
+    static_assert(sizeof...(Owners) > 0u,
+        "goldenTraceScene::runScenario: name at least one field owner, runScenario<ScenarioT, Owners...>; a run with no owner records no field");
     goldenTrace::Trace trace;
     goldenTrace::Recorder recorder(trace);
-    Scene<ScenarioT> scene(nudge, gravityScale);
+    Scene<ScenarioT, Owners...> scene(nudge, gravityScale);
     scene.record(recorder, 0u);
     for (uint32_t tick = 1u; tick <= ScenarioT::kScenarioTicks; ++tick)
     {
@@ -475,9 +459,11 @@ inline std::optional<goldenTrace::Mode> modeFromEnvironment()
     return std::nullopt;
 }
 
-template <Scenario ScenarioT>
+template <Scenario ScenarioT, typename... Owners>
 void requireMatchesTheRecordedTrace(bool recorded, const goldenTrace::GoldenView& golden, const goldenTrace::EnvelopeView& envelope)
 {
+    static_assert(sizeof...(Owners) > 0u,
+        "goldenTraceScene::requireMatchesTheRecordedTrace: name at least one field owner, requireMatchesTheRecordedTrace<ScenarioT, Owners...>");
     REQUIRE(recorded);
     const std::optional<goldenTrace::Mode> mode = modeFromEnvironment();
     {
@@ -497,7 +483,7 @@ void requireMatchesTheRecordedTrace(bool recorded, const goldenTrace::GoldenView
             == std::bit_cast<uint32_t>(goldenTrace::kSimulationUnitsPerMetre));
     }
 
-    const goldenTrace::Trace live = runScenario<ScenarioT>();
+    const goldenTrace::Trace live = runScenario<ScenarioT, Owners...>();
     const goldenTrace::CompareResult result = *mode == goldenTrace::Mode::Exact ? goldenTrace::compareExact(golden, live)
                                                                                 : goldenTrace::compareBounds(golden, envelope, live);
     std::printf("[GoldenTrace.compare] mode=%s golden=(axisFrame %u, unitsPerMetre %g, %s) live=(axisFrame %u, unitsPerMetre %g) "
@@ -522,15 +508,20 @@ void requireMatchesTheRecordedTrace(bool recorded, const goldenTrace::GoldenView
     REQUIRE(result.passed());
 }
 
-template <Scenario ScenarioT>
-goldenTrace::Trace recordGoldenAndEnvelope(const std::string& goldenFileName, const std::string& envelopeFileName)
+template <Scenario ScenarioT, typename... Owners>
+goldenTrace::Trace recordGoldenAndEnvelope(const std::string& goldenFileName, const std::string& envelopeFileName,
+    std::string_view docsPointerLine = goldenTrace::kFormatDocsPointerLine)
 {
+    static_assert(sizeof...(Owners) > 0u,
+        "goldenTraceScene::recordGoldenAndEnvelope: name at least one field owner, recordGoldenAndEnvelope<ScenarioT, Owners...>");
     const std::optional<std::string> outDirectory = environmentValue("OG_GOLDEN_OUT");
     REQUIRE(outDirectory.has_value());
     const std::string source = environmentValue("OG_GOLDEN_SOURCE").value_or("unknown");
+    const std::string generator = Catch::getResultCapture().getCurrentTestName();
+    REQUIRE_FALSE(generator.empty());
 
-    const goldenTrace::Trace base = runScenario<ScenarioT>();
-    const goldenTrace::Trace repeat = runScenario<ScenarioT>();
+    const goldenTrace::Trace base = runScenario<ScenarioT, Owners...>();
+    const goldenTrace::Trace repeat = runScenario<ScenarioT, Owners...>();
     std::vector<goldenTrace::FieldRecord> fields;
     goldenTrace::GoldenHeader header{};
     const goldenTrace::CompareResult rerun = goldenTrace::compareExact(viewOf<ScenarioT>(base, fields, header), repeat);
@@ -542,12 +533,12 @@ goldenTrace::Trace recordGoldenAndEnvelope(const std::string& goldenFileName, co
     const std::vector<goldenTrace::Nudge> nudges = envelopeNudges<ScenarioT>();
     std::vector<goldenTrace::Trace> nudgedRuns;
     for (const goldenTrace::Nudge& nudge : nudges)
-        nudgedRuns.push_back(runScenario<ScenarioT>(nudge));
+        nudgedRuns.push_back(runScenario<ScenarioT, Owners...>(nudge));
     const std::vector<goldenTrace::EnvelopeRow> envelope = goldenTrace::envelopeOf(base, nudgedRuns);
 
     const std::string golden = goldenTrace::writeGoldenInl(base, ScenarioT::kDtSeconds, ScenarioT::kScenarioTicks, source,
-        ScenarioT::kGenerator);
-    const std::string envelopeText = goldenTrace::writeEnvelopeInl(base.ticks, envelope, nudges, source);
+        generator.c_str(), docsPointerLine);
+    const std::string envelopeText = goldenTrace::writeEnvelopeInl(base.ticks, envelope, nudges, source, docsPointerLine);
     const std::string directory = *outDirectory + "/";
     REQUIRE(writeBytes(directory + goldenFileName, golden));
     REQUIRE(writeBytes(directory + envelopeFileName, envelopeText));

@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "glm/gtc/matrix_transform.hpp"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
 #include "OGBrawler/BrawlerComposition.h"
 #include "OGBrawler/BrawlerStdTraits.h"
 #include "OGBrawler/CollisionCategoryConstants.h"
@@ -51,7 +52,6 @@ using Composition = Traits::Composition;
 using Storage = Composition::Storage;
 using Executor = Composition::IntegrationExec;
 using Systems = Composition::SystemsExec;
-using HitDetection = Composition::HitDetectionSystem;
 using StaticData = simulatableBrawler::StaticData;
 
 static_assert(std::is_same_v<Composition, BrawlerComposition<EngineTraits>>,
@@ -341,8 +341,7 @@ public:
 		, m_firstStreamedBody(m_world.reserveStaticBodyIds(streamedConfig().slots * streamedConfig().bodiesPerSlot))
 		, m_bodies(m_world)
 		, m_query(m_world, &logRigProblems, JoltSpatialQueryConfig{ Traits::kMappedCategories })
-		, m_systems(std::piecewise_construct, HitDetection(m_bodies, m_query), brawlerHitRouting::System{},
-			  brawlerRingout::ScoreSystem{}, brawlerRingout::RespawnSlotSystem{})
+		, m_systems(systemsFromServices, m_bodies, m_query)
 		, m_executor(m_storage, m_staticData, m_bodies, m_query)
 	{
 		m_query.excludeStaticBodiesFromQueries(m_statics.physicsOnly);
@@ -466,7 +465,7 @@ private:
 		out.respawnAtTick = ringout.respawnAtTick;
 		out.hits = m_hits.count(id) != 0u ? m_hits.at(id) : 0u;
 		out.guardBlocks = m_guardBlocks.count(id) != 0u ? m_guardBlocks.at(id) : 0u;
-		const auto& inbound = derived.get<brawlerInboundHit::DerivedState>();
+		const auto& inbound = derived.get<brawlerHitRouting::derivedState::InboundHit>();
 		out.inboundHit = inbound.wasHitThisTick ? 1u : 0u;
 		out.inboundBlocked = inbound.wasGuardBlockedThisTick ? 1u : 0u;
 		ChecksumByteBuffer bytes;

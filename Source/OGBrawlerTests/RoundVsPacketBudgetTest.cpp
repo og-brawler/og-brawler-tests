@@ -8,6 +8,7 @@
 #include <span>
 
 #include "catch_amalgamated.hpp"
+#include "Character/CoreWireBytes.h"
 #include "OGBrawler/SessionConstants.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 #include "OGNet/Lanes/LaneConfig.h"
@@ -16,6 +17,7 @@
 #include "OGSimulation/Network/SimEnvelope.h"
 #include "OGSimulation/Network/SimPayloadBuffers.h"
 #include "OGSimulation/PCTimeManagement/TimeConfig.h"
+#include "OGSimulation/SimulationStateVersion.h"
 
 namespace roundVsPacketBudgetTest
 {
@@ -37,7 +39,7 @@ namespace roundVsPacketBudgetTest
         CorrectionStateBuffer buffer;
         buffer.write(BrawlerState{}, 4242u, 4240u);
         std::array<std::byte, kEncodeBufferBytes> out{};
-        return simEnvelope::writeCorrectionState(out, kSimId, correctionStateBuffer::kWireFormatVersion, buffer.payload());
+        return simEnvelope::writeCorrectionState(out, kSimId, SimulationStateVersion<BrawlerState>::value, buffer.payload());
     }
 
     std::size_t candidateCorrectionBytes()
@@ -66,7 +68,8 @@ namespace roundVsPacketBudgetTest
     {
         INFO("encoded=" << encodedCorrectionBytes() << " candidate=" << candidateCorrectionBytes());
         CHECK(encodedCorrectionBytes() == candidateCorrectionBytes());
-        CHECK(encodedCorrectionBytes() == 337u);
+        CHECK(encodedCorrectionBytes() == 2u + 2u + 8u + kCoreBytes + dAttackRadialSimulation::wireSyncSize()
+            + brawlerProjectileSimulation::wireSyncSize());
     }
 
     TEST_CASE("PacketBudget.AtTheShippedBudgetEveryAdmittedCharactersCorrectionFitsOneFlush", "[PacketBudget][SimNetServer]")

@@ -22,6 +22,9 @@
 // `TwoIterationOrdersProduceIdenticalScores` mean something; a rig that fed it a vector would be
 // testing a walk order that never ships. Copied wholesale from `BrawlerHitRoutingTest.cpp`,
 // which is the shipped precedent for driving a `SimulationSystem` in this suite.
+// [og-brawler-feature-separation P6a] The hooks now take a `SystemView`: the rig builds it with
+// `makeSystemView<Decl>(storage)`, the executor's own call for a declared hook, over that same
+// projection, so the walk order is still the shipped one.
 //
 // ⛔ THE DEATH IS POSED, NOT SIMULATED. `Rig::poseDeath` writes exactly what
 // `brawlerRingout::integrate` writes on a kill-plane crossing — `diedThisTick` on the off-wire
@@ -44,17 +47,20 @@
 
 #include "catch_amalgamated.hpp"
 
+#include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
 #include "OGBrawler/BrawlerRingoutScoreSystem.h"
 #include "OGBrawler/BrawlerRingoutSimulation.h"
 #include "OGBrawler/SimulatableBrawler.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 #include "OGSimulation/SimulationObjectStorage.h"
 #include "OGSimulation/StorageView.h"
+#include "OGSimulation/SystemDependencies.h"
 #include "OGSimulation/SystemsExecutor.h"
 #include "OGSimulation/SystemRoleAffinity.h"
 #include "OGSimulation/SimulationTimeContext.h"
 #include "OGSimulation/SimulationComposite.h"
 #include "OGSimulation/SimulationSerialization.h"
+#include "Character/CoreWireBytes.h"
 
 namespace ringoutScoreTests
 {
@@ -108,7 +114,8 @@ struct FScoreRig
         // executor forwards every hook unchanged. The off-authority behaviour is not this rig's
         // to pose — it is the executor's, and `FExecRig` below is where it is driven.
         for (unsigned int id = 0u; id < kRigCharacters; ++id)
-            this->system.onCharacterRegistered(id, view(), this->staticData);
+            this->system.onCharacterRegistered(
+                id, makeSystemView<ringout::ScoreSystem::OnCharacterRegistered>(this->storage), this->staticData);
     }
 
     void addCharacter(unsigned int id)
@@ -159,7 +166,7 @@ struct FScoreRig
               StepKind kind = StepKind::Normal)
     {
         const SimulationTimeStep s(tick, isResimulating, kind);
-        auto v = view();
+        auto v = makeSystemView<ringout::ScorePostIntegrate>(this->storage);
         this->system.postIntegrate(s, v, this->staticData);
     }
 
@@ -191,10 +198,13 @@ struct FScoreRig
 // called `system.postIntegrate` would drive straight past it and pass against an unguarded
 // build. The type alias below is the same four template arguments `OGBrawlerSimulationManager.h`
 // instantiates, minus the sibling systems.
+// [og-brawler-feature-separation P4b] Except routing, listed first: the machine and movement read its
+// inbound-hit slice through their Dependencies, and og-simulation refuses an executor over brawlers without it.
 struct FExecRig
 {
     using Exec = SimulationSystemsExecutor<SimulatableList<SimulatableBrawler>,
                                            simulatableBrawler::StaticData,
+                                           brawlerHitRouting::System,
                                            ringout::ScoreSystem>;
 
     simulatableBrawler::StaticData              staticData;
@@ -220,8 +230,9 @@ struct FExecRig
         this->exec.notifyCharacterUnregistered(id, this->storage, this->staticData, isAuthority);
     }
 
-    // BOTH step hooks, in the manager's order. `preIntegrate` is a no-op in this system, but the
-    // role gate is in front of all four hooks and a case about the gate must drive all four.
+    // BOTH step hooks, in the manager's order. [og-brawler-feature-separation P6a] This system has no
+    // `preIntegrate` since its empty one was deleted, but the role gate is in front of every hook the
+    // executor fires, and a case about the gate drives both phases as the manager does.
     void step(unsigned int tick, bool isAuthority, bool isResimulating = false,
               StepKind kind = StepKind::Normal)
     {
@@ -249,7 +260,7 @@ struct FExecRig
 };
 
 // ============================================================================================
-// THE CONCEPT. The executor's own requires-clause would reject a non-conforming system too —
+// THE CONCEPT. The executor's own class-body assertions would reject a non-conforming system too —
 // but it would reject it inside `OGBrawlerSimulationManager.h`, a UE module file this target cannot
 // compile, so the diagnostic would surface only in an Editor build. Asserted here (and at the
 // class in its own header) so it surfaces in the LLT target as well.
@@ -257,9 +268,11 @@ struct FExecRig
 TEST_CASE("RingoutScore.SatisfiesTheSimulationSystemConcept", "[BrawlerRingout]")
 {
     STATIC_REQUIRE(SimulationSystem<ringout::ScoreSystem, simulatableBrawler::StaticData>);
-    STATIC_REQUIRE(IsSimulatableList<ringout::ScoreSystem::RequiredSimulatables>);
-    STATIC_REQUIRE(std::is_same_v<ringout::ScoreSystem::RequiredSimulatables,
-                                  SimulatableList<SimulatableBrawler>>);
+    STATIC_REQUIRE(std::is_same_v<ringout::ScoreSystem::PostIntegrate,
+                                  SystemDependencies<SimulatableDependencies<SimulatableBrawler,
+                                                                             ringout::ScorePostIntegrateDependencies>>>);
+    STATIC_REQUIRE(std::is_same_v<ringout::ScoreSystem::OnCharacterRegistered, SystemDependencies<>>);
+    STATIC_REQUIRE(std::is_same_v<ringout::ScoreSystem::OnCharacterUnregistered, SystemDependencies<>>);
 
     // ⭐ [ringout task 19] THE COMPILE-TIME PIN OF "THIS SYSTEM IS AUTHORITY-ONLY", and it is
     // the one line the retired G-02 could only assert at run time. `kRoleAffinity` is a
@@ -353,7 +366,9 @@ TEST_CASE("RingoutScore.ANonAuthorityRoleAwardsNothing", "[BrawlerRingout]")
 // consumes `diedThisTick`, which ring-out's integrate writes on the SAME tick T. Driven through
 // the shipped executor on the authority: the pre-integrate phase alone awards nothing, the
 // post-integrate phase of the same step awards the survivors. A score system moved to
-// preIntegrate turns the first REQUIRE red.
+// preIntegrate turns the first REQUIRE red. [og-brawler-feature-separation P6a] Since P6a such a
+// move stops the build first, while it reads `diedThisTick`: og-simulation refuses a pre hook that
+// reads ring-out's derived slice, whose owner is a sub-simulation (EXECUTION ORDER VIOLATION).
 // ============================================================================================
 TEST_CASE("RingoutScore.TheAwardIsMadeInPostIntegrateNotPreIntegrate", "[BrawlerRingout]")
 {
@@ -461,11 +476,11 @@ TEST_CASE("RingoutScore.AFighterAwaitingRespawnDoesNotScore", "[BrawlerRingout]"
 }
 
 // ============================================================================================
-// ⛔ WHAT THE SORT-BY-ID CONTRACT BUYS — `SystemsExecutor.h` item 81. Character order within a
-// sweep is unordered-map order: unspecified, and machine-varying with REGISTRATION HISTORY. Two
-// peers that registered the same four characters in a different order walk them in a different
-// order, and any non-commutative per-character effect then diverges permanently, with no input
-// difference to blame and nothing downstream able to repair it.
+// ⛔ WHAT THE SORT-BY-ID CONTRACT BUYS — item 81 (`SystemsExecutor-rationale.md` §6). Character
+// order within a sweep is unordered-map order: unspecified, and machine-varying with
+// REGISTRATION HISTORY. Two peers that registered the same four characters in a different order
+// walk them in a different order, and any non-commutative per-character effect then diverges
+// permanently, with no input difference to blame and nothing downstream able to repair it.
 //
 // ⭐⭐ THE FIRST `REQUIRE` IS A VACUITY GUARD AND IT IS THE LOAD-BEARING LINE OF THIS CASE.
 // The two rigs differ ONLY in the order the four ids were added. If the container happened to
@@ -523,13 +538,15 @@ TEST_CASE("RingoutScore.UnregisterDropsTheEntryAndARejoinStartsAtZero", "[Brawle
     REQUIRE(rig.system.hasScoreEntry(2u));
     REQUIRE(rig.system.scoreEntryCount() == kRigCharacters);
 
-    rig.system.onCharacterUnregistered(2u, rig.view(), rig.staticData);
+    rig.system.onCharacterUnregistered(
+        2u, makeSystemView<ringout::ScoreSystem::OnCharacterUnregistered>(rig.storage), rig.staticData);
     REQUIRE_FALSE(rig.system.hasScoreEntry(2u));
     REQUIRE(rig.system.scoreEntryCount() == kRigCharacters - 1u);
     REQUIRE(rig.system.scoreOf(2u) == 0u);
 
     // Rejoin: a fresh registration under the same id is a fresh scoreboard row, not a resumed one.
-    rig.system.onCharacterRegistered(2u, rig.view(), rig.staticData);
+    rig.system.onCharacterRegistered(
+        2u, makeSystemView<ringout::ScoreSystem::OnCharacterRegistered>(rig.storage), rig.staticData);
     REQUIRE(rig.system.hasScoreEntry(2u));
     REQUIRE(rig.system.scoreOf(2u) == 0u);
 
@@ -581,7 +598,7 @@ template <typename... Ts> struct FScoreCompositeWireSize<SimulationComposite<Ts.
 
 TEST_CASE("RingoutScore.TheAwardCostsTheCompositeNothing", "[BrawlerRingout]")
 {
-    static_assert(FScoreCompositeWireSize<simulatableBrawler::State>::value == 325u,
+    static_assert(FScoreCompositeWireSize<simulatableBrawler::State>::value == kCoreBytes + dAttackRadialSimulation::wireSyncSize() + brawlerProjectileSimulation::wireSyncSize(),
         "simulatableBrawler::State moved. Task 4 adds NO state: if this fires as part of a "
         "scoring change, a score has been put on the wire and it is now correctable, "
         "rewindable, and double-countable - which is the exact hazard ruling 1's split exists "
@@ -596,7 +613,7 @@ TEST_CASE("RingoutScore.TheAwardCostsTheCompositeNothing", "[BrawlerRingout]")
         "either: brawlerProjectileSimulation::ProjectileSlot lost hitRootBodyId (4 B x 3 slots), "
         "kWireFormatVersion 4 -> 5, headroom 38 -> 50 B. "
         "[og-netcode-v2-field-defects task 27, 2026-09-26] 326 -> 325 B, and not this file's task either: dAttackRadialSimulation lost the dead InitialConditions activeRootBodyId (4 B) and its State gained the 3 B hitTargets ledger, kWireFormatVersion 5 -> 6, headroom 50 -> 51 B.");
-    REQUIRE(FScoreCompositeWireSize<simulatableBrawler::State>::value == 325u);
+    REQUIRE(FScoreCompositeWireSize<simulatableBrawler::State>::value == kCoreBytes + dAttackRadialSimulation::wireSyncSize() + brawlerProjectileSimulation::wireSyncSize());
 
     // The ring-out STATE slice is unchanged too: 5 B, the flags byte plus the respawn tick.
     REQUIRE(syncSize<ringout::State>() == 5u);

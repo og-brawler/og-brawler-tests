@@ -1,5 +1,4 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
-<!-- lint-external-ref: FRotator -- the engine's own rotator type; owned by the host engine, not by this repository, and must not resolve here -->
 <!-- lint-external-ref: FVector::RightVector -- the engine's own unit right vector; owned by the host engine, not by this repository, and must not resolve here -->
 # DAttackOrbitCameraTest — rationale
 

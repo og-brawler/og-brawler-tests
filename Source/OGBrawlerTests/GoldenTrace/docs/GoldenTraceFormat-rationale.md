@@ -2,8 +2,8 @@
 # GoldenTraceFormat — rationale
 
 Source: `GoldenTraceFormat.h`. This file has no guards document: nothing in the header needs a `⛔` tag.
-The two generated data files (BrawlerJoltGolden.inl and BrawlerJoltGoldenEnvelope.inl) carry this
-document as their docs pointer, because this header is what writes and reads them.
+Every generated data file (each golden `.inl` and each envelope `.inl`) carries this document as its docs pointer,
+because this header is what writes and reads them.
 
 ## 1. What the format is for
 
@@ -51,7 +51,16 @@ an `OG_CHECK`, so a scenario that records a field conditionally cannot produce a
 ## 3. The files
 
 `writeGoldenInl` and `writeEnvelopeInl` emit C++ source that the test includes, CRLF like the rest of
-the repository's sources:
+the repository's sources. The second line of each file is its docs pointer line, the writers' last parameter:
+`goldenTrace::kFormatDocsPointerLine`, `// docs/GoldenTraceFormat-rationale.md`, by default, which resolves from
+`GoldenTrace/`; a file written into another folder gets the path to this document from there (the feature folders pass
+`// ../../GoldenTrace/docs/GoldenTraceFormat-rationale.md`). `goldenTrace::isFormatDocsPointerLine` accepts only a
+`// ` comment whose path ends in this document's `docs/` entry, and each writer refuses any other line with an
+`OG_CHECK`; a `static_assert` pins the predicate on both pointers and on three lines it refuses. So the default leaves
+the files in `GoldenTrace/` byte for byte as before.
+
+A test views a stored file through `goldenTrace::goldenViewOf` and `goldenTrace::envelopeViewOf`, which take the
+header and the arrays and count the arrays themselves. The file holds:
 
 - the golden: `kGoldenHeader` (format version, the simulation's frame codes at record time, the step dt,
   the scenario length, the source commit string from the recorder's environment and the generator name),

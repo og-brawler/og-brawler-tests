@@ -11,7 +11,7 @@
 #include "catch_amalgamated.hpp"
 #include "OGBrawler/BrawlerSyncedPlayerInput.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
-#include "OGBrawler/BrawlerMovementSimulation.h"
+#include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGSimulation/RelayedInputRingCodec.h"
 #include "OGSimulation/InputRedundancyBundleCodec.h"
 #include "OGSimulation/SimulationFrame.h"

@@ -12,11 +12,12 @@
 
 #include "catch_amalgamated.hpp"
 #include "OGBrawler/BrawlerRingoutSimulation.h"
-#include "OGBrawler/BrawlerMovementSimulation.h"
+#include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGSimulation/SimulationComposite.h"
 #include "OGSimulation/SimulationDependencies.h"
+#include "OGSimulation/SubSimulationList.h"
 #include "OGSimulation/SimulationSerialization.h"
-#include "OGBrawler/DAttackMachineSimulation.h"
+#include "OGBrawler/Attack/DAttackMachineSimulation.h"
 // [ringout task 7] THE FULL COMPOSITE AND THE REAL WIRE CODEC. Everything above this line
 // drives `brawlerRingout::integrate` through a LOCAL four-type composite; the resim cases
 // cannot, because the property under test is what a CORRECTION does to the whole
@@ -32,6 +33,7 @@
 #include "OGSimulation/SpatialQueryAdapter.h"
 #include "OGSimulation/SpatialQueryResult.h"
 #include "OGSimulation/SimulationFrame.h"
+#include "Character/CoreWireBytes.h"
 
 // ---------------------------------------------------------------------------
 // brawlerRingout — the kill-plane / respawn sub-simulation [ringout task 1].
@@ -86,13 +88,15 @@ struct Rig
                             ringout::State,
                             movement::InitialConditions,
                             movement::State> composite(ic, state, movementIc, movementState);
-        auto deps = makeDependencies<ringout::Dependencies>(composite);
+        SimulationComposite<ringout::DerivedState> derivedComposite(std::move(derived));
+        auto deps = makeDependencies<ringout::Dependencies>(composite, derivedComposite);
 
         ringout::PlayerInputView  pi{};
         ringout::IntegrationUtils utils{ t };
         ringout::AllInput         allInput{ pi, utils };
 
-        ringout::integrate(allInput, sd, deps, derived);
+        ringout::integrate(allInput, sd, deps);
+        derived = std::move(derivedComposite.edit<ringout::DerivedState>());
 
         ic            = composite.get<ringout::InitialConditions>();
         state         = composite.get<ringout::State>();
@@ -147,8 +151,10 @@ using MovementBeforeRingout = std::tuple<MachineStateOwner,
                                          movement::Dependencies,
                                          ringout::Dependencies>;
 
-inline constexpr auto kGoodOrderViolation = compositeDetail::findFirstViolation<RingoutBeforeMovement>();
-inline constexpr auto kBadOrderViolation  = compositeDetail::findFirstViolation<MovementBeforeRingout>();
+inline constexpr auto kGoodOrderViolation =
+    findFirstListViolation<RingoutBeforeMovement, simulatableBrawler::DerivedState>();
+inline constexpr auto kBadOrderViolation  =
+    findFirstListViolation<MovementBeforeRingout, simulatableBrawler::DerivedState>();
 
 static_assert(kGoodOrderViolation.kind == compositeDetail::ViolationKind::None,
     "brawlerRingout::Dependencies - ringout BEFORE movement must validate. Ring-out declares "
@@ -1015,7 +1021,7 @@ template <typename... Ts> struct FRingoutSpawnPointsCompositeWireSize<Simulation
 
 TEST_CASE("Ringout.SpawnPoints.ReadingTheLevelCostsTheCompositeNothing", "[BrawlerRingout]")
 {
-    static_assert(FRingoutSpawnPointsCompositeWireSize<simulatableBrawler::State>::value == 325u,
+    static_assert(FRingoutSpawnPointsCompositeWireSize<simulatableBrawler::State>::value == kCoreBytes + dAttackRadialSimulation::wireSyncSize() + brawlerProjectileSimulation::wireSyncSize(),
         "simulatableBrawler::State moved. Task 9 adds NO state - it replaces a compiled-in "
         "spawn table with one read off the level's APlayerStart actors, and StaticData has "
         "never been on the wire. If this fires, something else added a field: re-price the "
@@ -1030,7 +1036,7 @@ TEST_CASE("Ringout.SpawnPoints.ReadingTheLevelCostsTheCompositeNothing", "[Brawl
         "either: brawlerProjectileSimulation::ProjectileSlot lost hitRootBodyId (4 B x 3 slots), "
         "kWireFormatVersion 4 -> 5, headroom 38 -> 50 B. "
         "[og-netcode-v2-field-defects task 27, 2026-09-26] 326 -> 325 B, and not this file's task either: dAttackRadialSimulation lost the dead InitialConditions activeRootBodyId (4 B) and its State gained the 3 B hitTargets ledger, kWireFormatVersion 5 -> 6, headroom 50 -> 51 B.");
-    REQUIRE(FRingoutSpawnPointsCompositeWireSize<simulatableBrawler::State>::value == 325u);
+    REQUIRE(FRingoutSpawnPointsCompositeWireSize<simulatableBrawler::State>::value == kCoreBytes + dAttackRadialSimulation::wireSyncSize() + brawlerProjectileSimulation::wireSyncSize());
 
     // And the slice that DOES ride the wire is untouched at 4 B: the point is level data, the
     // index is network data, and task 9 moved only the first of those.
@@ -1240,9 +1246,10 @@ struct FPeer
     FRingoutMockPhysics            phys;
     FRingoutMockQuery              query;
 
-    // ⚠ `simulatableBrawler::StaticData` is non-copyable and non-movable (its sub-StaticData
-    // members hold references into its own siblings), so it must be a named member constructed
-    // in place — which is also why this struct is neither copied nor returned by value anywhere.
+    // ⚠ `simulatableBrawler::StaticData` is non-copyable and non-movable (the sub-StaticData in its
+    // brawlerRadial::StaticDataSet holds references into that set's members), so it must be a named
+    // member constructed in place — which is also why this struct is neither copied nor returned by
+    // value anywhere.
     FPeer() : character(staticData)
     {
         character.setCharacterBindings({ BodyId{1u} });
@@ -1749,7 +1756,7 @@ template <typename... Ts> struct FRingoutResimCompositeWireSize<SimulationCompos
 
 TEST_CASE("Ringout.Resim.TheResimTestsCostTheCompositeNothing", "[BrawlerRingout]")
 {
-    static_assert(FRingoutResimCompositeWireSize<simulatableBrawler::State>::value == 325u,
+    static_assert(FRingoutResimCompositeWireSize<simulatableBrawler::State>::value == kCoreBytes + dAttackRadialSimulation::wireSyncSize() + brawlerProjectileSimulation::wireSyncSize(),
         "simulatableBrawler::State moved. Task 7 adds NO state - it is a test task. If this "
         "fires as part of a resim change, a field has been added to the composite; re-price the "
         "wire fences in SimulatableBrawlerTest.cpp and RoundVsPacketBudgetTest.cpp, and budget "
@@ -1764,7 +1771,7 @@ TEST_CASE("Ringout.Resim.TheResimTestsCostTheCompositeNothing", "[BrawlerRingout
         "either: brawlerProjectileSimulation::ProjectileSlot lost hitRootBodyId (4 B x 3 slots), "
         "kWireFormatVersion 4 -> 5, headroom 38 -> 50 B. "
         "[og-netcode-v2-field-defects task 27, 2026-09-26] 326 -> 325 B, and not this file's task either: dAttackRadialSimulation lost the dead InitialConditions activeRootBodyId (4 B) and its State gained the 3 B hitTargets ledger, kWireFormatVersion 5 -> 6, headroom 50 -> 51 B.");
-    REQUIRE(FRingoutResimCompositeWireSize<simulatableBrawler::State>::value == 325u);
+    REQUIRE(FRingoutResimCompositeWireSize<simulatableBrawler::State>::value == kCoreBytes + dAttackRadialSimulation::wireSyncSize() + brawlerProjectileSimulation::wireSyncSize());
 
     // ⭐ AND THE FIVE BYTES CASE 3 IS ABOUT ARE STILL ON THE WIRE. This is what makes the
     // mid-countdown case's premise machine-checked rather than assumed: `respawnAtTick` and the

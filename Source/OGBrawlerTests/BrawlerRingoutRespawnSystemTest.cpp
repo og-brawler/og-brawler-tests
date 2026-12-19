@@ -2,11 +2,13 @@
 #if WITH_LOW_LEVEL_TESTS
 
 #include <cstdint>
+#include <type_traits>
 #include <vector>
 
 #include "catch_amalgamated.hpp"
 
-#include "OGBrawler/BrawlerMovementSimulation.h"
+#include "OGBrawler/Attack/BrawlerHitRoutingSystem.h"
+#include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 #include "OGBrawler/BrawlerRingoutRespawnSystem.h"
 #include "OGBrawler/BrawlerRingoutSimulation.h"
 #include "OGBrawler/SimulatableBrawler.h"
@@ -15,7 +17,7 @@
 #include "OGSimulation/SimulationObjectStorage.h"
 #include "OGSimulation/SimulationSerialization.h"
 #include "OGSimulation/SimulationTimeContext.h"
-#include "OGSimulation/StorageView.h"
+#include "OGSimulation/SystemDependencies.h"
 #include "OGSimulation/SystemRoleAffinity.h"
 #include "OGSimulation/SystemsExecutor.h"
 
@@ -32,8 +34,11 @@ constexpr unsigned int kRigCharacters = 4u;
 
 struct FRespawnRig
 {
+    // [og-brawler-feature-separation P4b] Routing first: the machine and movement read its inbound-hit
+    // slice through their Dependencies, and og-simulation refuses an executor over brawlers without it.
     using Exec = SimulationSystemsExecutor<SimulatableList<SimulatableBrawler>,
                                            simulatableBrawler::StaticData,
+                                           brawlerHitRouting::System,
                                            ringout::RespawnSlotSystem>;
 
     simulatableBrawler::StaticData              staticData;
@@ -105,6 +110,13 @@ struct FRespawnRig
 TEST_CASE("RingoutRespawnSlot.SatisfiesTheSystemConceptAndIsAuthorityOnly", "[BrawlerRingout]")
 {
     STATIC_REQUIRE(SimulationSystem<ringout::RespawnSlotSystem, simulatableBrawler::StaticData>);
+    STATIC_REQUIRE(std::is_same_v<ringout::RespawnSlotSystem::PreIntegrate,
+                                  SystemDependencies<SimulatableDependencies<SimulatableBrawler,
+                                                                             ringout::RespawnPreIntegrateDependencies>>>);
+    STATIC_REQUIRE(std::is_same_v<ringout::RespawnSlotSystem::PostIntegrate,
+                                  SystemDependencies<SimulatableDependencies<SimulatableBrawler,
+                                                                             ringout::RespawnPostIntegrateDependencies>>>);
+    STATIC_REQUIRE(std::is_same_v<ringout::RespawnSlotSystem::OnCharacterRegistered, SystemDependencies<>>);
     STATIC_REQUIRE(ringout::RespawnSlotSystem::kRoleAffinity == SystemRoleAffinity::AuthorityOnly);
     STATIC_REQUIRE_FALSE(Serializable<ringout::RespawnSlotSystem>);
 }

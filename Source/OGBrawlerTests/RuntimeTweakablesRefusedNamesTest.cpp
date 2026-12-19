@@ -5,7 +5,7 @@
 
 #include "OGBrawler/DAttackMachineSimulationRuntimeTweakables.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
-#include "OGBrawler/BrawlerMovementSimulation.h"
+#include "OGBrawler/Movement/BrawlerMovementSimulation.h"
 
 #include <cstring>
 #include <string>

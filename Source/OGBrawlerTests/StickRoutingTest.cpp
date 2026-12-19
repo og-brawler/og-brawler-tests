@@ -6,7 +6,7 @@
 #include "OGBrawler/DAttackMachineSimulationRuntimeTweakables.h"
 #include "OGBrawler/InputMapping/StickRouting.h"
 #include "OGBrawler/DAttackCamera.h"
-#include "OGBrawler/DAttackDirectionClassifier.h"
+#include "OGBrawler/Attack/MoveMagnitude.h"
 #include "OGBrawler/InputSequence/GameMotions.h"
 #include "OGBrawler/InputSequence/InputSequence.h"
 #include "OGSimulation/SimulationFrame.h"
@@ -300,7 +300,7 @@ TEST_CASE("StickRouting: with the camera-look aim, the projectile's back step is
 	const glm::vec3 alongCameraForward = *aim;
 	const glm::vec3 screenRight = simFrame::fromForwardRight(
 		glm::vec2(simFrame::forwardRight(*aim).y, -simFrame::forwardRight(*aim).x), 0.f);
-	const float epsilon = dAttackDirection::kMoveMagnitudeEpsilon;
+	const float epsilon = brawlerAttack::kMoveMagnitudeEpsilon;
 	CHECK(inputSequence::stickMatchesStep(oppositeCameraForward, *aim, kBackShortcutStep, epsilon));
 	CHECK_FALSE(inputSequence::stickMatchesStep(alongCameraForward, *aim, kBackShortcutStep, epsilon));
 	CHECK_FALSE(inputSequence::stickMatchesStep(screenRight, *aim, kBackShortcutStep, epsilon));
@@ -556,28 +556,6 @@ TEST_CASE("StickRouting: the back-stop tests use the shipped g_backStopMaxMagnit
 	CHECK(dAttackMachineSimulation::g_backStopMaxMagnitude.load() == kBackStopMaxMagnitude);
 }
 
-TEST_CASE("StickRouting: scheme 3 with the right stick moving stops a light pull within the back-shortcut window",
-	"[SimulatableBrawler][StickRouting][BackStop]")
-{
-	REQUIRE(glm::radians(20.f) < kBackShortcutStep.angleTolerance);
-	REQUIRE(glm::radians(25.f) > kBackShortcutStep.angleTolerance);
-	for (const bool legacySwap : { false, true })
-	{
-		for (const bool feedsAim : { false, true })
-		{
-			for (const auto& [magnitude, degrees] :
-				{ std::pair{ 0.3f, 0.f }, std::pair{ 0.3f, 20.f }, std::pair{ 0.3f, -20.f }, std::pair{ 0.4f, 0.f } })
-			{
-				CAPTURE(legacySwap, feedsAim, magnitude, degrees);
-				const LogicalSticks out =
-					routeRight(backStick(magnitude, degrees), MovementScheme::AimRelativeSwapped, legacySwap, feedsAim);
-				CHECK(bitIdentical(out.move, glm::vec2(0.f, 0.f)));
-				CHECK(bitIdentical(out.aim, kAimLeft));
-			}
-		}
-	}
-}
-
 TEST_CASE("StickRouting: scheme 3 routes a pull outside the back-shortcut window, at or above the stop magnitude, or in the deadzone unchanged",
 	"[SimulatableBrawler][StickRouting][BackStop]")
 {
@@ -709,7 +687,7 @@ TEST_CASE("StickRouting: every stopped stick is the back-shortcut step through t
 	using dInput::stickRouting::inBackStopZone;
 	using inputSequence::stickMatchesStep;
 
-	const float epsilon = dAttackDirection::kMoveMagnitudeEpsilon;
+	const float epsilon = brawlerAttack::kMoveMagnitudeEpsilon;
 	const auto stickToWorld = [](const glm::vec2& stick, const glm::vec3& aim)
 	{ return cameraRelativeDirection(aim, simFrame::fromForwardRight(stick, 0.f)); };
 

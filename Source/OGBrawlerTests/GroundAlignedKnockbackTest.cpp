@@ -12,10 +12,10 @@
 #include "catch_amalgamated.hpp"
 
 #include "OGBrawler/BrawlerGroundFrame.h"
-#include "OGBrawler/BrawlerInboundHit.h"
-#include "OGBrawler/BrawlerMovementSimulation.h"
-#include "OGBrawler/DAttackMachineSimulation.h"
-#include "OGBrawler/HitReaction.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
+#include "OGBrawler/Movement/BrawlerMovementSimulation.h"
+#include "OGBrawler/Attack/DAttackMachineSimulation.h"
+#include "OGBrawler/Attack/HitReaction.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 #include "OGSimulation/SimulationComposite.h"
 #include "OGSimulation/SimulationDependencies.h"
@@ -180,7 +180,7 @@ struct Rig
     movement::State                 state;
     movement::DerivedState          derived;
     machine::State                  machineState;
-    brawlerInboundHit::DerivedState inbound;
+    brawlerHitRouting::derivedState::InboundHit inbound;
 
     brawlerTestMocks::MockPhysicsAdapter phys{ 8u };
     PlaneGround                          ground;
@@ -202,7 +202,7 @@ struct Rig
     }
 
     float knockbackSpeed() const
-    { return game.m_hitReactions[dAttackDirection::kRightSequenceId].knockbackSpeed; }
+    { return game.m_hitReactions[dAttackDirection::kRightSequenceId].reaction.knockbackSpeed; }
 
     float heightForClearance(float clearance) const
     {
@@ -279,14 +279,17 @@ struct Rig
     {
         SimulationComposite<movement::InitialConditions, movement::State, machine::State>
             composite(ic, state, machineState);
-        auto deps = makeDependencies<movement::Dependencies>(composite);
+        SimulationComposite<movement::DerivedState, brawlerHitRouting::derivedState::InboundHit> derivedComposite(std::move(derived),
+            inbound);
+        auto deps = makeDependencies<movement::Dependencies>(composite, derivedComposite);
         const movement::PlayerInputView pi{ .flags = 0u, .moveDirectionWorld = glm::vec3(0.f) };
         movement::IntegrationUtils<brawlerTestMocks::MockPhysicsAdapter, PlaneGround>
             utils{ kDt, t, phys, ground };
         movement::AllInput<brawlerTestMocks::MockPhysicsAdapter, PlaneGround>
             allInput{ pi, utils };
-        movement::integrate(kDt, allInput, sd, deps, bindings, derived, inbound);
-        inbound = brawlerInboundHit::DerivedState{};
+        movement::integrate(kDt, allInput, sd, deps, bindings, /*rooted*/ false);
+        derived = std::move(derivedComposite.edit<movement::DerivedState>());
+        inbound = brawlerHitRouting::derivedState::InboundHit{};
         ic    = composite.get<movement::InitialConditions>();
         state = composite.get<movement::State>();
     }
@@ -906,7 +909,7 @@ TEST_CASE("GroundAlignedKnockback.V2CommittedCrossingOntoARisingFaceSlidesAtVCos
     {
         Rig rig(flat);
         const int lockoutTicks = static_cast<int>(glm::ceil(
-            glm::max(rig.game.m_hitReactions[dAttackDirection::kRightSequenceId].lockoutDuration,
+            glm::max(rig.game.m_hitReactions[dAttackDirection::kRightSequenceId].reaction.lockoutDuration,
                      rig.knockbackSpeed() / rig.sd.launchDecel) / kDt - 1e-3f));
         if (!decays)
             rig.sd.launchDecel = 0.f;

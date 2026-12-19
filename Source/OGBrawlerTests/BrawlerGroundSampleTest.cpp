@@ -9,9 +9,9 @@
 #include "catch_amalgamated.hpp"
 
 #include "OGBrawler/BrawlerGroundFrame.h"
-#include "OGBrawler/BrawlerInboundHit.h"
-#include "OGBrawler/BrawlerMovementSimulation.h"
-#include "OGBrawler/DAttackMachineSimulation.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
+#include "OGBrawler/Movement/BrawlerMovementSimulation.h"
+#include "OGBrawler/Attack/DAttackMachineSimulation.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 #include "OGSimulation/SimulationComposite.h"
 #include "OGSimulation/SimulationDependencies.h"
@@ -58,7 +58,7 @@ struct Rig
     movement::State                 state;
     movement::DerivedState          derived;
     machine::State                  machineState;
-    brawlerInboundHit::DerivedState inbound;
+    brawlerHitRouting::derivedState::InboundHit inbound;
 
     brawlerTestMocks::MockPhysicsAdapter     phys{ 8u };
     brawlerTestMocks::MockSpatialQueryAdapter query;
@@ -79,13 +79,16 @@ struct Rig
     {
         SimulationComposite<movement::InitialConditions, movement::State, machine::State>
             composite(ic, state, machineState);
-        auto deps = makeDependencies<movement::Dependencies>(composite);
+        SimulationComposite<movement::DerivedState, brawlerHitRouting::derivedState::InboundHit> derivedComposite(std::move(derived),
+            inbound);
+        auto deps = makeDependencies<movement::Dependencies>(composite, derivedComposite);
         const movement::PlayerInputView pi{ .flags = 0u, .moveDirectionWorld = glm::vec3(0.f) };
         movement::IntegrationUtils<brawlerTestMocks::MockPhysicsAdapter, brawlerTestMocks::MockSpatialQueryAdapter>
             utils{ kDt, t, phys, query };
         movement::AllInput<brawlerTestMocks::MockPhysicsAdapter, brawlerTestMocks::MockSpatialQueryAdapter>
             allInput{ pi, utils };
-        movement::integrate(kDt, allInput, sd, deps, bindings, derived, inbound);
+        movement::integrate(kDt, allInput, sd, deps, bindings, /*rooted*/ false);
+        derived = std::move(derivedComposite.edit<movement::DerivedState>());
         ic    = composite.get<movement::InitialConditions>();
         state = composite.get<movement::State>();
     }

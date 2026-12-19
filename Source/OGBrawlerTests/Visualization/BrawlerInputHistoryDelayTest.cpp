@@ -28,7 +28,7 @@
 #include "OGBrawler/BrawlerInputHistoryVisualizationDelay.h"
 #include "OGBrawler/BrawlerInputHistoryVisualizationLanes.h"
 #include "OGBrawler/BrawlerInputHistoryVisualizationPoll.h"
-#include "OGBrawler/DAttackMachineSimulation.h"
+#include "OGBrawler/Attack/DAttackMachineSimulation.h"
 #include "OGSimulation/Network/ConnectionTierTable.h"
 #include "OGSimulation/Network/ReplicatedTierConsumer.h"
 #include "OGSimulation/PCTimeManagement/TimeConfig.h"

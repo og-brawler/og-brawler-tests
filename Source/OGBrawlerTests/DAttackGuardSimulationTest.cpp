@@ -20,11 +20,10 @@
 // header first is still the right shape — it is the leanest set this TU can choose, and a
 // later include can only ADD overloads — but it does not measure a bare `::abs(int)` world,
 // and nothing downstream may be written as if it did.
-#include "OGBrawler/DAttackGuardSimulation.h"
+#include "OGBrawler/Guard/DAttackGuardSimulation.h"
 
 #include "catch_amalgamated.hpp"
-#include "OGBrawler/DAttackMachineSimulation.h"
-#include "OGBrawler/DAttackCircle.h"
+#include "OGBrawler/Attack/DAttackMachineSimulation.h"
 #include "OGSimulation/SimulationComposite.h"
 #include "OGSimulation/SimulationDependencies.h"
 #include "OGSimulation/SimulationSerialization.h"
@@ -167,8 +166,7 @@ static TickResult tick(const glm::vec3& aim,
 {
     using namespace dAttackGuardSimulation;
 
-    DAttackCircle circle{ 8u, 0.5f, 1.f, 0.1f, false, 1.f };
-    StaticData    staticData{ circle };
+    StaticData    staticData{};
     DerivedState  derived{};
 
     dAttackMachineSimulation::State machine{};
@@ -177,7 +175,9 @@ static TickResult tick(const glm::vec3& aim,
     SimulationComposite<InitialConditions, State, dAttackMachineSimulation::State>
         composite(InitialConditions{}, State{}, machine);
 
-    auto deps = makeDependencies<Dependencies>(composite);
+    SimulationComposite<DerivedState, brawlerGround::GroundSample> derivedComposite(std::move(derived),
+        brawlerGround::GroundSample{});
+    auto deps = makeDependencies<Dependencies>(composite, derivedComposite);
 
     MockPhysicsAdapter physics{ 2 };
     physics.transforms[kParentBodyValue] = glm::translate(glm::mat4(1.f), kParentPos);
@@ -195,7 +195,8 @@ static TickResult tick(const glm::vec3& aim,
     AllInput<MockPhysicsAdapter, MockSpatialQueryAdapter> allInput{ pi, utils };
 
     const auto bindings = makeBindings();
-    integrate(kDt, allInput, staticData, deps, bindings, derived, brawlerGround::GroundSample{});
+    integrate(kDt, allInput, staticData, deps, bindings);
+    derived = std::move(derivedComposite.edit<DerivedState>());
 
     TickResult r;
     r.bodyTransform = physics.transforms[kOwnBodyValue];

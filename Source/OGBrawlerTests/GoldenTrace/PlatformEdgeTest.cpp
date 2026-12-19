@@ -8,11 +8,12 @@
 #include "GoldenTraceScene.h"
 #include "GoldenTraceSlopeScenario.h"
 #include "QuarterCylinderPlatform.inl"
+#include "../Attacks/Radial/RadialGoldenFields.h"
 
-#include "OGBrawler/BrawlerInboundHit.h"
-#include "OGBrawler/BrawlerMovementSimulation.h"
-#include "OGBrawler/DAttackMachineSimulation.h"
-#include "OGBrawler/HitReaction.h"
+#include "OGBrawler/Attack/HitRoutingDerivedState.h"
+#include "OGBrawler/Movement/BrawlerMovementSimulation.h"
+#include "OGBrawler/Attack/DAttackMachineSimulation.h"
+#include "OGBrawler/Attack/HitReaction.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 
 #include "glm/geometric.hpp"
@@ -281,7 +282,7 @@ struct Mirror
 
 Mirror mirrorIntegrate(const brawlerMovementSimulation::State& pre, const brawlerMovementSimulation::StaticData& sd,
     const brawlerMovementSimulation::GroundSupport& ground, bool supported, bool committed,
-    const brawlerInboundHit::DerivedState& inbound, uint32_t tick, float dt)
+    const brawlerHitRouting::derivedState::InboundHit& inbound, uint32_t tick, float dt)
 {
     using namespace brawlerMovementSimulation;
     Mirror m;
@@ -378,7 +379,7 @@ int hullSideOf(float lateral)
 RunResult runOnce(const Placement& placement, const PlatformFrame& frame, const RimSite& site)
 {
     EdgeScenario::set(placement);
-    goldenTraceScene::Scene<EdgeScenario> scene(std::nullopt, 1.f);
+    goldenTraceScene::Scene<EdgeScenario, radialGolden::RadialGoldenFields> scene(std::nullopt, 1.f);
     const brawlerMovementSimulation::StaticData& sd = scene.staticData.m_movementStaticData;
     const float dt = EdgeScenario::kDtSeconds;
     RunResult result;
@@ -396,7 +397,7 @@ RunResult runOnce(const Placement& placement, const PlatformFrame& frame, const 
         const SimulatableBrawler& after = scene.storage.template get<SimulatableBrawler>(kTarget);
         const auto& post = after.getAllState().getState().template get<brawlerMovementSimulation::State>();
         const auto& derived = after.getAllState().getDerivedState().template get<brawlerMovementSimulation::DerivedState>();
-        const auto& inbound = after.getAllState().getDerivedState().template get<brawlerInboundHit::DerivedState>();
+        const auto& inbound = after.getAllState().getDerivedState().template get<brawlerHitRouting::derivedState::InboundHit>();
         const auto& machine = after.getAllState().getState().template get<dAttackMachineSimulation::State>();
 
         TickRow row;
@@ -464,7 +465,7 @@ RunResult runOnce(const Placement& placement, const PlatformFrame& frame, const 
         }
         result.rows.push_back(row);
     }
-    result.attackerHits = scene.detections.at(kAttacker).meleeHits;
+    result.attackerHits = scene.logOf<radialGolden::RadialGoldenFields>(kAttacker).meleeHits;
     return result;
 }
 

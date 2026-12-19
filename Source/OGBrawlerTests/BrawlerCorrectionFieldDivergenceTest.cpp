@@ -138,46 +138,6 @@ TEST_CASE("DAttack.CorrectionFieldDivergence.MachineStateEnumIsNamedWithOldAndNe
 }
 
 // ---------------------------------------------------------------------------
-// THE RADIAL WEAPON'S ANGULAR VELOCITY — the bug report's inferred culprit,
-// two levels down, with its magnitude.
-// ---------------------------------------------------------------------------
-TEST_CASE("DAttack.CorrectionFieldDivergence.RadialBodyAngularVelocityIsNamedWithItsMagnitude",
-          "[DAttack][DivergenceProbe]")
-{
-	OpenGate gate;
-
-	simulatableBrawler::State predicted;
-	simulatableBrawler::State authority;
-
-	// The client's weapon kept its swing spin; the authority's is at rest. The
-	// planted magnitude is on ONE axis and the other two are equal, which is what
-	// makes `delta` readable as "the max component moved by this much".
-	predicted.edit<dAttackRadialSimulation::State>().bodyState.angularVelocity =
-		glm::vec3(-0.f, -12.25f, 0.f);
-
-	REQUIRE_FALSE(predicted.isSimilarTo(authority));    // the control
-
-	FieldDivergence divergence;
-	describeFirstDivergingField(predicted, authority, divergence);
-
-	REQUIRE(pathOf(divergence) == "dAttackRadialSimulation::State.bodyState.angularVelocity");
-	REQUIRE(divergence.kind == FieldDivergenceKind::Numeric);
-	REQUIRE(divergence.delta == Catch::Approx(12.25f));
-
-	// THE MAX COMPONENT, NOT A NORM — asserted rather than assumed, because the
-	// two are equal for a single-axis plant and a norm would silently pass above.
-	// Planting a SECOND axis of the same size leaves `delta` where it is; a norm
-	// would report sqrt(2) times it.
-	simulatableBrawler::State twoAxis = predicted;
-	twoAxis.edit<dAttackRadialSimulation::State>().bodyState.angularVelocity =
-		glm::vec3(-12.25f, -12.25f, 0.f);
-
-	FieldDivergence twoAxisDivergence;
-	describeFirstDivergingField(twoAxis, authority, twoAxisDivergence);
-	REQUIRE(twoAxisDivergence.delta == Catch::Approx(12.25f));
-}
-
-// ---------------------------------------------------------------------------
 // THE MOVEMENT BODY'S POSITION — the SLIM 24-byte body shape, a different
 // descriptor from the radial case above.
 // ---------------------------------------------------------------------------
@@ -202,53 +162,6 @@ TEST_CASE("DAttack.CorrectionFieldDivergence.MovementLinearBodyStatePositionIsNa
 	REQUIRE(pathOf(divergence) == "brawlerMovementSimulation::State.bodyState.position");
 	REQUIRE(divergence.kind == FieldDivergenceKind::Numeric);
 	REQUIRE(divergence.delta == Catch::Approx(0.25f));
-}
-
-// ---------------------------------------------------------------------------
-// THE PLANT IS WHAT IS NAMED, NOT THE COMPOSITE'S FIRST ELEMENT.
-//
-// ⛔ THIS IS THE CASE THAT CATCHES A WALK THAT ALWAYS ANSWERS THE SAME THING.
-// The three cases above each plant into a DIFFERENT element of an eleven-element
-// composite, and each names its own — but they do so in three separate runs. A
-// walk that returned, say, the first element whose type it could parse would
-// have to be caught by a case where the plant MOVES and the answer moves with
-// it, on one pair, in one run.
-// ---------------------------------------------------------------------------
-TEST_CASE("DAttack.CorrectionFieldDivergence.TheNamedFieldFollowsThePlant",
-          "[DAttack][DivergenceProbe]")
-{
-	OpenGate gate;
-
-	const simulatableBrawler::State authority;
-
-	const auto nameFor = [&authority](auto&& plant) {
-		simulatableBrawler::State predicted;
-		plant(predicted);
-		REQUIRE_FALSE(predicted.isSimilarTo(authority));
-		FieldDivergence divergence;
-		describeFirstDivergingField(predicted, authority, divergence);
-		return std::string(divergence.path);
-	};
-
-	const std::string machinePath = nameFor([](simulatableBrawler::State& s) {
-		s.edit<dAttackMachineSimulation::State>().m_currentState = DAttackState::Attacking;
-	});
-	const std::string radialPath = nameFor([](simulatableBrawler::State& s) {
-		s.edit<dAttackRadialSimulation::State>().attackTimer = 0.5f;
-	});
-	const std::string movementPath = nameFor([](simulatableBrawler::State& s) {
-		s.edit<brawlerMovementSimulation::State>().bodyState.linearVelocity = glm::vec3(0.f, 0.f, -0.03f);
-	});
-
-	REQUIRE(machinePath  == "dAttackMachineSimulation::State.m_currentState");
-	REQUIRE(radialPath   == "dAttackRadialSimulation::State.attackTimer");
-	REQUIRE(movementPath == "brawlerMovementSimulation::State.bodyState.linearVelocity");
-
-	// Three plants, three different answers. Pairwise distinct is the property; a
-	// constant-answer walk fails it whatever the constant is.
-	REQUIRE(machinePath != radialPath);
-	REQUIRE(radialPath != movementPath);
-	REQUIRE(machinePath != movementPath);
 }
 
 #endif // WITH_LOW_LEVEL_TESTS

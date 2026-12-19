@@ -10,8 +10,8 @@
 
 #include "catch_amalgamated.hpp"
 
-#include "OGBrawler/BrawlerMovementSimulation.h"
-#include "OGBrawler/DAttackDirectionClassifier.h"
+#include "OGBrawler/Movement/BrawlerMovementSimulation.h"
+#include "OGBrawler/Attacks/Radial/DAttackDirectionClassifier.h"
 #include "OGBrawler/SimulatableBrawlerTypes.h"
 #include "OGSimulation/CompilerControl.h"
 #include "OGSimulation/SimulationFrame.h"
@@ -253,7 +253,7 @@ TEST_CASE("BrawlerVelocityDecomposition.PlannedSlopesAlongXRecomposeAFallALandin
 {
     using namespace brawlerVelocityDecompositionTests;
     const float knockbackSpeed =
-        simulatableBrawler::StaticData{}.m_hitReactions[dAttackDirection::kRightSequenceId].knockbackSpeed;
+        simulatableBrawler::StaticData{}.m_hitReactions[dAttackDirection::kRightSequenceId].reaction.knockbackSpeed;
     REQUIRE(knockbackSpeed > 0.f);
 
     for (const float sign : { 1.f, -1.f })

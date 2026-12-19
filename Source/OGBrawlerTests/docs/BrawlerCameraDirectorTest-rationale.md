@@ -1,4 +1,6 @@
 <!-- SPDX-License-Identifier: BUSL-1.1 -->
+<!-- lint-external-ref: OgbCamera.TheEyeIsUnrealsSpringArmEndAtFourCorners -- og-brawler-bevy Catch2 case (cpp/capi/tests/OgbCameraTest.cpp), another repository -->
+<!-- lint-external-ref: FRotator::Quaternion -- Unreal Engine 5.6 method (Math/Rotator.h), outside every scan root -->
 # `BrawlerCameraDirectorTest.cpp` — rationale
 
 Tests for og-brawler's `OGBrawler/Presentation/BrawlerCameraDirector.h` and `OrbitCameraView.h` (og-brawler-bevy task 48).

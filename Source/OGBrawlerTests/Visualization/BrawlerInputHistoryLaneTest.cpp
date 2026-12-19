@@ -28,7 +28,7 @@
 
 #include "OGBrawler/BrawlerInputHistoryVisualizationLanes.h"
 #include "OGBrawler/BrawlerInputHistoryVisualizationPoll.h"
-#include "OGBrawler/DAttackMachineSimulation.h"
+#include "OGBrawler/Attack/DAttackMachineSimulation.h"
 #include "OGSimulation/SimulationReconciliation.h"
 #include "OGSimulation/SlotStateProvenance.h"
 

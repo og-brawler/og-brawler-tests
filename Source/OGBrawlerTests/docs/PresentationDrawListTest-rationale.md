@@ -10,12 +10,12 @@ What the code under test does is in og-brawler's `VizDrawList-rationale.md` and 
 117 brawler states, each run through `brawlerPresentation::visualizeBrawler` with a fake session (the concept of
 `BrawlerPresentation-rationale.md` §2) and the shipped `simulatableBrawler::StaticData`:
 
-* **55 flat cases**, the grid of `GroundAlignedVisualizationTest`'s 55 (five aims × three move directions × idle aim, swing,
+* **55 flat cases**, the grid of `GroundAlignedVisualizationTest.cpp`'s 55 (five aims × three move directions × idle aim, swing,
   block prediction; five aims × legacy arcs idle and attacking), each now a whole-pass state: the idle-aim cases turn the
   movement debug pass on, the swing cases carry a guard hit (a timed sphere), the block cases a defender, a live projectile
   and a block sphere, and the legacy-arc cases are remote characters drawn from a relayed input with the arcs on.
 * **55 slope cases**, the same grid on a 30° slope (the guard posed on the slope, the swing's frame tilted).
-* **7 render-rate echo states** from `RenderRateInputEchoTest`: a local character over four render frames of one sim
+* **7 render-rate echo states** from `RenderRateInputEchoTest.cpp`: a local character over four render frames of one sim
   tick, a remote with a held relayed input, a remote with nothing relayed, and a character with no input collection.
 
 ## 2. The cases
@@ -24,14 +24,19 @@ What the code under test does is in og-brawler's `VizDrawList-rationale.md` and 
   draws it in (`vizPalette`, with the mesh alpha) and, for an arc, ten lines from an independent copy of the sweep. The
   draw list of the same pass, decoded, must give the same words. Seen failing: a triangle stored with the mesh alpha; a
   mesh stored with the default alpha; an arc stored with nine segments.
-* **Pre-move sequence.** `preMoveSequence` is the body of Unreal's `TickComponent` at commit e125dc6 from the
+* **Pre-move sequence.** `preMoveSequence` began as the body of Unreal's `TickComponent` at commit e125dc6 from the
   display-state lookup to the end of the block-prediction pass (lines 293-424), with the component's members as
-  parameters. The moved pass must make the same calls, word for word, in all 117. Seen
-  failing: the projectile pass moved before the aim pass.
+  parameters. og-brawler-feature-separation task A27 put it in the grouped order (§3) and gave it one renderer per group;
+  the case passes the same recording renderer three times. The pass must make the same calls, word for word, in all 117.
+* **The groups against A18** (task A27, §3). `TheCoreGroupIsA18sCoreCalls` here, `RadialDrawPinsTest.cpp` and
+  `ProjectileDrawPinsTest.cpp` require each group's run of the pass's list to be, call for call and bit for bit, that
+  group's calls in the list recorded before A27. `TheGroupedListDrawsEveryA18CallOnce` requires the same number of calls
+  and the same multiset of calls.
 * **Replay.** `vizDrawList::replay` into the recording renderer gives the recorded calls back.
 * **Pinned hashes** (R2 item 2). FNV-1a over every buffer of the draw list, per scenario, in the printed-table pattern of
-  `GroundAlignedVisualizationTest` (the case prints the table; a changed row is copied in only after the change is
-  understood). The hashes depend on the visualizations' own float arithmetic, which uses the platform's trigonometry
+  `GroundAlignedVisualizationTest.cpp` (the case prints the table; a changed row is copied in only after the change is
+  understood). og-brawler-feature-separation task A27 re-pinned 116 of the 117 rows on purpose, for the grouped order
+  (§3); the one it kept, `echo.remote/none`, draws nothing. The command counts did not change. The hashes depend on the visualizations' own float arithmetic, which uses the platform's trigonometry
   through glm, so they are pinned for the platform that runs this module; the list's own arc samples use `simTrig`.
 * **Allocation** (R2 item 3). Counting allocators on the list and the timed spheres over a 120-frame scripted swing:
   nothing after construction. Under Unreal the case also wraps the engine allocator for the same frames
@@ -44,3 +49,34 @@ What the code under test does is in og-brawler's `VizDrawList-rationale.md` and 
   capacities; a full list refuses whole commands and counts them.
 * **Timing** (hidden, `[PresentationDrawListTiming]`, not in `[@og]`): eight brawlers, the pass with a do-nothing
   renderer, with the list, and the replay; median and p99 per frame. A kept measurement: run it only on a quiet host.
+
+## 3. The grouped order and A18's list
+
+og-brawler-feature-separation task A27 grouped the pass's draws by feature: the radial's, then the projectile's, then
+the core's (`BrawlerPresentation-rationale.md` §3). That changes the order of the list and nothing else, and these cases
+prove it against the list of the code before the change (that initiative's task A18).
+
+**A18's list is data.** It was recorded from A18's committed code, before any A27 edit, by a scratch test that ran A18's
+`visualizeBrawler` and, separately, each of its call sites in A18's order, each into its own recording; the
+concatenation equalled A18's list call for call in all 117 scenarios. Each call got its site's group:
+* the swing, the targets and the block prediction: the radial;
+* the projectile: the projectile;
+* the movement debug pass: the core;
+* the aim: its **first** call is the core's (the aim line, which the aim indicator always draws first), its **last** call
+  is the core's when the move stick's length is above 0.0001 (the move-direction line, drawn last and only then), and
+  every other call is the radial's. Those are the two draws A27 moved to the core (`AimArrowVisualization.h`); the rule
+  follows `dAttackAimVisualization::detail::drawAimIndicator`'s order before A27.
+
+Per scenario, the tables hold each group's call count and an FNV-1a hash over its calls in order (each call's op, word
+count and words), and a hash of the sorted per-call hashes of the whole list (the multiset). The core's rows and the
+multiset are here (`kA18ListPins`), the radial's in `RadialDrawPinsTest.cpp`, the projectile's in
+`ProjectileDrawPinsTest.cpp`.
+
+**Where the groups are cut.** `presentationDrawListGroups::groupsOfEveryScenario` (declared in
+`PresentationDrawListGroups.h`) runs the pass and `preMoveSequence` with one recording per group, and cuts the pass's
+list after the radial's and the projectile's counts. `concatenationHolds` says the three recordings, concatenated, are the
+pass's list, so the cut is exact; the core case checks it.
+
+**Seen failing** (A27): one arc of the aim circle dropped fails the radial case only, on every scenario with a visualization
+input; the arrow drawn outside the indicator frame fails the core case only, on the slope scenarios. Both also fail the
+multiset case, which sees every call.
