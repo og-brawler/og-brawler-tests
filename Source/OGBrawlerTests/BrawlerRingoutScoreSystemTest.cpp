@@ -476,11 +476,11 @@ TEST_CASE("RingoutScore.AFighterAwaitingRespawnDoesNotScore", "[BrawlerRingout]"
 }
 
 // ============================================================================================
-// ⛔ WHAT THE SORT-BY-ID CONTRACT BUYS — `SystemsExecutor.h` item 81. Character order within a
-// sweep is unordered-map order: unspecified, and machine-varying with REGISTRATION HISTORY. Two
-// peers that registered the same four characters in a different order walk them in a different
-// order, and any non-commutative per-character effect then diverges permanently, with no input
-// difference to blame and nothing downstream able to repair it.
+// ⛔ WHAT THE SORT-BY-ID CONTRACT BUYS — item 81 (`SystemsExecutor-rationale.md` §6). Character
+// order within a sweep is unordered-map order: unspecified, and machine-varying with
+// REGISTRATION HISTORY. Two peers that registered the same four characters in a different order
+// walk them in a different order, and any non-commutative per-character effect then diverges
+// permanently, with no input difference to blame and nothing downstream able to repair it.
 //
 // ⭐⭐ THE FIRST `REQUIRE` IS A VACUITY GUARD AND IT IS THE LOAD-BEARING LINE OF THIS CASE.
 // The two rigs differ ONLY in the order the four ids were added. If the container happened to
