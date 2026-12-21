@@ -13,7 +13,8 @@ and bit for bit, the radial's calls of the list recorded from the code before A2
 call count and FNV-1a hash of that run.
 
 How the list was recorded, how each call's group was labelled (the aim's calls among them), and where the pass's list is
-cut into groups: `PresentationDrawListTest-rationale.md` §3.
+cut into groups: `PresentationDrawListTest-rationale.md` §3. 14 legacy-arc rows were re-recorded on 2026-12-21, when a
+character without live input began to aim along its relayed input (that file's §4).
 
 ## 2. Seen failing
 

@@ -47,6 +47,7 @@ struct OneCharacterRuntime
     {
         return id == key ? state : nullptr;
     }
+    std::optional<simulatableBrawler::PlayerInput> getLastRelayedInput(unsigned int) const { return std::nullopt; }
 };
 
 struct PoseSweep

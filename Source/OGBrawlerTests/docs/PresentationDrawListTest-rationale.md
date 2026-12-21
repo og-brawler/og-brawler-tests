@@ -28,6 +28,7 @@ What the code under test does is in og-brawler's `VizDrawList-rationale.md` and 
   display-state lookup to the end of the block-prediction pass (lines 293-424), with the component's members as
   parameters. og-brawler-feature-separation task A27 put it in the grouped order (§3) and gave it one renderer per group;
   the case passes the same recording renderer three times. The pass must make the same calls, word for word, in all 117.
+  Its aim follows the pass's: since 2026-12-21 a character without live input aims along its relayed input (§4).
 * **The groups against A18** (task A27, §3). `TheCoreGroupIsA18sCoreCalls` here, `RadialDrawPinsTest.cpp` and
   `ProjectileDrawPinsTest.cpp` require each group's run of the pass's list to be, call for call and bit for bit, that
   group's calls in the list recorded before A27. `TheGroupedListDrawsEveryA18CallOnce` requires the same number of calls
@@ -51,6 +52,8 @@ What the code under test does is in og-brawler's `VizDrawList-rationale.md` and 
   renderer, with the list, and the replay; median and p99 per frame. A kept measurement: run it only on a quiet host.
 
 ## 3. The grouped order and A18's list
+
+*The 14 rows of §4 are no longer A18's; every other row is.*
 
 og-brawler-feature-separation task A27 grouped the pass's draws by feature: the radial's, then the projectile's, then
 the core's (`BrawlerPresentation-rationale.md` §3). That changes the order of the list and nothing else, and these cases
@@ -80,3 +83,19 @@ pass's list, so the cut is exact; the core case checks it.
 **Seen failing** (A27): one arc of the aim circle dropped fails the radial case only, on every scenario with a visualization
 input; the arrow drawn outside the indicator frame fails the core case only, on the slope scenarios. Both also fail the
 multiset case, which sees every call.
+
+## 4. The rows re-recorded for a remote's relayed aim
+
+Since 2026-12-21 the target pass of a character without live input draws toward the aim of its newest relayed input, not
+toward `simFrame::kForward` (`BrawlerPresentation-rationale.md` §6 in og-brawler). The legacy-arc scenarios are the ones
+with such a character and the arcs on. 14 of their 20 rows changed, in the hash table, in `kA18ListPins` (13 rows; the
+multiset of `slope30/legacyArcs.attacking/300` did not change) and in `RadialDrawPinsTest.cpp`:
+
+* **Aims 90 and 200, idle and attacking, flat and on the slope** (8 rows): both defenders stand 8° and 35° from the aim,
+  and were outside the arcs' angle of `kForward`. Their arcs are drawn now, so the counts grew: 18 to 28 (idle) and 18 to 26
+  (attacking) on the flat ground, 45 to 91 and 45 to 89 on the slope.
+* **Aims 37 (idle) and 300 (idle and attacking)** (6 rows): the defenders were inside the angle before and still are, so the
+  counts are the same; which part of the arc is filled and which side it opens to follow the new aim.
+* **Aim 0, and attacking at 37:** unchanged. There the two aims draw the same arcs.
+
+The core's rows, the projectile's rows and every scenario with live input kept their recorded values.

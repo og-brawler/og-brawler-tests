@@ -15,5 +15,10 @@ count every call, and includes the header before anything else, so the header co
 * **The facing rule** (R2 Q-R1). The legacy rule keeps a remote's facing at `simFrame::kForward` whatever its guard
   faces; the corrected rule follows the guard. With the legacy arcs on, a defender behind and to the right is drawn only
   when the remote faces its guard. Seen failing: the default rule switched to `FacingRule::GuardBody`.
+* **The relayed aim.** With nothing relayed, that rule decides; with a relayed input, its aim does, under either rule: a
+  defender behind and to the right gets its arcs when the relayed aim points at it and none when it points forward. A
+  character with live input ignores a relayed one. `PoseFrameOfFacesARemoteBrawlerAlongItsRelayedAim` checks the pose
+  frame's facing the same way. Seen failing: `visualizeBrawler`'s aim, and `poseFrameOf`'s, back on the facing rule alone.
+  The swing pass gets the same aim, but its draws do not depend on it, so no case can see it there.
 * **`poseFrameOf`**: the tint, the support and local flags, the root, the legacy and corrected facings, a live facing
   that stays upright, a half turn, and no frame for `SimCharacterId::None` or an unknown character.

@@ -30,6 +30,7 @@
 #include "OGSimulation/CorrectionStateBufferCodec.h"
 #include "OGSimulation/Network/SimPayloadBuffers.h"
 #include "OGSimulation/SimulationFrame.h"
+#include "OGSimulation/SimulationInputResolution.h"
 #include "OGSimulation/SimulationTimeContext.h"
 
 #include <glm/geometric.hpp>
@@ -98,6 +99,13 @@ std::string differenceOf(const PresentationInput& a, const PresentationInput& b)
             && (!a.intent || (sameBits(a.intent->aimWorld.x, b.intent->aimWorld.x) && sameBits(a.intent->aimWorld.y, b.intent->aimWorld.y)
                 && sameBits(a.intent->moveWorld.x, b.intent->moveWorld.x) && sameBits(a.intent->moveWorld.y, b.intent->moveWorld.y))),
         "intent");
+    note(a.newestInputActions.has_value() == b.newestInputActions.has_value()
+            && (!a.newestInputActions
+                || (a.newestInputActions->attackLeft == b.newestInputActions->attackLeft
+                    && a.newestInputActions->attackRight == b.newestInputActions->attackRight
+                    && a.newestInputActions->triggeredActionId == b.newestInputActions->triggeredActionId
+                    && a.newestInputActions->appliesAtTick == b.newestInputActions->appliesAtTick)),
+        "newestInputActions");
     return fields;
 }
 
@@ -554,6 +562,79 @@ TEST_CASE("PresentationInput.ARollbackResimulationRebuildsTheFirstPassRecord", "
     CHECK(throwTicks > 0u);
 }
 
+namespace presentationInputTests
+{
+namespace
+{
+
+simulatableBrawler::State stateWithGuardTurned(float yawRadians)
+{
+    simulatableBrawler::AllState all;
+    all.editState().edit<dAttackGuardSimulation::State>().bodyState.rotation = glm::angleAxis(yawRadians, simFrame::kTurnAxis);
+    return all.getState();
+}
+
+} // namespace
+} // namespace presentationInputTests
+
+TEST_CASE("PresentationInput.ARemoteCharacterIsPresentedFromItsRelayedInput", "[CharacterViz][PresentationInput]")
+{
+    using namespace presentationInputTests;
+    const simulatableBrawler::State state = stateWithGuardTurned(2.f);
+    const PresentationClock clock{40u, 1.f / 60.f};
+    const NoLocalInput noLiveInput;
+    for (const float yaw : {0.f, 0.6f, 1.9f, 3.0f, -2.2f})
+    {
+        CAPTURE(yaw);
+        simulatableBrawler::PlayerInput relayed = simulatableBrawler::getZeroPlayerInput();
+        relayed.aimDirection = glm::angleAxis(yaw, simFrame::kTurnAxis) * simFrame::kForward;
+        relayed.moveDirectionWorld = glm::angleAxis(yaw + 1.f, simFrame::kTurnAxis) * simFrame::kForward * 0.75f;
+        for (const brawlerPresentation::FacingRule rule :
+            {brawlerPresentation::FacingRule::LegacyForward, brawlerPresentation::FacingRule::GuardBody})
+        {
+            const PresentationInput record = brawlerPresentation::presentationInputOf(
+                state, clock, static_cast<SimCharacterId>(2u), glm::vec3(0.f), &noLiveInput, rule, relayed);
+            const glm::quat expected = brawlerPresentation::facingRotationOf(
+                brawlerPresentation::horizontalFacingOf(relayed.aimDirection));
+            CHECK((sameBits(record.facing.w, expected.w) && sameBits(record.facing.x, expected.x)
+                && sameBits(record.facing.y, expected.y) && sameBits(record.facing.z, expected.z)));
+            REQUIRE(record.intent.has_value());
+            CHECK(record.intent->aimWorld == brawlerPresentation::authoredPlanarOf(relayed.aimDirection));
+            CHECK(record.intent->moveWorld == brawlerPresentation::authoredPlanarOf(relayed.moveDirectionWorld));
+            CHECK_FALSE(brawlerPresentation::hasFlag(record, brawlerPresentation::kPresentationFlagLocal));
+        }
+    }
+}
+
+TEST_CASE("PresentationInput.ARemoteCharacterWithNothingRelayedKeepsTheFacingRule", "[CharacterViz][PresentationInput]")
+{
+    using namespace presentationInputTests;
+    const PresentationClock clock{40u, 1.f / 60.f};
+    for (const float yaw : {0.f, 0.6f, 1.9f, 3.0f, -2.2f})
+    {
+        CAPTURE(yaw);
+        const simulatableBrawler::State state = stateWithGuardTurned(yaw);
+        const dAttackGuardSimulation::State& guard = state.get<dAttackGuardSimulation::State>();
+        for (const brawlerPresentation::FacingRule rule :
+            {brawlerPresentation::FacingRule::LegacyForward, brawlerPresentation::FacingRule::GuardBody})
+        {
+            const PresentationInput record = brawlerPresentation::presentationInputOf(
+                state, clock, static_cast<SimCharacterId>(2u), glm::vec3(0.f), static_cast<const NoLocalInput*>(nullptr), rule,
+                std::nullopt);
+            const glm::quat expected = brawlerPresentation::facingRotationOf(
+                brawlerPresentation::horizontalFacingOf(brawlerPresentation::remoteFacingOf(rule, guard)));
+            CHECK((sameBits(record.facing.w, expected.w) && sameBits(record.facing.x, expected.x)
+                && sameBits(record.facing.y, expected.y) && sameBits(record.facing.z, expected.z)));
+            CHECK_FALSE(record.intent.has_value());
+            CHECK_FALSE(record.newestInputActions.has_value());
+            CHECK_FALSE(brawlerPresentation::hasFlag(record, brawlerPresentation::kPresentationFlagLocal));
+        }
+        const PresentationInput byDefault = recordOf(state, clock.displayTick, clock.stepSeconds, 2u);
+        CHECK((sameBits(byDefault.facing.w, 1.f) && byDefault.facing.x == 0.f && byDefault.facing.y == 0.f
+            && byDefault.facing.z == 0.f));
+    }
+}
+
 TEST_CASE("PresentationInput.TheRuntimeOverloadReadsTheDisplayClockAndOnlyTheLiveIntent", "[CharacterViz][PresentationInput]")
 {
     struct Clock
@@ -561,15 +642,37 @@ TEST_CASE("PresentationInput.TheRuntimeOverloadReadsTheDisplayClockAndOnlyTheLiv
         unsigned int predictionTick = 77u;
         float stepDeltaSeconds = 1.f / 60.f;
     };
+    struct Tier
+    {
+        std::int32_t clientEffectiveInputDelayTicks = 2;
+    };
     struct Snapshot
     {
         Clock clock;
+        Tier tier;
+    };
+    struct NoCaptures
+    {
+        const simulatableBrawler::PlayerInput* at(std::uint32_t) const { return nullptr; }
+    };
+    struct Entry
+    {
+        RelayedInputArrivalRing relayedInputArrivals;
+        RelayedReadObservationRing relayedReadObservations;
+        NoCaptures localCaptures;
     };
     struct Runtime
     {
         simulatableBrawler::AllState state;
         bool hasSnapshot = true;
         Snapshot snapshot;
+        std::optional<simulatableBrawler::PlayerInput> relayed;
+        Entry entry;
+        std::optional<simulatableBrawler::PlayerInput> getLastRelayedInput(unsigned int id) const
+        {
+            return id == 3u ? relayed : std::nullopt;
+        }
+        const Entry* findDisplayEntry(unsigned int id) const { return id == 3u ? &entry : nullptr; }
         const simulatableBrawler::AllState* findDisplayVizState(unsigned int id) const { return id == 3u ? &state : nullptr; }
         const Snapshot* getDisplaySnapshot() const { return hasSnapshot ? &snapshot : nullptr; }
     };
@@ -587,6 +690,8 @@ TEST_CASE("PresentationInput.TheRuntimeOverloadReadsTheDisplayClockAndOnlyTheLiv
             input.moveDirectionWorld = simFrame::kForward * 0.5f;
             return input;
         }
+        bool getLeftAttack() const { return true; }
+        bool getRightAttack() const { return false; }
     };
 
     Runtime runtime;
@@ -628,6 +733,42 @@ TEST_CASE("PresentationInput.TheRuntimeOverloadReadsTheDisplayClockAndOnlyTheLiv
     REQUIRE(remote.has_value());
     CHECK_FALSE(remote->intent.has_value());
     CHECK_FALSE(brawlerPresentation::hasFlag(*remote, brawlerPresentation::kPresentationFlagLocal));
+
+    REQUIRE(local->newestInputActions.has_value());
+    CHECK(local->newestInputActions->attackLeft);
+    CHECK_FALSE(local->newestInputActions->attackRight);
+    CHECK(local->newestInputActions->appliesAtTick == std::optional<std::uint32_t>(80u));
+    CHECK_FALSE(noMove->newestInputActions.has_value());
+    CHECK_FALSE(remote->newestInputActions.has_value());
+
+    runtime.relayed = simulatableBrawler::getZeroPlayerInput();
+    runtime.relayed->aimDirection = -simFrame::kRight;
+    runtime.relayed->moveDirectionWorld = simFrame::kRight * 0.25f;
+    runtime.relayed->attackRight = true;
+    runtime.entry.relayedInputArrivals.note(80u, 77u);
+    RelayedReadObservation read;
+    read.simTick = 77u;
+    read.probeTick = 71u;
+    read.probeTickFormed = true;
+    runtime.entry.relayedReadObservations.note(read);
+    const std::optional<PresentationInput> relayed = brawlerPresentation::presentationInputOf(runtime, id, glm::vec3(0.f), &live);
+    REQUIRE(relayed.has_value());
+    CHECK_FALSE(brawlerPresentation::hasFlag(*relayed, brawlerPresentation::kPresentationFlagLocal));
+    CHECK(glm::length(relayed->facing * simFrame::kForward + simFrame::kRight) < 1e-6f);
+    REQUIRE(relayed->intent.has_value());
+    CHECK(relayed->intent->aimWorld == glm::vec2(1.f, 0.f));
+    CHECK(relayed->intent->moveWorld == glm::vec2(-0.25f, 0.f));
+    REQUIRE(relayed->newestInputActions.has_value());
+    CHECK_FALSE(relayed->newestInputActions->attackLeft);
+    CHECK(relayed->newestInputActions->attackRight);
+    CHECK(relayed->newestInputActions->appliesAtTick == std::optional<std::uint32_t>(86u));
+
+    live.live = true;
+    const std::optional<PresentationInput> localBesideARelayedInput
+        = brawlerPresentation::presentationInputOf(runtime, id, glm::vec3(1.f, 2.f, 3.f), &live);
+    REQUIRE(localBesideARelayedInput.has_value());
+    CHECK(differenceOf(*local, *localBesideARelayedInput) == "");
+    live.live = false;
 
     CHECK_FALSE(brawlerPresentation::presentationInputOf(runtime, SimCharacterId::None, glm::vec3(0.f), &live).has_value());
     CHECK_FALSE(brawlerPresentation::presentationInputOf(runtime, static_cast<SimCharacterId>(4u), glm::vec3(0.f), &live).has_value());

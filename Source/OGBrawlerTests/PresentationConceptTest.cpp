@@ -327,6 +327,72 @@ TEST_CASE("PresentationConcept.TheFacingRuleSetsARemoteBrawlersVizAim", "[Charac
     CHECK(correctedForward == legacyForward);
 }
 
+TEST_CASE("PresentationConcept.ARemoteBrawlersOverlaysDrawTowardItsRelayedAim", "[CharacterViz][PresentationConcept]")
+{
+    using namespace presentationConceptTest;
+    const glm::vec3 behindRight = glm::normalize(simFrame::kRight * 0.866f - simFrame::kForward * 0.5f);
+    ConceptLocalInput remote;
+    remote.inputComponent = false;
+    const auto arcDraws = [&behindRight](const ConceptLocalInput& local, const std::optional<glm::vec3>& relayedAim,
+                              brawlerPresentation::FacingRule rule) {
+        int draws[2] = {0, 0};
+        for (const bool arcs : {false, true})
+        {
+            ConceptSession session;
+            session.runtimeState.state = stateFacing(0.f);
+            session.query.report.hits.push_back(
+                {behindRight * 1.5f, BodyId{31u}, BodyId{30u}, CollisionCategories::single(collisionCategory::guard)});
+            if (relayedAim.has_value())
+            {
+                session.runtimeState.relayed = simulatableBrawler::getZeroPlayerInput();
+                session.runtimeState.relayed->aimDirection = *relayedAim;
+                session.runtimeState.relayed->moveDirectionWorld = simFrame::kForward;
+            }
+            brawlerPresentation::PresentationOptions options;
+            options.facing = rule;
+            options.legacyEnemyRangeArcs = arcs;
+            draws[arcs ? 1 : 0] = run(session, &local, options).draws;
+        }
+        return draws[1] - draws[0];
+    };
+    for (const brawlerPresentation::FacingRule rule :
+        {brawlerPresentation::FacingRule::LegacyForward, brawlerPresentation::FacingRule::GuardBody})
+    {
+        CHECK(arcDraws(remote, behindRight, rule) > 0);
+        CHECK(arcDraws(remote, simFrame::kForward, rule) == 0);
+        CHECK(arcDraws(remote, std::nullopt, rule) == 0);
+    }
+    ConceptLocalInput live;
+    CHECK(arcDraws(live, behindRight, brawlerPresentation::kDefaultFacingRule) == 0);
+    live.aim = behindRight;
+    CHECK(arcDraws(live, simFrame::kForward, brawlerPresentation::kDefaultFacingRule) > 0);
+}
+
+TEST_CASE("PresentationConcept.PoseFrameOfFacesARemoteBrawlerAlongItsRelayedAim", "[CharacterViz][PresentationConcept]")
+{
+    using namespace presentationConceptTest;
+    ConceptRuntime runtime;
+    runtime.state = stateFacing(1.5707963f);
+    runtime.relayed = simulatableBrawler::getZeroPlayerInput();
+    runtime.relayed->aimDirection = glm::normalize(glm::vec3(1.f, 0.f, 1.f));
+    const SimCharacterId id = static_cast<SimCharacterId>(kKey);
+    ConceptLocalInput remote;
+    remote.inputComponent = false;
+    const std::optional<brawlerPresentation::BrawlerPoseFrame> relayed
+        = brawlerPresentation::poseFrameOf(runtime, id, glm::vec3(0.f), &remote);
+    REQUIRE(relayed.has_value());
+    CHECK(angleBetween(relayed->facing * simFrame::kForward, runtime.relayed->aimDirection) < 1e-5f);
+    CHECK((relayed->flags & brawlerPresentation::kPoseFlagLocal) == 0u);
+    CHECK(remote.aimReads == 0);
+
+    ConceptLocalInput local;
+    local.aim = simFrame::kRight;
+    const std::optional<brawlerPresentation::BrawlerPoseFrame> live
+        = brawlerPresentation::poseFrameOf(runtime, id, glm::vec3(0.f), &local);
+    REQUIRE(live.has_value());
+    CHECK(angleBetween(live->facing * simFrame::kForward, simFrame::kRight) < 1e-5f);
+}
+
 TEST_CASE("PresentationConcept.PoseFrameOfCarriesTheTintTheFlagsAndTheFacing", "[CharacterViz][PresentationConcept]")
 {
     using namespace presentationConceptTest;
