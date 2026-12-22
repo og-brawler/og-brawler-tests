@@ -40,6 +40,7 @@
 
 #include <bit>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -123,6 +124,7 @@ std::string differenceOf(const PresentationInput& a, const PresentationInput& b)
     note(sameBits(a.groundPoint.x, b.groundPoint.x) && sameBits(a.groundPoint.y, b.groundPoint.y)
             && sameBits(a.groundPoint.z, b.groundPoint.z),
         "groundPoint");
+    note(a.moveEdge == b.moveEdge, "moveEdge");
     return fields;
 }
 
@@ -672,6 +674,7 @@ TEST_CASE("PresentationInput.TheRuntimeOverloadReadsTheDisplayClockAndOnlyTheLiv
     };
     struct NoCaptures
     {
+        enum : std::size_t { kWindow = 1u };
         const simulatableBrawler::PlayerInput* at(std::uint32_t) const { return nullptr; }
     };
     struct Entry
@@ -759,6 +762,7 @@ TEST_CASE("PresentationInput.TheRuntimeOverloadReadsTheDisplayClockAndOnlyTheLiv
     CHECK(local->newestInputActions->attackLeft);
     CHECK_FALSE(local->newestInputActions->attackRight);
     CHECK(local->newestInputActions->appliesAtTick == std::optional<std::uint32_t>(80u));
+    CHECK_FALSE(local->moveEdge.has_value());
     CHECK_FALSE(noMove->newestInputActions.has_value());
     CHECK_FALSE(remote->newestInputActions.has_value());
 
