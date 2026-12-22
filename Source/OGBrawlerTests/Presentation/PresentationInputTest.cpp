@@ -106,6 +106,23 @@ std::string differenceOf(const PresentationInput& a, const PresentationInput& b)
                     && a.newestInputActions->triggeredActionId == b.newestInputActions->triggeredActionId
                     && a.newestInputActions->appliesAtTick == b.newestInputActions->appliesAtTick)),
         "newestInputActions");
+    note(sameBits(a.simFacing.w, b.simFacing.w) && sameBits(a.simFacing.x, b.simFacing.x) && sameBits(a.simFacing.y, b.simFacing.y)
+            && sameBits(a.simFacing.z, b.simFacing.z),
+        "simFacing");
+    note(a.walk.has_value() == b.walk.has_value()
+            && (!a.walk || (a.walk->ticks == b.walk->ticks && a.walk->startMoveWorld == b.walk->startMoveWorld
+                && a.walk->startAimWorld == b.walk->startAimWorld)),
+        "walk");
+    note(a.predictedAttack == b.predictedAttack, "predictedAttack");
+    note(sameBits(a.swingFrame.w, b.swingFrame.w) && sameBits(a.swingFrame.x, b.swingFrame.x) && sameBits(a.swingFrame.y, b.swingFrame.y)
+            && sameBits(a.swingFrame.z, b.swingFrame.z),
+        "swingFrame");
+    note(sameBits(a.groundNormal.x, b.groundNormal.x) && sameBits(a.groundNormal.y, b.groundNormal.y)
+            && sameBits(a.groundNormal.z, b.groundNormal.z),
+        "groundNormal");
+    note(sameBits(a.groundPoint.x, b.groundPoint.x) && sameBits(a.groundPoint.y, b.groundPoint.y)
+            && sameBits(a.groundPoint.z, b.groundPoint.z),
+        "groundPoint");
     return fields;
 }
 
@@ -449,6 +466,8 @@ TEST_CASE("PresentationInput.TheSimFacingIsTheGuardBodysFacingOnEveryTick", "[Ch
                 brawlerPresentation::remoteFacingOf(brawlerPresentation::FacingRule::GuardBody, state.get<dAttackGuardSimulation::State>()));
             const PresentationInput record = sceneRecordOf(scene, id, tick);
             mismatches += sameBits(record.simFacingWorld, guardFacing) ? 0u : 1u;
+            const glm::vec2 turnedForward = brawlerPresentation::authoredPlanarOf(record.simFacing * simFrame::kForward);
+            mismatches += glm::length(turnedForward - guardFacing) < 1e-5f ? 0u : 1u;
             notForward += glm::length(record.simFacingWorld - plainForward) > 0.5f ? 1u : 0u;
             offTheAxis += std::abs(record.simFacingWorld.y) > 0.1f ? 1u : 0u;
             ++checked;
@@ -701,6 +720,8 @@ TEST_CASE("PresentationInput.TheRuntimeOverloadReadsTheDisplayClockAndOnlyTheLiv
     state.edit<brawlerRingout::State>().flags = brawlerRingout::kFlagDead;
     state.edit<brawlerRingout::State>().respawnAtTick = 120u;
     state.edit<dAttackMachineSimulation::State>().m_timeInCurrentState = 0.5f;
+    runtime.state.editDerivedState().edit<brawlerMovementSimulation::DerivedState>().walkStart
+        = brawlerMovementSimulation::WalkStart{70u, simFrame::kRight, simFrame::kForward};
     const SimCharacterId id = static_cast<SimCharacterId>(3u);
 
     LiveInput live;
@@ -762,6 +783,18 @@ TEST_CASE("PresentationInput.TheRuntimeOverloadReadsTheDisplayClockAndOnlyTheLiv
     CHECK_FALSE(relayed->newestInputActions->attackLeft);
     CHECK(relayed->newestInputActions->attackRight);
     CHECK(relayed->newestInputActions->appliesAtTick == std::optional<std::uint32_t>(86u));
+
+    REQUIRE(local->walk.has_value());
+    CHECK(local->walk->ticks == 8u);
+    CHECK(local->walk->startMoveWorld == glm::vec2(-1.f, 0.f));
+    CHECK(local->walk->startAimWorld == glm::vec2(0.f, 1.f));
+    CHECK(relayed->walk.has_value());
+    CHECK(local->predictedAttack == brawlerPresentation::PredictedAttack{4u, 80u});
+    CHECK_FALSE(relayed->predictedAttack.has_value());
+    runtime.entry.relayedInputArrivals = RelayedInputArrivalRing{};
+    runtime.entry.relayedInputArrivals.note(76u, 77u);
+    CHECK(brawlerPresentation::presentationInputOf(runtime, id, glm::vec3(0.f), &live)->predictedAttack
+        == brawlerPresentation::PredictedAttack{brawlerPresentation::kThrowSequence, 82u});
 
     live.live = true;
     const std::optional<PresentationInput> localBesideARelayedInput
